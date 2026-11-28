@@ -12,7 +12,7 @@
 
 import { phasesLecon, etatInitial, phaseCourante, apresColonne, autorisesPhase, gestesVises, objectifGestes, referenceMin, enduranceAvant, enduranceExigee } from '../core/phases.js';
 import { NIVEAUX } from '../core/maitrise.js';
-import { noterPhaseLecon, noterPrecision, noterEchecTest } from '../core/progression.js';
+import { noterPhaseLecon, noterPrecision, noterEchecTest, memoriserAllureVoix } from '../core/progression.js';
 import { estValide, porteMulDiv, choisirPiste } from '../core/parcours.js';
 
 /** Objectif en gestes visés d'une leçon à phases (0.40). */
@@ -53,6 +53,8 @@ import { tempsParUnite, SURCOUT_FEUILLE_S, unites } from '../core/maitrise.js';
 import { formatProbleme } from '../core/mesures.js';
 import { localiserErreur } from '../core/diagnostic.js';
 import { verdictMiniTest, testMin, exigeVitesse, testEnSeries, seriesValables, bilanSeries, CALCULS_SERIE, modePrecision, seuilVitesseLecon, testsDuJour, MINI_TESTS_PAR_JOUR, apresLenteur } from '../core/minitest.js';
+import { allureDepart, allureApres } from '../core/voixLecon.js';
+import { voixDisponible } from '../ui/voix.js';
 import { ajouterJours } from '../core/revision.js';
 import { badgeNiveau, texteEvaluation } from '../ui/niveau.js';
 import { leconsSousArgent, colonnesPourNiveau } from '../core/prof.js';
@@ -603,7 +605,21 @@ export default {
         const tous = sp.mental ? conseilsVitesse(sp) : [...conseilsVitesse(sp), ...GENERAUX];
         const majConseil = () => { conseil.textContent = `${sp.mental ? 'Pour bien visualiser' : 'Pour aller plus vite'} : ${tous[Math.floor(Math.random() * tous.length)]}`; };
         majConseil();
-        zone.append(bandeau, ['anzan', 'photo', 'tenir', 'placement', 'table', 'lire', 'complement'].includes(sp.type) ? '' : h('div', { class: 'ligne', style: 'margin-bottom:12px' }, choixMode), zonePont, zoneTravail, ['lire', 'complement'].includes(sp.type) ? '' : conseil);
+        // 0.44 : lecture à voix haute des colonnes (読上算), les yeux sur le soroban : allure un peu
+        // devant l'élève, qui monte tant qu'il suit (core/voixLecon.js). Une par une seulement.
+        const voixPossible = sp.type === 'addsub' && !sp.mental && voixDisponible();
+        const seuilsV = seuilVitesseLecon(sp);
+        const orLecon = seuilsV.seuils?.[3] ?? NIVEAUX[3].temps.addsub;
+        const habituelle = () => evaluerPalier(sp.id, famille(sp)).temps ?? null;
+        const voix = { spc: null, erreursSuite: 0, limite: false };
+        const infoVoix = h('span', { class: 'discret' });
+        const majInfoVoix = () => {
+          const nf = (x) => x.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          infoVoix.textContent = reglagesUtilisateur().voixLecons && voix.spc ? ` · lecture à ${nf(voix.spc)} s par chiffre${voix.limite ? ' (la voix ne peut pas lire plus vite : passez à l\'écran pour la vitesse)' : ''}` : '';
+        };
+        const caseVoix = voixPossible ? h('label', { title: 'L\'application lit chaque colonne à voix haute : gardez les yeux sur le soroban. La lecture part un peu plus vite que votre allure, et accélère tant que vous suivez. Ces colonnes comptent pour la justesse et le volume, pas pour la vitesse mesurée.' },
+          h('input', { type: 'checkbox', checked: !!reglagesUtilisateur().voixLecons, onchange: async (e) => { await modifierReglages({ voixLecons: e.target.checked }); if (mode === 'une') lancer(); } }), ' Lire à voix haute', infoVoix) : null;
+        zone.append(bandeau, ['anzan', 'photo', 'tenir', 'placement', 'table', 'lire', 'complement'].includes(sp.type) ? '' : h('div', { class: 'ligne', style: 'margin-bottom:12px' }, choixMode, caseVoix), zonePont, zoneTravail, ['lire', 'complement'].includes(sp.type) ? '' : conseil);
 
         const chaine = chaineAnzan(sp, etatPalier(sp.id).chaine, reglagesUtilisateur().empanVisuel ?? null);
         // Anzan : chaîne du moment, et image d'aide selon les réussites dans la leçon.
@@ -617,8 +633,9 @@ export default {
         let pontsDonnes = 0;
         const opaciteAnzan = () => (reglagesUtilisateur().anzanSansImage ? 0 : imageAnzan(sp, etatPalier(sp.id).justes).opacite);
         const ctxAnzan = () => { if (sp.type !== 'anzan') return null; const rendre = rappelImage; rappelImage = false; return { lignes: chaine.lignes, image: rendre ? Math.max(0.15, opaciteAnzan()) : opaciteAnzan() }; };
+        // 0.44 : `pieges` : l'entraînement du cours surpondère légèrement les pièges (pas le mini-test).
         const ctxExercice = () => (sp.type === 'anzan' ? ctxAnzan()
-          : photo ? { duree: photo.secondes } : sp.type === 'lire' ? { rang: etatPalier(sp.id).reps } : {});
+          : photo ? { duree: photo.secondes } : sp.type === 'lire' ? { rang: etatPalier(sp.id).reps } : { pieges: true });
         // 0.40 : leçon à phases (voir core/phases.js) : référence, montée, endurance, filet.
         const planPh = phasesLecon(sp);
         // Endurance : la rampe (6 puis 8 lignes) est sautée quand la leçon d'endurance précédente
@@ -711,7 +728,14 @@ export default {
               const nf = (x) => x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
               zoneTravail.append(h('div', { class: 'carte avis' }, h('strong', {}, 'Mode précision. '), `Vous allez vite (${nf(evP.temps)} s par chiffre) mais ${Math.round(evP.reussite * 100)} % de justes seulement. Relisez chaque colonne avant de valider (見直し, mi-naoshi). Objectif : 10 colonnes justes d'affilée, à ${nf(precision.seuil)} s par chiffre au plus.`));
             }
+            if (voixPossible && reglagesUtilisateur().voixLecons) {
+              voix.spc = allureDepart(etatPalier(sp.id).allureVoix ?? null, habituelle(), { argent: seuilsV.seuil, or: orLecon });
+              voix.erreursSuite = 0;
+              majInfoVoix();
+            }
             courant = creerExercices(sp, zoneTravail, {
+              voix: () => (voixPossible && reglagesUtilisateur().voixLecons && voix.spc ? { spc: voix.spc } : null),
+              surVoix: ({ depasse }) => { if (depasse > 0.5 && !voix.limite) { voix.limite = true; majInfoVoix(); } },
               generer: () => {
                 const ex = suivant({ ...ctxExercice(), ...ctxPhase() });
                 return planPh ? { ...ex, phase: phaseCourante(planPh, etatPh).id } : ex;
@@ -725,6 +749,14 @@ export default {
               // volume d'entraînement, pas pour le niveau.
               surExercice: async (res, ex) => {
                 n += 1;
+                if (res.voix && voix.spc) {
+                  voix.erreursSuite = res.juste ? 0 : voix.erreursSuite + 1;
+                  const apres = allureApres(voix.spc, res.juste && !res.aide, { habituelle: habituelle(), or: orLecon, erreursSuite: voix.erreursSuite });
+                  // La voix lit déjà aussi vite qu'elle peut : on n'accélère plus.
+                  voix.spc = voix.limite && apres < voix.spc ? voix.spc : apres;
+                  memoriserAllureVoix(sp.id, voix.spc);
+                  majInfoVoix();
+                }
                 if (sp.type === 'anzan') {
                   chaine.noter(res.juste); memoriserChaine(sp.id, chaine.lignes);
                   if (ex?.gestesAnzan && !res.aide && !res.autoEvalue) noterGestesAnzan(ex.gestesAnzan, res.juste);
@@ -741,7 +773,9 @@ export default {
                   // Hors référence : la colonne compte pour la justesse et le volume, pas pour la médaille.
                   const ref = ex.phase === 'reference';
                   const avant = phaseCourante(planPh, etatPh);
-                  const rapide = res.t != null && res.t <= (seuilVitesseLecon(sp).seuil ?? NIVEAUX[2].temps.addsub); // 0.42 : l'argent de la leçon
+                  // 0.42 : l'argent de la leçon ; 0.44 : colonne lue, juste à une allure de lecture sous ce seuil.
+                  const rapide = res.voix ? !!voix.spc && voix.spc <= (seuilVitesseLecon(sp).seuil ?? NIVEAUX[2].temps.addsub)
+                    : res.t != null && res.t <= (seuilVitesseLecon(sp).seuil ?? NIVEAUX[2].temps.addsub);
                   const juste = res.juste && !res.aide;
                   // 0.40.2 : la jauge compte aussi les colonnes fausses (comme les anciennes répétitions).
                   const gestes = gestesVises(sp, ex);
@@ -773,8 +807,8 @@ export default {
             // 0.40.16 : tirées comme en « Une par une » (série équilibrée : chaque geste visé y passe ;
             // avant, −1 grand ami pouvait manquer à toute une feuille de p4-4).
             const fluxRef = fluxEquilibre(sp, 10 - nEndu, () => poidsDe(sp));
-            const refs = Array.from({ length: 10 - nEndu }, () => fluxRef());
-            const endus = Array.from({ length: nEndu }, () => ({ ...genererExercice(sp, poidsDe(sp), { format: { ...fEndu, autorises: autorisesPhase(sp, cascadesOk) } }), phase: 'endurance' }));
+            const refs = Array.from({ length: 10 - nEndu }, () => fluxRef({ pieges: sp.type === 'addsub' }));
+            const endus = Array.from({ length: nEndu }, () => ({ ...genererExercice(sp, poidsDe(sp), { pieges: sp.type === 'addsub', format: { ...fEndu, autorises: autorisesPhase(sp, cascadesOk) } }), phase: 'endurance' }));
             const libF = (f) => `${f.chiffres} chiffre${f.chiffres > 1 ? 's' : ''}, ${f.lignes} lignes`;
             // 0.40.5 : rien ne compte avant « Corriger » ; le dire, pour qu'une feuille abandonnée ne
             // surprenne pas.

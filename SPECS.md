@@ -1728,3 +1728,25 @@ soustractions et des colonnes jusqu'à 4 000 ; en p3-1 à p3-3 : 10 à 15 %, auc
 - Leçons de découverte : pd-3 (multiplier des décimaux) et pd-4 (diviser des décimaux) à l'allure du 4e kyū
   (4,07 s par produit) ; pd-5, pd-6 et p8-2 gardent l'allure de leur grade.
 - Test des nombres ronds (0.40.17) stabilisé : 240 colonnes, seuil 13 %.
+
+## Version 0.44.0 : voix, vérification, cas limites
+
+- Lecture à voix haute des colonnes pendant l'entraînement des leçons de colonnes (« Lire à voix haute », réglage
+  `voixLecons`) : les yeux restent sur le soroban. Allure (`core/voixLecon.js`) : départ 5 % plus vite que l'allure
+  habituelle de la leçon (ou l'allure gardée `paliers[id].allureVoix`, 5 % plus lente) ; +3 % par colonne juste, −8 %
+  par erreur, deux erreurs de suite : retour à l'allure habituelle ; plafond : l'or de la leçon ; plancher : l'allure
+  habituelle. Débit de la voix jusqu'à 1,6 ; quand la voix ne suit plus, l'allure n'accélère plus et l'écran le dit.
+  « Répéter la colonne », « Voir la colonne » (compte comme une aide). Le temps de ces colonnes n'entre ni dans les
+  vitesses ni dans les gestes ; la justesse et le volume comptent. Le mini-test reste à l'écran.
+- Vérification (見直し) : leçon à lire p5-v « Vérifier vite, sans tout refaire » (contrôle des unités, ordre de grandeur,
+  preuve par 9, colonnes douteuses, recalcul de bas en haut ; quiz), hors des prérequis d'examen ; jeu « Juste ou
+  faux ? » (`core/controles.js`, 60 s, J / F) ; feuilles : case « ? » pour marquer une colonne douteuse, bandeau qui dit
+  quoi faire pendant la vérification, bilan des colonnes marquées.
+- Pièges (`generateur.estPiege`, `piegesLigne`), selon la liste de l'élève : petits amis +1 sur 4, −1 sur 5, +4 ;
+  grands amis ±5, +1 sur 9, −1 sur 0, +6 à +9 sur une tige sous 5, −6 à −9 sur une tige à 5 ou plus ; tous les
+  combinés ; sur la tige de gauche, retenue sur un 4, emprunt sur un 5, retenue sur un 9 et emprunt sur un 0
+  (cascades) ; un combiné avec une retenue sur un 4 compte double. Surpondérés LÉGÈREMENT, pendant l'entraînement des
+  cours seulement (`ctx.pieges` depuis modules/lecons.js ; pas le mini-test, ni les révisions, ni les planches) :
+  position du geste visé ×2 sur une tige piège, +1,5 point par piège de la ligne (2 au plus), +2 à la ligne qui
+  prépare un piège du geste le moins vu. Lignes avec un piège : p3-4 40 → 51 %, p4-5 67 → 79 %, p5-5 81 → 94 %.
+  L'équilibre entre gestes d'une leçon est conservé (test d'équilibrage).

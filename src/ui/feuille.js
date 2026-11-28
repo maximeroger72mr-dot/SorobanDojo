@@ -72,7 +72,17 @@ export function creerFeuille(conteneur, o) {
     btnVerifier.disabled = true;
     btnVerifier.textContent = 'Vérification en cours (見直し)…';
     racine.classList.add('en-verification');
+    // 0.44 : quoi faire, au lieu d'un bouton grisé muet. On ne refait pas tout : on contrôle.
+    const douteuses = cases.filter((c) => c.douteuse).length;
+    bandeauVerif.hidden = false;
+    remplir(bandeauVerif, h('strong', {}, 'Vérification (見直し) : ne refaites pas tout. '),
+      h('ol', {}, h('li', {}, 'Contrôle des unités : la somme des chiffres des unités doit finir comme votre réponse.'),
+        h('li', {}, 'Ordre de grandeur : les nombres arrondis à leur premier chiffre donnent le début de la réponse.'),
+        h('li', {}, douteuses ? `Recalculez en entier, de bas en haut, vos ${douteuses} colonne${douteuses > 1 ? 's' : ''} marquée${douteuses > 1 ? 's' : ''} « ? », et celles qu'un contrôle fait tiquer.` : 'Recalculez en entier, de bas en haut, seulement les colonnes qu\'un contrôle fait tiquer.')),
+      h('p', { style: 'margin:4px 0 0' }, 'Corrigez les cases si besoin, puis « Corriger ». Le chrono de la vérification tourne.'));
+    bandeauVerif.scrollIntoView({ block: 'nearest' });
   } }, 'Vérifier avant de corriger (見直し)') : null;
+  const bandeauVerif = h('div', { class: 'carte bandeau-verification', hidden: true, role: 'status' });
   // 0.41 : on n'imprime que la feuille (avant : tout l'écran, avec la charge, les gestes travaillés et
   // le tableau « Mes feuilles ») ; le corrigé sur une page à part ; cases Nom, Date, Temps.
   // 0.42 : aussi par Ctrl+P (événement beforeprint), pas seulement par le bouton.
@@ -108,9 +118,18 @@ export function creerFeuille(conteneur, o) {
         const input = h('input', { type: 'text', inputmode: ex.decimales ? 'decimal' : 'numeric', autocomplete: 'off', 'aria-label': avecReste ? `Quotient ${numero}` : `Réponse ${numero}`, placeholder: avecReste ? 'quotient' : '' });
         // Division avec reste : deux cases, le quotient puis le reste.
         const inputReste = avecReste ? h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', class: 'case-reste', 'aria-label': `Reste ${numero}`, placeholder: 'reste' }) : null;
+        // 0.44 : colonne douteuse (hésitation, ligne relue) : marquée « ? », elle passe en tête de la vérification.
+        const entree = { ex, input, inputReste, carte: null, section: si, douteuse: false };
+        const marque = btnVerifier ? h('button', { class: 'marque-doute', type: 'button', tabindex: -1, title: 'Colonne douteuse : à recalculer en priorité pendant la vérification', 'aria-pressed': 'false', onclick: (e) => {
+          entree.douteuse = !entree.douteuse;
+          e.currentTarget.setAttribute('aria-pressed', String(entree.douteuse));
+          e.currentTarget.classList.toggle('actif', entree.douteuse);
+          entree.carte.classList.toggle('douteuse', entree.douteuse);
+        } }, '?') : null;
         const carte = h('div', { class: 'probleme' }, h('div', { class: 'num-probleme' }, numero), rendreEnonce(ex, { compact: true, doigte: !!o.doigte }),
-          avecReste ? h('div', { class: 'cases-reste' }, input, inputReste) : input);
-        cases.push({ ex, input, inputReste, carte, section: si });
+          avecReste ? h('div', { class: 'cases-reste' }, input, inputReste) : input, marque);
+        entree.carte = carte;
+        cases.push(entree);
         return carte;
       }))));
 
@@ -122,7 +141,7 @@ export function creerFeuille(conteneur, o) {
     // 0.41 : option papier (examens chronométrés) : le sujet s'imprime, on le fait sur papier, chrono lancé.
     limiteMs && !parEpreuve ? h('p', { class: 'discret option-papier' }, 'Option papier : « Imprimer », faites le sujet sur la feuille pendant que le chrono tourne, puis saisissez seulement vos réponses ici.') : null,
     h('div', { class: 'entete-impression' }, h('span', {}, 'Nom : ____________________'), h('span', {}, 'Date : ____________'), h('span', {}, 'Temps : ________')),
-    sectionsEl, bilan, corrige);
+    bandeauVerif, sectionsEl, bilan, corrige);
   conteneur.append(racine);
   racine.dataset.enCours = '1'; // feuille en cours : on prévient avant de quitter la page
 
@@ -336,6 +355,12 @@ export function creerFeuille(conteneur, o) {
         dureeMs: Math.round(performance.now() - verification.debut),
       };
     }
+    // 0.44 : les colonnes marquées douteuses : combien l'étaient vraiment (fausses à la 1re passe).
+    if (cases.some((c) => c.douteuse)) {
+      const premiere = (c, i) => (verification ? egal(lireReponse(verification.reponses[i], c.ex.decimales ?? 0), c.ex.resultat, c.ex.decimales ?? 0) : resultats[i].juste);
+      const marquees = cases.map((c, i) => ({ c, i })).filter(({ c }) => c.douteuse);
+      b.douteuses = { marquees: marquees.length, fausses: marquees.filter(({ c, i }) => !premiere(c, i)).length, fautesAilleurs: cases.filter((c, i) => !c.douteuse && !premiere(c, i)).length };
+    }
     const contenu = o.surFin?.(b);
     if (contenu) remplir(bilan, contenu);
     if (b.verification) {
@@ -343,6 +368,11 @@ export function creerFeuille(conteneur, o) {
       bilan.prepend(h('div', { class: 'carte verification-bilan' }, h('strong', {}, 'Vérification (見直し) : '),
         v.fautesAvant ? `${v.trouvees} faute${v.trouvees > 1 ? 's' : ''} retrouvée${v.trouvees > 1 ? 's' : ''} sur ${v.fautesAvant}` : 'aucune faute à retrouver : la 1re passe était juste',
         `, en ${formaterDuree(v.dureeMs)}.`));
+    }
+    if (b.douteuses) {
+      const d = b.douteuses;
+      bilan.prepend(h('div', { class: 'carte verification-bilan' }, h('strong', {}, 'Colonnes marquées « ? » : '),
+        `${d.marquees}, dont ${d.fausses} fausse${d.fausses > 1 ? 's' : ''} à la 1re passe${d.fautesAilleurs ? ` ; ${d.fautesAilleurs} autre${d.fautesAilleurs > 1 ? 's' : ''} faute${d.fautesAilleurs > 1 ? 's' : ''} hors des colonnes marquées` : ''}. Votre doute ${d.marquees && d.fausses / d.marquees >= 0.3 ? 'est un bon indicateur : fiez-vous-y.' : 'tombe souvent sur des colonnes justes : marquez seulement les vraies hésitations.'}`));
     }
     // Vitesse de la feuille : la référence de toute l'application (secondes par chiffre, temps de
     // lecture et d'écriture de chaque réponse déduit), colorée selon le niveau atteint.

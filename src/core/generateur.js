@@ -156,6 +156,71 @@ function essayerCible(cible, chiffres, autorises, cibles, zeros = false) {
   return meilleur;
 }
 
+/**
+ * 0.44 : les PIÈGES d'un geste, famille par famille (liste de l'élève) :
+ *  - petits amis : +1 sur 4 et −1 sur 5 (les seuls ±1 qui ne passent pas directement), +4 (le plus
+ *    fréquent, à rendre automatique) ;
+ *  - grands amis qu'on ne voit pas venir : +5 sur 5 à 9 et −5 sur 0 à 4 ; +1 sur 9 et −1 sur 0 ; +6 à +9
+ *    sur une tige SOUS 5 (on croit à un petit ami : 4 + 8 = 12) ; en miroir, −6 à −9 sur une tige à 5 ou plus
+ *    (15 − 8 = 7) ;
+ *  - combinés : tous (+8 sur 6…).
+ * Et sur la tige de gauche (voir piegesLigne) : retenue sur un 4 (+1 petit ami), emprunt sur un 5 (−1 petit
+ * ami), retenue sur un 9 et emprunt sur un 0 (cascades). Un combiné sur les unités avec une retenue sur un 4
+ * (45 + 6) compte deux pièges : le double piège.
+ */
+export function estPiege(op, c, d, regle) {
+  if (regle === 'mixte') return true;
+  if (regle === 'petit') return d === 1 || (op === '+' && d === 4);
+  if (regle === 'grand') return d === 1 || d === 5 || (d >= 6 && (op === '+' ? c < 5 : c >= 5));
+  return false;
+}
+/** Gestes de la tige de gauche qui sont des pièges quand une retenue ou un emprunt les provoque. */
+const PIEGES_GAUCHE = new Set(['+1:petit', '-1:petit', 'cascade+', 'cascade-']);
+/**
+ * Nombre de pièges d'une ligne « valeur op n » (motifs : ceux du moteur) : ceux des chiffres de la ligne, et
+ * ceux que ses retenues ou emprunts provoquent sur les tiges de gauche.
+ */
+export function piegesLigne(valeur, op, n, motifs, chiffres = String(n).length) {
+  let p = 0;
+  const propres = [];
+  const s = String(n);
+  for (let k = 0; k < s.length; k++) {
+    const d = Number(s[k]);
+    if (!d) continue;
+    const c = Math.floor(valeur / 10 ** (s.length - 1 - k)) % 10;
+    const cle = cleDe(op, c, d);
+    propres.push(cle);
+    if (estPiege(op, c, d, cle.split(':')[1])) p += 1;
+  }
+  // Retenues et emprunts : les motifs du moteur qui ne viennent pas des chiffres eux-mêmes.
+  const reste = [...motifs];
+  for (const cle of propres) { const i = reste.indexOf(cle); if (i >= 0) reste.splice(i, 1); }
+  return p + reste.filter((m) => PIEGES_GAUCHE.has(m)).length;
+}
+/**
+ * 0.44 : surpondération légère des pièges, pendant l'entraînement des COURS seulement (pas les planches, les
+ * révisions, les mini-tests ni les examens) : `avecCasLimites(() => …)`.
+ */
+let casLimites = false;
+export function avecCasLimites(fn) {
+  const avant = casLimites;
+  casLimites = true;
+  try { return fn(); } finally { casLimites = avant; }
+}
+export const casLimitesActifs = () => casLimites;
+/** Tiges où une cible tombe sur un piège à la ligne suivante. */
+function ouverturesLimites(valeur, cibles, chiffres) {
+  let n = 0;
+  for (let i = 0; i < chiffres; i++) {
+    const c = Math.floor(valeur / 10 ** i) % 10;
+    if (cibles.some((cible) => {
+      const { op, d, regle } = analyserMotif(cible);
+      return d !== null && cleDe(op, c, d) === cible && estPiege(op, c, d, regle) && (op === '+' || valeur >= d * 10 ** i);
+    })) n += 1;
+  }
+  return n;
+}
+
 /** Nombre de tiges (parmi les `chiffres` de droite) où l'un des motifs cibles est applicable. */
 function ouvertures(valeur, cibles, chiffres) {
   let n = 0;
@@ -175,13 +240,18 @@ const permet = (valeur, cible, chiffres) => ouvertures(valeur, [cible], chiffres
  * celle d'une cible déjà beaucoup vue fait perdre des points ; chaque tige où une cible devient
  * possible à la ligne suivante rapporte un peu. Ainsi les amis rares sont recherchés activement.
  */
+const BONUS_PIEGE = 1.5; // 0.44 : par piège dans la ligne (2 au plus) : léger, face aux 10 points du geste visé
+const BONUS_LIMITE = 2; // 0.44 : la ligne qui ouvre un cas limite au geste le moins vu gagne 2 points (faire le geste : 10)
 function scoreEquilibre(analyse, cibles, poids, chiffres) {
   const pmax = Math.max(...cibles.map((c) => poids[c] ?? 1));
   let score = 0;
   for (const c of cibles) {
     const w = (poids[c] ?? 1) / pmax;
     // w = 1 : la cible la moins vue (bonus plein) ; w petit : cible déjà trop vue (pénalité).
-    score += 10 * (2 * w - 1) * compter(analyse.motifs, [c]) + w * ouvertures(analyse.resultat, [c], chiffres);
+    // 0.44 : le bonus des pièges ne va qu'au geste le moins vu (w = 1) : il ne déséquilibre pas les
+    // gestes entre eux (donné à tous, il favorisait ceux qui ont le plus de cas limites : écart de 1,25 à 1,6).
+    score += 10 * (2 * w - 1) * compter(analyse.motifs, [c]) + w * ouvertures(analyse.resultat, [c], chiffres)
+      + (casLimites && w > 0.999 ? BONUS_LIMITE * Math.min(1, ouverturesLimites(analyse.resultat, [c], chiffres)) : 0);
   }
   return score;
 }
@@ -319,7 +389,10 @@ export function genererTerme(valeur, { chiffres, autorises = null, cibles = null
       if (cible && analyserMotif(cible).op === '-') { preparer = cible; cible = null; }
       op = '+';
     }
-    const pos = hasard(positions);
+    // 0.44 : le geste visé tombe deux fois plus souvent sur une tige où il est un piège (cours seulement).
+    const pos = casLimites && cible && dCible !== null && positions.length > 1
+      ? tirerPondere(positions.map(String), Object.fromEntries(positions.map((i) => [String(i), estPiege(op, cDe(i), dCible, analyserMotif(cible).regle) ? 2 : 1]))) * 1
+      : hasard(positions);
     // 0.43 : retenue / emprunt en cascade : la ligne est CONSTRUITE (avant : tirée au hasard jusqu'à
     // tomber sur une cascade, 5,6 s pour 10 colonnes d'additions de 8 chiffres sur 10 lignes).
     const cascade = cible && dCible === null ? chiffresCascade(op, cDe, chiffres, autorises, cacheCascade) : null;
@@ -349,7 +422,9 @@ export function genererTerme(valeur, { chiffres, autorises = null, cibles = null
     // 0.40.17 : nombres ronds (+20, −400) hors leçon de zéros : pénalisés (16 à 22 % des lignes en p2-3,
     // p2-6, p4-4 ; ils ne font travailler qu'une tige).
     const rond = !zeros && n >= 10 && n % 10 === 0 ? 5 : 0;
-    const score = (cibles ? (viser ? 1 : 0.3) * scoreEquilibre(a, cibles, poids, chiffres) : 0) + scoreVariete(op, n, precedents, !viser || !cibles) - rond + Math.random() * 3;
+    // 0.44 : cours : une ligne qui contient des pièges (au plus 2 comptés) passe légèrement devant.
+    const piege = casLimites ? BONUS_PIEGE * Math.min(2, piegesLigne(valeur, op, n, a.motifs)) : 0;
+    const score = (cibles ? (viser ? 1 : 0.3) * scoreEquilibre(a, cibles, poids, chiffres) : 0) + scoreVariete(op, n, precedents, !viser || !cibles) - rond + piege + Math.random() * 3;
     if (!meilleur || score > meilleur.score) meilleur = { op, n, resultat: a.resultat, motifs: a.motifs, score };
   }
   if (!meilleur && identique) return identique;

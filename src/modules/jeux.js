@@ -11,6 +11,7 @@
  */
 
 import { analyserOperation, genererColonneVariee, creerMemoire, sousTotaux } from '../core/generateur.js';
+import { proposerResultat, calculUnites, chiffreUnites, estimation } from '../core/controles.js';
 import { analyserMotif, famille } from '../core/motifs.js';
 import { famillesApprises, motifsAppris, chiffresAppris } from '../core/parcours.js';
 import { tirerReste, resteJuste, tirerComplement, complementJuste, tirerArrondi, arrondiJuste, tirerGrandNombre, dureeEclairDepart, dureeEclairSuivante } from '../core/sprints.js';
@@ -33,6 +34,7 @@ export const JEUX = [
   { id: 'reste', titre: 'Division avec reste', description: '53 ÷ 7 : combien de fois, et combien il reste ? Le réflexe à avoir avant de diviser. 60 secondes.' },
   { id: 'eclair', titre: 'Lecture éclair', description: 'Un grand nombre s\'affiche un instant : posez-le sur votre soroban, puis tapez-le. La lecture par tranches de 3 chiffres.' },
   { id: 'arrondi', titre: 'Arrondi éclair', description: 'Un nombre avec une décimale de trop : arrondissez au millième ou à l\'unité, sans vous tromper de rang. 60 secondes.' },
+  { id: 'verif', titre: 'Juste ou faux ? (見直し)', description: 'Une colonne et un résultat : juste ou faux, SANS refaire le calcul, par les unités et l\'ordre de grandeur. 60 secondes.' },
   { id: 'negatif', titre: 'Lire un résultat négatif', description: 'Le soroban affiche le complément (99 947 283) : tapez le résultat (−52 717). 60 secondes.' },
 ];
 
@@ -42,6 +44,7 @@ export function recordJeu(id) {
   if (id === 'geste') return r['jeu-geste'] ? `record ${r['jeu-geste'].points} gestes` : null;
   if (id === 'complement') return ['5', '10', '100'].filter((m) => r[`jeu-complement-${m}`]).map((m) => `à ${m} : ${r[`jeu-complement-${m}`].points}`).join(' · ') || null;
   if (id === 'survie') return r['jeu-survie'] ? `record ${r['jeu-survie'].points} nombres` : null;
+  if (id === 'verif') return r['jeu-verif'] ? `record ${r['jeu-verif'].points} points` : null;
   if (id === 'chasse') return r['jeu-chasse'] ? `record ${r['jeu-chasse'].points} / 10` : null;
   if (id === 'reste' || id === 'arrondi') return r[`jeu-${id}`] ? `record ${r[`jeu-${id}`].points} points` : null;
   if (id === 'negatif') return [2, 4, 8].filter((c) => r[`jeu-negatif-${c}`]).map((c) => `${c} tiges : ${r[`jeu-negatif-${c}`].points}`).join(' · ') || null;
@@ -68,7 +71,7 @@ export default {
       el.append(h('h1', {}, 'Jeux'),
         h('p', { class: 'discret' }, 'Des jeux courts, qui entraînent chacun une compétence précise du soroban. Uniquement avec les gestes que vous avez appris.'),
         // « Le bon geste » n'a de sens qu'avec au moins deux gestes à choisir (petits amis appris).
-        h('div', { class: 'cartes' }, JEUX.filter((j) => j.id !== 'survie' && (j.id !== 'geste' || famillesApprises(progression()).has('petit') || progression().reglages?.decouverte)).map((j) => h('button', { class: 'carte-hub', onclick: () => changer({ geste, complement, survie, chasse, reste, eclair, arrondi, negatif }[j.id]) },
+        h('div', { class: 'cartes' }, JEUX.filter((j) => j.id !== 'survie' && (j.id !== 'geste' || famillesApprises(progression()).has('petit') || progression().reglages?.decouverte)).map((j) => h('button', { class: 'carte-hub', onclick: () => changer({ geste, complement, survie, chasse, reste, eclair, arrondi, negatif, verif }[j.id]) },
           h('strong', {}, j.titre), h('span', {}, j.description), recordJeu(j.id) ? h('span', { class: 'carte-info' }, recordJeu(j.id)) : null))));
       return null;
     }
@@ -134,6 +137,62 @@ export default {
       const sans = raccourcis(Object.fromEntries(familles.map((f, i) => [String(i + 1), () => repondre(f)])));
       nouvelle();
       return () => { clearInterval(minuterie); sans(); vue.detruire(); };
+    }
+
+    // ------------------------------------------------------------ juste ou faux ? (見直し)
+    // 0.44 : vérifier un résultat SANS refaire la colonne : les unités, puis l'ordre de grandeur.
+    function verif() {
+      const DUREE = 60000;
+      const appris = motifsAppris(progression());
+      const amis = [...appris].filter((c) => !c.endsWith(':direct'));
+      const memoire = creerMemoire(10);
+      const chiffres = Math.min(3, Math.max(2, chiffresAppris(progression())));
+      let question = null;
+      let justes = 0;
+      let faux = 0;
+      let fin = false;
+      const zone = h('div', { class: 'verif-jeu' });
+      const temps = h('strong', {});
+      const score = h('span', { class: 'discret' });
+      const retourEl = h('div', { class: 'retour' });
+      const bJuste = h('button', { class: 'btn', onclick: () => repondre(true) }, 'Juste ', h('kbd', {}, 'J'));
+      const bFaux = h('button', { class: 'btn', onclick: () => repondre(false) }, 'Faux ', h('kbd', {}, 'F'));
+      el.append(retour(), h('h1', {}, 'Juste ou faux ? (見直し)'),
+        h('p', { class: 'discret' }, 'Ne refaites pas la colonne. Additionnez seulement les chiffres des unités : le résultat doit finir pareil. Puis regardez l\'ordre de grandeur (les nombres arrondis à leur premier chiffre). Une erreur retire un point.'),
+        h('div', { class: 'ruban-entete' }, temps, score), zone, h('div', { class: 'ligne' }, bJuste, bFaux), retourEl);
+      function nouvelle() {
+        const col = genererColonneVariee({ chiffres, lignes: 5, autorises: appris, cibles: amis.length ? amis : famille('direct') }, memoire);
+        question = { col, ...proposerResultat(col.lignes, col.resultat) };
+        remplir(zone, h('table', { class: 'colonne' }, col.lignes.map((l, i) => h('tr', {}, h('td', { class: 'signe' }, i > 0 && l.op === '-' ? '−' : ''), h('td', {}, formaterNombre(l.n)))),
+          h('tr', { class: 'total' }, h('td', { class: 'signe' }, '='), h('td', {}, h('strong', {}, formaterNombre(question.propose))))));
+      }
+      async function repondre(rep) {
+        if (fin || !question) return;
+        const juste = rep === question.juste;
+        if (juste) justes += 1; else faux += 1;
+        await noterReponse(juste);
+        const q = question;
+        retourEl.className = `retour ${juste ? 'ok' : 'erreur'}`;
+        retourEl.textContent = juste ? '✓' : `✗ ${q.juste ? `C'était juste (${formaterNombre(q.col.resultat)}).` : `C'était faux : ${formaterNombre(q.col.resultat)}.`} Unités : ${calculUnites(q.col.lignes)}, donc le résultat finit par ${chiffreUnites(q.col.lignes)}. Ordre de grandeur : environ ${formaterNombre(estimation(q.col.lignes))}.`;
+        nouvelle();
+      }
+      const debut = performance.now();
+      const minuterie = setInterval(async () => {
+        const reste = Math.max(0, DUREE - (performance.now() - debut));
+        temps.textContent = formaterDuree(reste);
+        score.textContent = `${justes} juste${justes > 1 ? 's' : ''} · ${faux} erreur${faux > 1 ? 's' : ''}`;
+        if (reste === 0 && !fin) {
+          fin = true;
+          clearInterval(minuterie);
+          const points = Math.max(0, justes - faux);
+          await enregistrerSession({ module: 'jeux', mode: 'verif', total: justes + faux, justes, dureeMs: DUREE });
+          const nouveau = await proposerMeilleurScore('jeu-verif', points);
+          el.append(bilan(`${points} point${points > 1 ? 's' : ''}`, [`${justes} justes, ${faux} erreurs (une erreur retire un point).`, nouveau ? 'Nouveau record !' : recordJeu('verif')], verif));
+        }
+      }, 100);
+      const sans = raccourcis({ j: () => repondre(true), J: () => repondre(true), f: () => repondre(false), F: () => repondre(false) });
+      nouvelle();
+      return () => { clearInterval(minuterie); sans(); };
     }
 
     // ------------------------------------------------------------ complément éclair
@@ -472,7 +531,7 @@ export default {
     // Complément éclair lancé directement à 5 ou à 10 (échauffement de la séance).
     const direct = params.jeu === 'complement' && params.cible ? () => partie(params.cible)
       : params.jeu === 'eclair' && params.chiffres ? () => partieEclair(params.chiffres)
-        : { geste, complement, survie, chasse, reste, eclair, arrondi, negatif }[params.jeu];
+        : { geste, complement, survie, chasse, reste, eclair, arrondi, negatif, verif }[params.jeu];
     changer(direct ?? accueil);
     return () => nettoyer?.();
   },

@@ -59,7 +59,8 @@ export function motifsAppris(d) {
  * × 3×1, ÷ 1 chiffre ; 7e : 10 lignes, × 2×2 ; 6e : × 3×2, ÷ 2 chiffres).
  */
 const ENDURANCE = { 8: ['p5-e7', 'p5-e8'], 7: ['p5-e'] };
-const ADDSUB_TOUT = idsPaliers('p1', 'p2', 'p3', 'p4', 'p5').filter((id) => !Object.values(ENDURANCE).flat().includes(id));
+// (0.44 : sans les leçons à lire, comme « Vérifier vite » : elles ne sont pas une matière d'examen)
+const ADDSUB_TOUT = idsPaliers('p1', 'p2', 'p3', 'p4', 'p5').filter((id) => !Object.values(ENDURANCE).flat().includes(id) && SOUS_PALIERS.find((s) => s.id === id)?.type !== 'theorie');
 // 10e kyū « express » (0.38) : le mitorizan seul rapporte 100 points sur 200, il en faut 60 ; les
 // colonnes (p1 à p5) suffisent donc. La multiplication 2 × 1 du sujet reste à faire, sans être
 // exigée : 34 leçons avant le premier grade, c'était long.

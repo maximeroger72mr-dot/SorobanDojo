@@ -42,6 +42,8 @@ const attenduTexte = (ex) => ex.attendu ?? valeur(ex, ex.resultat);
 const explicable = (ex) => !['photo', 'tenir', 'quotidien'].includes(ex.type) && !ex.negatif;
 import { ouvrirExplication } from './explication.js';
 import { cadencer, afficherNombreFlash, masquerNombreFlash, decompteFlash } from './cadence.js';
+import { parler, taire } from './voix.js';
+import { lectureVoix } from '../core/voixLecon.js';
 import { ouvrirDemo } from './panneauDemo.js';
 import { h, raccourcis, formaterDuree, formaterNombre, remplir } from './dom.js';
 
@@ -79,6 +81,8 @@ export function encadreDiagnostic(filtre = null, max = 2) {
  * @param {(ex) => boolean} [o.doigteForce]  vrai : doigté affiché d'office (filet d'une leçon à phases, 0.40)
  * @param {(ex) => boolean} [o.horsReference]  vrai : colonne hors du format de référence (0.40) : ses
  *   temps n'entrent pas dans l'historique des gestes
+ * @param {() => ({ spc: number }|null)} [o.voix]  0.43 : colonnes LUES à voix haute (yeux sur le soroban),
+ *   à `spc` secondes par chiffre ; le temps de ces colonnes n'est pas mesuré (justesse et volume seulement)
  */
 export function creerSerie(conteneur, o) {
   const opts = { nombre: Infinity, chrono: false, defi: false, filtreDiagnostic: null, evaluation: null, fantome: null, ...o };
@@ -244,7 +248,9 @@ export function creerSerie(conteneur, o) {
         remplir(zoneEnonce, h('div', { class: 'enonce-masque', title: 'L\'énoncé a été masqué : il est posé sur votre soroban imaginaire.' }, '· · ·'));
       }, DUREE_ENONCE_MENTAL_MS);
     }
-    if (ex.flash) jouerFlash(ex);
+    const voix = !ex.flash && ex.type === 'addsub' && !ex.revu ? opts.voix?.() : null;
+    if (voix) { ex = { ...ex, voix: true }; jouerVoix(ex, voix); }
+    else if (ex.flash) jouerFlash(ex);
     else {
       saisie.focus({ preventScroll: true });
       cadrer();
@@ -284,6 +290,56 @@ export function creerSerie(conteneur, o) {
     // avant, « Valider » finissait à moitié caché sous la barre du bas, à 390 × 500).
     const haut = racine.getBoundingClientRect().top;
     if (haut < 0 && ligneSaisie.getBoundingClientRect().bottom - haut <= hauteurVisible() - marge) racine.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+
+  /**
+   * 0.43 : colonne lue à voix haute (読上算, comme en dictée), les yeux sur le soroban. Chaque ligne
+   * dure `spc` secondes par chiffre (voir core/voixLecon.js), ou le temps de la dire si c'est plus
+   * long. La colonne s'affiche à la correction. « Répéter » relit la colonne depuis le début.
+   */
+  async function jouerVoix(exo, { spc }) {
+    flashEnCours = true;
+    saisie.disabled = true;
+    btnValider.disabled = true;
+    let tour = 0;
+    const etat = h('div', { class: 'voix-etat', role: 'status' });
+    const btnRepeter = h('button', { class: 'btn', onclick: () => lire() }, 'Répéter la colonne');
+    // 0.44 : perdu le fil : voir la colonne (compte comme une aide : la colonne ne compte pas pour le niveau).
+    const btnVoir = h('button', { class: 'btn', onclick: () => { tour += 1; taire(); aideUtilisee = true; afficherEnonce(); finLecture(); } }, 'Voir la colonne');
+    remplir(zoneEnonce, h('div', { class: 'carte voix-lecture' }, h('div', { class: 'voix-icone', 'aria-hidden': 'true' }, '🔊'), etat, btnRepeter, btnVoir));
+    const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    async function lire() {
+      tour += 1;
+      const ce = tour;
+      taire();
+      const plan = lectureVoix(exo.lignes, spc);
+      const finie = () => ce !== tour || ex !== exo || phase === 'fin';
+      let depasse = 0;
+      for (const [k, l] of plan.entries()) {
+        if (finie()) return;
+        etat.textContent = `Ligne ${k + 1} sur ${plan.length}`;
+        const t0 = performance.now();
+        await parler(l.texte, { debit: l.debit });
+        const reste = l.ms - (performance.now() - t0);
+        if (reste > 0) await attendre(reste);
+        else if (k > 0) depasse += 1; // la voix a mis plus longtemps que l'allure voulue
+      }
+      if (finie()) return;
+      // 0.44 : la voix ne suit plus l'allure (nombres longs) : on le signale à la leçon.
+      opts.surVoix?.({ depasse: plan.length > 1 ? depasse / (plan.length - 1) : 0 });
+      etat.textContent = 'À vous : tapez le total de votre soroban.';
+      finLecture();
+    }
+    function finLecture() {
+      if (flashEnCours) {
+        flashEnCours = false;
+        saisie.disabled = false;
+        btnValider.disabled = false;
+        debutExercice = performance.now();
+        saisie.focus({ preventScroll: true });
+      }
+    }
+    lire();
   }
 
   /**
@@ -414,7 +470,8 @@ export function creerSerie(conteneur, o) {
     phase = 'traitement';
     saisie.disabled = true;
     majChronoExo(dureeMs);
-    resultats.push({ ex, reponse, juste, dureeMs, aide: aideUtilisee });
+    resultats.push({ ex, reponse, juste, dureeMs, aide: aideUtilisee, ...(ex.voix ? { voix: true } : {}) });
+    if (ex.voix) { taire(); afficherEnonce(); } // la colonne lue s'affiche à la correction
     racine.dataset.enCours = '1'; // une série commencée : on prévient avant de quitter la page
     noterVolume(unites(ex));
     if (!juste && !opts.sansMemoireErreurs) await noterErreurColonne(ex); // à rejouer demain
@@ -425,7 +482,7 @@ export function creerSerie(conteneur, o) {
     pastilles.append(h('span', { class: `pastille-res ${juste ? 'ok' : 'ko'}`, title: juste ? 'juste' : `faux (${valeur(ex, ex.resultat)})` }, juste ? '✓' : '✗'));
 
     const t = tempsParUnite(ex, dureeMs);
-    if (!opts.defi && !opts.sansMemoireErreurs && ex.type === 'addsub' && !ex.flash) {
+    if (!opts.defi && !opts.sansMemoireErreurs && ex.type === 'addsub' && !ex.flash && !ex.voix) {
       const med = durees.length >= 5 ? [...durees].sort((a, b) => a - b)[Math.floor(durees.length / 2)] : null;
       if (med && dureeMs >= 2.5 * med && dureeMs - med >= 5000) {
         if (ex.revu) await signalerLenteur(ex); // encore lent la 2e fois : le geste fragile reviendra plus souvent
@@ -434,7 +491,7 @@ export function creerSerie(conteneur, o) {
       durees.push(dureeMs);
     }
     // Régularité, par blocs de 10 colonnes justes : signalée seulement si elle se confirme.
-    if (juste && ex.type === 'addsub' && !ex.flash && !aideUtilisee) {
+    if (juste && ex.type === 'addsub' && !ex.flash && !ex.voix && !aideUtilisee) {
       blocRythme.push(t);
       if (blocRythme.length >= 10) {
         if (await noterRythme(scoreRythme(blocRythme.splice(0)))) notifier('Le rythme', MESSAGE_RYTHME, 15000);
@@ -443,9 +500,9 @@ export function creerSerie(conteneur, o) {
     // Gestes : une réussite crédite chaque geste de l'exercice ; une erreur n'accuse un geste que
     // si le résultat le prouve (sinon l'élève peut désigner la ligne lui-même).
     const localisation = juste ? null : localiserErreur(ex, reponse);
-    const bilanGestes = ex.motifs && !aideUtilisee ? await noterGestes(juste ? ex.motifs : [], localisation?.motifs ?? [], t, { format: formatProbleme(ex), horsReference: !!opts.horsReference?.(ex) }) : [];
+    const bilanGestes = ex.motifs && !aideUtilisee ? await noterGestes(juste ? ex.motifs : [], localisation?.motifs ?? [], ex.voix ? null : t, { format: formatProbleme(ex), horsReference: !!ex.voix || !!opts.horsReference?.(ex) }) : [];
     await noterReponse(juste);
-    await opts.surExercice?.({ juste, reponse, dureeMs, t, aide: aideUtilisee }, ex, i);
+    await opts.surExercice?.({ juste, reponse, dureeMs, t: ex.voix ? null : t, aide: aideUtilisee, ...(ex.voix ? { voix: true } : {}) }, ex, i);
     majDiag();
 
     const temps = h('span', { class: 'discret' }, ` · ${formaterDuree(dureeMs)}`);
@@ -603,6 +660,7 @@ export function creerSerie(conteneur, o) {
     terminer() { if (phase !== 'fin') { clearTimeout(timer); terminer(); } },
     detruire() {
       phase = 'fin';
+      if (ex?.voix) taire();
       clearTimeout(timer);
       clearInterval(minuterie);
       sansRaccourcis();

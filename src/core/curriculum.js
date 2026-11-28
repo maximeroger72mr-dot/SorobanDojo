@@ -31,7 +31,7 @@
  */
 
 import { D, famille, TOUS_LES_MOTIFS } from './motifs.js';
-import { genererColonne, genererColonneVariee, creerMemoire } from './generateur.js';
+import { genererColonne, genererColonneVariee, creerMemoire, avecCasLimites } from './generateur.js';
 import { phasesLecon } from './phases.js';
 import { evaluer } from './maitrise.js';
 import {
@@ -200,6 +200,23 @@ export const PALIERS = [
       { id: 'p5-5', titre: 'Révision générale, 3 chiffres', cibles: TOUS_LES_MOTIFS, chiffres: 3, lignes: 5, repetitions: 50, cumul: true, testNombre: 20, testMin: 17,
         pourquoi: 'Tous les gestes sont permis : chaque tige choisit le sien. C\'est le calcul courant.',
         demos: [{ depart: 478, op: '+', n: 685 }] },
+      // 0.44 : vérifier sans tout refaire (見直し). À lire, avec un quiz ; le jeu « Juste ou faux ? » l'entraîne.
+      { id: 'p5-v', titre: 'Vérifier vite (見直し), sans tout refaire', type: 'theorie', repetitions: 0,
+        pourquoi: 'Recalculer toute une planche pour la vérifier coûte autant que la faire. Quelques contrôles de quelques secondes attrapent l\'essentiel des erreurs ; on ne recalcule que ce qui est douteux.',
+        sections: [
+          ['Le contrôle des unités (2 à 3 secondes)', 'Additionnez seulement les chiffres des unités de la colonne, avec leurs signes. Pour 47 + 38 − 25 + 61 : 7 + 8 − 5 + 1 = 11. Le résultat doit finir par 1 : 121 passe, 131 aussi (ce contrôle ne voit pas les dizaines), mais 124 est faux. Il attrape une ligne oubliée (sauf si elle finit par 0) et un geste raté sur la tige des unités.'],
+          ['L\'ordre de grandeur (3 à 5 secondes)', 'Arrondissez chaque nombre à son premier chiffre et additionnez : 472 + 385 − 251 + 618 ≈ 500 + 400 − 300 + 600 = 1 200. Le résultat (1 224) doit en être proche. Un résultat de 2 224 ou de 224 trahit une retenue perdue ou une tige décalée : l\'erreur la plus chère, car elle porte sur le premier chiffre.'],
+          ['La preuve par 9, pour × et ÷', 'Réduisez chaque facteur à la somme de ses chiffres (jusqu\'à un seul chiffre, 9 compte pour 0). 347 × 26 = 9 022 : 3 + 4 + 7 = 14 → 1 + 4 = 5 ; 2 + 6 = 8 ; 5 × 8 = 40 → 4 ; et 9 + 0 + 2 + 2 = 13 → 4. Les deux côtés donnent 4 : c\'est cohérent. Pour une division, on vérifie diviseur × quotient (+ reste) = dividende. La preuve par 9 ne voit pas deux chiffres inversés (9 202 au lieu de 9 022).'],
+          ['Marquer les colonnes douteuses', 'Pendant le calcul, une hésitation, une ligne relue, une retenue pas nette : marquez la colonne d\'un point (dans les feuilles de l\'application : la case « ? » sous la réponse). La vérification commence par elles : ce sont les seules qu\'on recalcule, en entier.'],
+          ['Recalculer dans l\'autre sens', 'Une colonne à recalculer se refait de bas en haut : on ne refait pas la même erreur au même endroit. Si les deux résultats diffèrent, un troisième calcul tranche.'],
+          ['Ce que les contrôles ne voient pas', 'Deux erreurs qui se compensent, une erreur de dizaines quand les unités sont justes, deux chiffres inversés. C\'est pourquoi on recalcule quand même les colonnes douteuses. À l\'examen : d\'abord tout faire, puis les contrôles rapides sur tout, puis le recalcul des douteuses s\'il reste du temps.'],
+        ],
+        quiz: [
+          { q: '58 + 27 − 14 + 33 : par quel chiffre le résultat doit-il finir ?', choix: ['4', '8', '6'], bonne: 0, pourquoi: '8 + 7 − 4 + 3 = 14 : le résultat finit par 4 (c\'est 104).' },
+          { q: 'Le contrôle des unités passe. La colonne est-elle juste à coup sûr ?', choix: ['Non : une erreur sur les dizaines ou au-delà lui échappe', 'Oui, toujours', 'Oui, si la colonne a moins de 10 lignes'], bonne: 0, pourquoi: 'Il ne regarde que les unités : il faut aussi l\'ordre de grandeur, et recalculer les colonnes douteuses.' },
+          { q: 'Une colonne à recalculer : dans quel sens ?', choix: ['De bas en haut', 'De haut en bas, comme la première fois', 'Peu importe'], bonne: 0, pourquoi: 'Dans l\'autre sens, on ne refait pas la même erreur au même endroit.' },
+          { q: 'Par quelles colonnes commencer la vérification ?', choix: ['Celles marquées douteuses pendant le calcul', 'La première de la feuille', 'Les plus longues'], bonne: 0, pourquoi: 'Les colonnes où l\'on a hésité sont celles qui ont le plus de chances d\'être fausses.' },
+        ] },
       // Du format d'entraînement (5 lignes) au format d'examen (10 lignes) : deux marches, 7 puis 8.
       { id: 'p5-e7', titre: 'Endurance : 7 lignes de 1 à 2 chiffres', cibles: TOUS_LES_MOTIFS, chiffres: 1, chiffresMax: 2, lignes: 7, repetitions: 20, cumul: true,
         pourquoi: 'Jusqu\'ici, vos colonnes avaient 5 lignes, le format des 10e et 9e kyū ; au 8e kyū, elles en ont 8, au 7e, 10. On allonge par marches : 7 lignes d\'abord. Rien de nouveau dans les gestes : c\'est l\'attention qui apprend à tenir un peu plus longtemps.',
@@ -740,6 +757,9 @@ export function genererComplement(cible, memoire) {
 const RECENTS_MULDIV = 60; // 0.41 : 60 (avant 30) : p6-1b et p7-1 répétaient 3 à 5 calculs par bloc de 50
 const recentsMulDiv = new Map();
 export function genererExercice(sp, poids = {}, ctx = {}) {
+  // 0.44 : entraînement d'un COURS (ctx.pieges, voir modules/lecons.js) : ses pièges légèrement plus souvent
+  // (generateur.estPiege, piegesLigne). Ni le mini-test, ni les révisions, ni les planches.
+  if (sp.type === 'addsub' && !sp.mental && ctx?.pieges) return avecCasLimites(() => genererExerciceBrut(sp, poids, ctx));
   if (sp.type !== 'mul' && sp.type !== 'div') return genererExerciceBrut(sp, poids, ctx);
   if (!recentsMulDiv.has(sp.id)) recentsMulDiv.set(sp.id, []);
   const recents = recentsMulDiv.get(sp.id);

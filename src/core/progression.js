@@ -621,6 +621,14 @@ export async function noterPrecision(id, date) {
   await sauver();
 }
 
+/** 0.44 : allure de lecture à voix haute atteinte sur une leçon (s par chiffre), reprise la fois suivante. */
+export async function memoriserAllureVoix(id, spc) {
+  const e = palier(id);
+  if (e.allureVoix === spc) return;
+  e.allureVoix = spc;
+  await sauver();
+}
+
 export async function memoriserChaine(id, lignes) {
   const e = palier(id);
   if (e.chaine === lignes) return;
