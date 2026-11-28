@@ -1750,3 +1750,13 @@ soustractions et des colonnes jusqu'à 4 000 ; en p3-1 à p3-3 : 10 à 15 %, auc
   position du geste visé ×2 sur une tige piège, +1,5 point par piège de la ligne (2 au plus), +2 à la ligne qui
   prépare un piège du geste le moins vu. Lignes avec un piège : p3-4 40 → 51 %, p4-5 67 → 79 %, p5-5 81 → 94 %.
   L'équilibre entre gestes d'une leçon est conservé (test d'équilibrage).
+
+## Version 0.44.1 : les cas qui piègent expliqués, colonne visible pendant la voix
+
+- **Les cas qui piègent** (`core/piegesCours.js`) : dans « Comprendre » de chaque leçon d'addition et de
+  soustraction (p2-1 à p5-5), une carte explique les cas surpondérés de la leçon (la liste de la 0.44), avec un
+  exemple et un bouton « Voir le geste » qui le joue dans le panneau de démonstration. Un exemple n'est donné que
+  s'il peut arriver dans la leçon (la tige de gauche à partir des cascades, les doubles pièges en révision
+  générale). Un test vérifie le calcul de chaque exemple, qu'il est bien un piège et qu'il est possible dans la leçon.
+- **Voix en leçon** : la colonne reste affichée pendant la lecture, la ligne lue surlignée ; le bouton « Voir la
+  colonne » disparaît. Les colonnes lues restent hors des vitesses (c'est la voix qui donne l'allure).

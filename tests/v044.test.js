@@ -90,3 +90,25 @@ test('0.44 : surpondération pendant l\'entraînement des cours seulement', () =
   const sans = part({});
   assert.ok(avec > sans + 0.04, `cours ${Math.round(avec * 100)} % ; ailleurs ${Math.round(sans * 100)} %`);
 });
+
+test('0.44.1 : les cas qui piègent, expliqués dans chaque leçon avec un exemple juste et possible dans la leçon', async () => {
+  const { PIEGES_LECON } = await import('../src/core/piegesCours.js');
+  const num = (s) => Number(s.replace(/\s/g, ''));
+  for (const id of ['p2-1', 'p2-2', 'p2-5', 'p3-1', 'p3-2', 'p3-3', 'p4-1', 'p4-2', 'p4-3', 'p5-1', 'p5-2', 'p5-4', 'p5-5']) assert.ok(PIEGES_LECON[id]?.length, id);
+  for (const [id, cas] of Object.entries(PIEGES_LECON)) {
+    const l = sp(id);
+    assert.ok(l && l.type === 'addsub', id);
+    const vus = new Set();
+    for (let k = 0; k < 300; k++) genererExercice(l, {}, { pieges: true }).motifsLignes.forEach((m) => (m ?? []).forEach((x) => vus.add(x)));
+    for (const c of cas) {
+      for (const m of c.texte.matchAll(/(\d[\d ]*?) ([+−]) (\d[\d ]*?) = (\d[\d ]*\d|\d)/g)) {
+        assert.equal(m[2] === '+' ? num(m[1]) + num(m[3]) : num(m[1]) - num(m[3]), num(m[4]), `${id} : ${m[0]}`);
+      }
+      if (!c.demo) continue;
+      const { depart, op, n } = c.demo;
+      const an = analyserOperation(depart, op, n, 8);
+      assert.ok(piegesLigne(depart, op, n, an.motifs) >= 1, `${id} : ${depart} ${op} ${n} est un piège`);
+      assert.deepEqual(an.motifs.filter((x) => !x.includes('direct') && !vus.has(x)), [], `${id} : ${depart} ${op} ${n} possible dans la leçon`);
+    }
+  }
+});

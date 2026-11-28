@@ -65,6 +65,7 @@ import { rendreEnonce } from '../ui/enonce.js';
 import { creerFeuille } from '../ui/feuille.js';
 import { creerPlacement } from '../ui/placement.js';
 import { conseilsVitesse, GENERAUX, ANZAN } from '../core/conseils.js';
+import { PIEGES_LECON } from '../core/piegesCours.js';
 import { h, formaterDuree, formaterPourcent, remplir, raccourcis, formaterNombre } from '../ui/dom.js';
 
 /** Leçon précédente sur la même piste (soroban ou anzan). */
@@ -374,6 +375,18 @@ export default {
       // 1. Comprendre ------------------------------------------------
       function comprendre() {
         zone.append(h('div', { class: 'carte pourquoi' }, h('strong', {}, 'Pourquoi ce geste ? '), ...avecTermes(sp.pourquoi)));
+        // 0.44.1 : les cas qui piègent, chacun avec un exemple à voir geste par geste (panneau de démonstration).
+        let panneauPieges = null;
+        if (PIEGES_LECON[sp.id]) {
+          zone.append(h('div', { class: 'carte pieges-lecon' },
+            h('strong', {}, 'Les cas qui piègent'),
+            h('p', { class: 'discret', style: 'margin:4px 0 0' }, 'Ils reviennent un peu plus souvent pendant l\'entraînement de la leçon.'),
+            PIEGES_LECON[sp.id].map((p) => h('div', { class: 'piege' },
+              h('h4', {}, p.cas),
+              h('p', {}, ...avecTermes(p.texte)),
+              p.demo ? h('button', { class: 'btn voir-piege', onclick: () => { if (!panneauPieges) return; panneauPieges.jouer(p.demo, 'manuel'); panneauPieges.racine.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } },
+                `▶ Voir le geste : ${libelleDemo(sp, p.demo)}`) : null))));
+        }
         // Exemples déroulés pas à pas (leçons où la règle seule ressemblerait à une formule).
         if (sp.exemples) {
           zone.append(h('div', { class: 'carte' }, h('strong', {}, 'Pas à pas'),
@@ -489,6 +502,7 @@ export default {
         const choix = h('div', { class: 'ligne' });
         zone.append(choix);
         const panneau = new PanneauDemo(zone);
+        panneauPieges = panneau;
         sp.demos.forEach((d, i) => choix.append(h('button', { class: 'btn', onclick: () => panneau.jouer(demoDe(sp, d), 'manuel') }, `Exemple ${i + 1} : ${libelleDemo(sp, d)}`)));
         // Un autre exemple, tiré au hasard dans les calculs de CETTE leçon : on peut en refaire
         // autant qu'on veut, jusqu'à être sûr d'avoir compris.
@@ -617,7 +631,7 @@ export default {
           const nf = (x) => x.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
           infoVoix.textContent = reglagesUtilisateur().voixLecons && voix.spc ? ` · lecture à ${nf(voix.spc)} s par chiffre${voix.limite ? ' (la voix ne peut pas lire plus vite : passez à l\'écran pour la vitesse)' : ''}` : '';
         };
-        const caseVoix = voixPossible ? h('label', { title: 'L\'application lit chaque colonne à voix haute : gardez les yeux sur le soroban. La lecture part un peu plus vite que votre allure, et accélère tant que vous suivez. Ces colonnes comptent pour la justesse et le volume, pas pour la vitesse mesurée.' },
+        const caseVoix = voixPossible ? h('label', { title: 'L\'application lit chaque colonne à voix haute : gardez les yeux sur le soroban. La colonne reste affichée, la ligne lue surlignée : un coup d\'œil suffit si vous perdez le fil. La lecture part un peu plus vite que votre allure, et accélère tant que vous suivez. Ces colonnes comptent pour la justesse et le volume, pas pour la vitesse mesurée.' },
           h('input', { type: 'checkbox', checked: !!reglagesUtilisateur().voixLecons, onchange: async (e) => { await modifierReglages({ voixLecons: e.target.checked }); if (mode === 'une') lancer(); } }), ' Lire à voix haute', infoVoix) : null;
         zone.append(bandeau, ['anzan', 'photo', 'tenir', 'placement', 'table', 'lire', 'complement'].includes(sp.type) ? '' : h('div', { class: 'ligne', style: 'margin-bottom:12px' }, choixMode, caseVoix), zonePont, zoneTravail, ['lire', 'complement'].includes(sp.type) ? '' : conseil);
 

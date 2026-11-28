@@ -206,7 +206,9 @@ export function creerSerie(conteneur, o) {
     ].filter(Boolean));
   }
 
-  const afficherEnonce = () => remplir(zoneEnonce, rendreEnonce(ex, {
+  // 0.44.1 : pendant la lecture à voix haute, la carte de la voix reste au-dessus de la colonne.
+  let carteVoix = null;
+  const afficherEnonce = () => remplir(zoneEnonce, phase === 'question' && ex.voix ? carteVoix : null, rendreEnonce(ex, {
     sousTotaux: sousTotauxVisibles,
     doigte: doigteActif(),
     // Après une erreur, les lignes deviennent cliquables pour désigner où le soroban a divergé.
@@ -295,7 +297,8 @@ export function creerSerie(conteneur, o) {
   /**
    * 0.43 : colonne lue à voix haute (読上算, comme en dictée), les yeux sur le soroban. Chaque ligne
    * dure `spc` secondes par chiffre (voir core/voixLecon.js), ou le temps de la dire si c'est plus
-   * long. La colonne s'affiche à la correction. « Répéter » relit la colonne depuis le début.
+   * long. « Répéter » relit la colonne depuis le début.
+   * 0.44.1 : la colonne reste visible pendant la lecture (en leçon) ; la ligne lue est surlignée.
    */
   async function jouerVoix(exo, { spc }) {
     flashEnCours = true;
@@ -304,9 +307,9 @@ export function creerSerie(conteneur, o) {
     let tour = 0;
     const etat = h('div', { class: 'voix-etat', role: 'status' });
     const btnRepeter = h('button', { class: 'btn', onclick: () => lire() }, 'Répéter la colonne');
-    // 0.44 : perdu le fil : voir la colonne (compte comme une aide : la colonne ne compte pas pour le niveau).
-    const btnVoir = h('button', { class: 'btn', onclick: () => { tour += 1; taire(); aideUtilisee = true; afficherEnonce(); finLecture(); } }, 'Voir la colonne');
-    remplir(zoneEnonce, h('div', { class: 'carte voix-lecture' }, h('div', { class: 'voix-icone', 'aria-hidden': 'true' }, '🔊'), etat, btnRepeter, btnVoir));
+    carteVoix = h('div', { class: 'carte voix-lecture' }, h('div', { class: 'voix-icone', 'aria-hidden': 'true' }, '🔊'), etat, btnRepeter);
+    afficherEnonce();
+    const surligner = (k) => zoneEnonce.querySelectorAll('table.colonne tr').forEach((tr, j) => tr.classList.toggle('ligne-lue', j === k));
     const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
     async function lire() {
       tour += 1;
@@ -318,6 +321,7 @@ export function creerSerie(conteneur, o) {
       for (const [k, l] of plan.entries()) {
         if (finie()) return;
         etat.textContent = `Ligne ${k + 1} sur ${plan.length}`;
+        surligner(k);
         const t0 = performance.now();
         await parler(l.texte, { debit: l.debit });
         const reste = l.ms - (performance.now() - t0);
@@ -327,6 +331,7 @@ export function creerSerie(conteneur, o) {
       if (finie()) return;
       // 0.44 : la voix ne suit plus l'allure (nombres longs) : on le signale à la leçon.
       opts.surVoix?.({ depasse: plan.length > 1 ? depasse / (plan.length - 1) : 0 });
+      surligner(-1);
       etat.textContent = 'À vous : tapez le total de votre soroban.';
       finLecture();
     }
@@ -471,7 +476,7 @@ export function creerSerie(conteneur, o) {
     saisie.disabled = true;
     majChronoExo(dureeMs);
     resultats.push({ ex, reponse, juste, dureeMs, aide: aideUtilisee, ...(ex.voix ? { voix: true } : {}) });
-    if (ex.voix) { taire(); afficherEnonce(); } // la colonne lue s'affiche à la correction
+    if (ex.voix) { taire(); afficherEnonce(); } // la carte de la voix s'efface à la correction
     racine.dataset.enCours = '1'; // une série commencée : on prévient avant de quitter la page
     noterVolume(unites(ex));
     if (!juste && !opts.sansMemoireErreurs) await noterErreurColonne(ex); // à rejouer demain
