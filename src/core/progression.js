@@ -860,16 +860,25 @@ export async function noterDrill(id) {
 // ------------------------------------------------------------------ tables de multiplication
 
 /** Note un produit de la table (temps en secondes). */
-export async function noterProduit(cle, juste, t) {
+export async function noterProduit(cle, juste, t, reponse = null) {
   donnees.tables ??= {};
   const f = (donnees.tables[cle] ??= { essais: 0, erreurs: 0, hist: [] });
   f.essais += 1;
   if (!juste) f.erreurs += 1;
   ajouterEssai(f.hist, juste, t);
+  // 0.45 : les mauvaises réponses (les 10 dernières), pour montrer ce qu'on confond.
+  if (!juste && Number.isFinite(reponse)) f.fausses = [...(f.fausses ?? []), reponse].slice(-10);
   await sauver();
 }
 
 export const statsTables = () => donnees.tables ?? {};
+
+/** 0.45 : produits à retenir (sans chrono) : état de chacun (vu, jours réussis à froid, retenu). */
+export const memoTables = () => donnees.memoTables ?? {};
+export async function noterMemo(cle, etat) {
+  donnees.memoTables = { ...memoTables(), [cle]: etat };
+  await sauver();
+}
 
 // ------------------------------------------------------------------ réponses d'affilée
 

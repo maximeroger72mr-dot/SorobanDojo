@@ -125,7 +125,7 @@ export const gesteExercice = (id) => (typeof id === 'string' && /^(marathon|bloc
  *   peut, lui, en mettre plusieurs sur son geste.
  * @returns {Array<{ id, titre, detail, minutes, aller, fait: boolean, pourquoi, genre }>}
  */
-export function exercicesBloc(d, date, { genres, cibles, difficiles = [], minutes, exclure = [], isolesDeja = 0, geste = null, unParGeste = true }) {
+export function exercicesBloc(d, date, { genres, cibles, difficiles = [], minutes, exclure = [], isolesDeja = 0, geste = null, unParGeste = true, imposes = null }) {
   // `geste` : geste du jour FIGÉ au début de la séance (sinon, une fois travaillé, un autre geste
   // devient « le plus lent » et de nouveaux exercices apparaissent sans fin).
   const g = geste && cibles.includes(geste) ? geste : gesteDuJour(d, cibles, difficiles);
@@ -140,6 +140,18 @@ export function exercicesBloc(d, date, { genres, cibles, difficiles = [], minute
   const gestesPris = new Set(exclure.map(gesteExercice).filter(Boolean));
   const parGenre = Object.fromEntries([...new Set(genres)].map((x) => [x, moinsRecente(d, date, variantes(d, x, ctx))]));
   const res = [];
+  // 0.45 : séance en cours : les exercices prévus au début, et eux seuls (le temps restant a pu
+  // changer : sans cela, d'autres variantes étaient choisies et le bloc disparaissait).
+  if (Array.isArray(imposes)) {
+    for (const genre of genres) {
+      for (const x of parGenre[genre]) {
+        if (!imposes.includes(x.id) || pris.has(x.id)) continue;
+        pris.add(x.id);
+        res.push({ id: x.id, titre: x.titre, detail: x.detail, minutes: x.minutes, aller: x.aller, fait: aujourdhui.some(x.fait), pourquoi: x.pourquoi, genre });
+      }
+    }
+    return res;
+  }
   let total = 0;
   // On remplit en alternant les genres ; une variante doit tenir dans le temps restant (une
   // minute de marge), sauf la toute première, pour ne jamais laisser le bloc vide.

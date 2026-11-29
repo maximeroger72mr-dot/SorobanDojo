@@ -1760,3 +1760,26 @@ soustractions et des colonnes jusqu'à 4 000 ; en p3-1 à p3-3 : 10 à 15 %, auc
   générale). Un test vérifie le calcul de chaque exemple, qu'il est bien un piège et qu'il est possible dans la leçon.
 - **Voix en leçon** : la colonne reste affichée pendant la lecture, la ligne lue surlignée ; le bouton « Voir la
   colonne » disparaît. Les colonnes lues restent hors des vitesses (c'est la voix qui donne l'allure).
+
+## Version 0.45.0 : retenir les tables, séance qui garde son plan
+
+- **Bug : le bloc « Volume, vitesse, réflexes » disparaissait en cours de séance.** Un point fait en plus (une
+  révision) gardait son temps ; recalculé, le budget ne laissait plus assez au bloc de volume, qui passait sous
+  5 minutes et partait entier dans « Pour compléter ». Désormais, une séance commencée garde les points prévus au
+  début (`prevus`, `minutesPrevues`, enregistrés par `commencerSeance`), avec leurs durées ; les exercices du bloc
+  sont repris par leur identifiant (`exercicesBloc({ imposes })`) ; un point nouveau, pas encore fait, va dans
+  « Pour compléter ». Les séances commencées avant la 0.45 gardent l'ancien calcul.
+- **Retenir un produit** (`core/memoTables.js`, `ui/retenir.js`, Tables → « Retenir (sans chrono) ») :
+  - déclenché par les erreurs : au moins 2 fautes sur les 6 derniers essais (comptés après un « retenu ») ;
+  - sans chrono, sans erreur : le produit, son repère (une astuce pour chacun des 36 produits) et ses voisins à ne
+    pas confondre (le plus proche par le résultat, le plus proche dans la même table, et la mauvaise réponse la plus
+    fréquente de l'élève, désormais enregistrée : `tables[cle].fausses`) ; à recopier, puis caché ; « Je ne sais
+    pas » (touche ?) redonne la réponse ;
+  - répétition progressive : le produit revient entre 1, 2, … 5 produits sûrs (les voisins sûrs d'abord) ; raté, on
+    le revoit et le palier recommence ; 3 produits nouveaux par jour au plus ;
+  - les jours suivants, une question à froid : juste du premier coup 3 jours différents → retenu ; raté → on
+    repart de zéro et il est réappris le jour même ;
+  - la phrase dite à voix haute (« 7 fois 8, 56 », réglage `voixTables`) ;
+  - tant qu'il n'est pas retenu, le produit sort du criblage, de l'acharnement, des « plus lents » et des tables
+    mélangées ; la séance propose « Tables · retenir » chaque jour à la place des tables de vitesse ; la page
+    Révisions le signale.

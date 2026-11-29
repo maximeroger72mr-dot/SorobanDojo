@@ -33,13 +33,14 @@ export function serie81() {
  * Plusieurs tables mélangées (ex. 7, 8 et 9) : chaque produit une fois, dans le désordre.
  * Mélanger oblige à retrouver le produit sans savoir d'avance dans quelle table on est.
  */
-export function serieTables(liste) {
+export function serieTables(liste, exclus = new Set()) {
   const vus = new Set();
   const t = [];
   for (const n of liste) {
     for (let i = 1; i <= 9; i++) {
       const cle = cleProduit(n, i);
       if (n < 10 && vus.has(cle)) continue; // 7 × 8 et 8 × 7 : une seule fois
+      if (exclus.has(cle)) continue; // 0.45 : à retenir d'abord (sans chrono)
       vus.add(cle);
       t.push(Math.random() < 0.5 ? exercice(n, i) : exercice(i, n));
     }
@@ -85,14 +86,15 @@ export function diagnosticTablesFait(stats) {
  * Produits les plus lents ou les plus ratés : poids = temps médian récent (2 s par défaut) ×
  * (1 + erreurs récentes). Évite de reposer le même produit deux fois de suite.
  */
-export function produitLent(stats, precedent) {
+export function produitLent(stats, precedent, exclus = new Set()) {
   const candidats = [];
   // Après le diagnostic : seulement les produits à retravailler, tant qu'il y en a au moins 3.
-  const cibles = new Set(produitsARetravailler(stats));
+  const cibles = new Set(produitsARetravailler(stats).filter((c) => !exclus.has(c)));
   const filtrer = cibles.size >= 3;
   for (let a = filtrer ? 1 : 2; a <= 9; a++) {
     for (let b = a; b <= 9; b++) {
       if (filtrer && !cibles.has(cleProduit(a, b))) continue;
+      if (exclus.has(cleProduit(a, b))) continue;
       const h = stats[cleProduit(a, b)]?.hist ?? [];
       const recents = h.slice(-6);
       const temps = recents.filter((x) => x.ok).map((x) => x.t).sort((x, y) => x - y);
@@ -101,6 +103,7 @@ export function produitLent(stats, precedent) {
       candidats.push({ a, b, poids: mediane * (1 + erreurs) ** 2 });
     }
   }
+  if (!candidats.length) return produitLent(stats, precedent); // tout est à retenir : on ne filtre plus
   for (;;) {
     const total = candidats.reduce((s, c) => s + c.poids, 0);
     let x = Math.random() * total;
@@ -117,9 +120,9 @@ export const CRIBLAGE_S = 60;
 export const ACHARNEMENT = { produits: 4, lent: 2, rapide: 1.5, suite: 3, retour: 3, plafond: 80 };
 
 /** Criblage : les 36 produits de base (2 × 2 à 9 × 9, chacun une fois), dans le désordre. */
-export function serieCriblage() {
+export function serieCriblage(exclus = new Set()) {
   const t = [];
-  for (let a = 2; a <= 9; a++) for (let b = a; b <= 9; b++) t.push(Math.random() < 0.5 ? exercice(a, b) : exercice(b, a));
+  for (let a = 2; a <= 9; a++) for (let b = a; b <= 9; b++) if (!exclus.has(cleProduit(a, b))) t.push(Math.random() < 0.5 ? exercice(a, b) : exercice(b, a));
   return melanger(t);
 }
 
@@ -128,10 +131,11 @@ export function serieCriblage() {
  * le même que pour « mes produits les plus lents ». Un produit jamais vu compte pour 2 s.
  * @returns {Array<[number, number]>}
  */
-export function piresProduits(stats, n = ACHARNEMENT.produits) {
+export function piresProduits(stats, n = ACHARNEMENT.produits, exclus = new Set()) {
   const liste = [];
   for (let a = 2; a <= 9; a++) {
     for (let b = a; b <= 9; b++) {
+      if (exclus.has(cleProduit(a, b))) continue;
       const recents = (stats[cleProduit(a, b)]?.hist ?? []).slice(-6);
       const temps = recents.filter((x) => x.ok).map((x) => x.t).sort((x, y) => x - y);
       const mediane = temps.length ? temps[Math.floor(temps.length / 2)] : 2;

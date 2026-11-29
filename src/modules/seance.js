@@ -25,6 +25,7 @@ import { grade, drillEchauffement, gestesLents, verificationVitesse, anzanAdapte
 import { ENTRAINEMENTS_ERREUR } from '../core/diagnostic.js';
 import { GRADES_KYU as GRADES, minutesZenkoren, optionsChoisies } from '../core/epreuves.js';
 import { diagnosticTablesFait, produitsARetravailler } from '../core/tables.js';
+import { produitsARetenir, programmeDuJour, MEMO } from '../core/memoTables.js';
 import { SUCCES } from '../core/succes.js';
 import { nomMotif, diagnosticPincee, gesteMotif } from '../core/motifs.js';
 import { gesteTravaillable } from '../core/colonneGeste.js';
@@ -355,12 +356,22 @@ export function plan(d, debut, seance0 = null) {
   const avantMult = (!multAtteinte && !!sp && (['p4', 'p5'].includes(sp.palier.id) || (sp.palier.id === 'p3' && estValide(d, 'p3-0')) || pisteDe(sp) === 'muldiv')) || (!!d.paliers['p6-a']?.valide && !d.paliers['p6-0']?.valide);
   const tablesFaites = fait((s) => s.module === 'drills' && String(s.mode).startsWith('tables'));
   const quotientFait = fait((s) => s.module === 'drills' && s.mode === 'quotient');
-  const aRetravailler = produitsARetravailler(d.tables ?? {}).length;
+  // 0.45 : produits souvent faux : à retenir (sans chrono), chaque jour, à la place de la vitesse.
+  const aRetenir = produitsARetenir(d.tables ?? {}, d.memoTables ?? {});
+  const aRetravailler = produitsARetravailler(d.tables ?? {}).filter((c) => !aRetenir.includes(c)).length;
+  const retenirFait = fait((s) => s.module === 'drills' && s.mode === 'tables-retenir');
   if ((multAtteinte || avantMult) && !diagnosticTablesFait(d.tables ?? {})) {
     essentiel.push({ titre: 'Diagnostic des tables', detail: 'les 81 produits, une fois chacun', minutes: 4,
       pourquoi: avantMult ? 'La multiplication approche : on repère dès maintenant les produits hésitants. Les produits faux ou plus lents que 2,5 s seront travaillés une séance sur deux, pour être automatiques le jour où elle commence.'
         : 'Un produit hésitant bloque toute la multiplication. Les produits faux ou plus lents que 2,5 s seront ensuite travaillés chaque jour, jusqu\'à ce qu\'ils passent.',
       fait: fait((s) => s.module === 'drills' && s.mode === 'tables-81'), aller: ['drills', { tables: '81' }] });
+  } else if ((aRetenir.length && (multAtteinte || avantMult)) || retenirFait) {
+    const pr = programmeDuJour(d.tables ?? {}, d.memoTables ?? {}, date);
+    const n = pr.apprendre.length;
+    essentiel.push({ titre: 'Tables · retenir', minutes: Math.min(8, Math.max(2, Math.ceil(pr.controles.length * 0.2 + n * 2))),
+      detail: retenirFait ? 'fait' : `sans chrono : ${pr.controles.length ? `${pr.controles.length} question${pr.controles.length > 1 ? 's' : ''} à froid` : ''}${pr.controles.length && n ? ', puis ' : ''}${n ? `${pr.apprendre.map((c) => c.replace('x', ' × ')).join(', ')} à apprendre` : ''}`,
+      pourquoi: `Ces produits sont souvent faux : ce n'est pas la vitesse qui manque, c'est la mémoire. Un repère, puis la répétition, sans jamais deviner ; ils retournent à la vitesse une fois retenus ${MEMO.jours} jours différents.`,
+      fait: retenirFait, aller: ['drills', { tables: 'retenir' }] });
   } else if (multAtteinte && d.paliers['p7-1']?.valide && (quotientFait || (vitesse && !tablesFaites))) {
     // Une séance sur deux, dès la première leçon de division : l'estimation du quotient, pour
     // qu'elle soit un réflexe en arrivant à la division par 2 chiffres. Les tables, l'autre séance.
@@ -451,7 +462,11 @@ export function plan(d, debut, seance0 = null) {
 
   // ---- 4. Volume ou vitesse (une séance sur deux), toujours en rapport avec la séance du jour,
   //         isolé ET mélangé ; il remplit le temps qui reste jusqu'à l'objectif.
-  const prevu = essentiel.reduce((t, it) => t + it.minutes, 0) + (itemAnzan?.minutes ?? 0);
+  // 0.45 : séance en cours : le temps des points prévus au début (un point fait en plus ne prend pas
+  // la place du bloc de volume prévu).
+  const prevusDebut = Array.isArray(seance?.prevus) ? new Set(seance.prevus) : null;
+  const minutesDebut = (it) => seance?.minutesPrevues?.[clePoint(it)] ?? it.minutes;
+  const prevu = essentiel.filter((it) => !prevusDebut || prevusDebut.has(clePoint(it))).reduce((t, it) => t + minutesDebut(it), 0) + (itemAnzan ? minutesDebut(itemAnzan) : 0);
   const derniere = derniereLecon(d);
   let ciblesBloc = decision.type === 'automatiser' ? gestesLecon(decision.sp)
     : [...new Set([...gestesLecon(derniere), ...difficiles.map((m) => m.cle)])];
@@ -531,7 +546,7 @@ export function plan(d, debut, seance0 = null) {
         : `C'est la partie la plus loin de l'allure du ${g.nom} : ${nf(partie.eleve)} s par produit, il en faut ${nf(partie.besoin)}. À l'examen, × et ÷ font les deux tiers des points.`,
       fait: fait((s) => s.module === 'muldiv' && s.reglages?.proposition === id), aller: ['muldiv', { type, format: 'kyu', mode: 'feuille', nombre, auto: true, proposition: id }] });
   } else if (ciblesBloc.length && resteVitesse >= 2) {
-    for (const it of exercicesBloc(d, date, { genres, cibles: ciblesBloc, difficiles, minutes: resteVitesse, exclure: exclus, isolesDeja: isolesBloc3, geste: seance?.gesteBloc })) {
+    for (const it of exercicesBloc(d, date, { genres, cibles: ciblesBloc, difficiles, minutes: resteVitesse, exclure: exclus, isolesDeja: isolesBloc3, geste: seance?.gesteBloc, imposes: seance?.blocIds })) {
       essentiel.push({ ...it, titre: it.titre, bloc: vitesse ? 'vitesse' : 'volume' });
     }
   }
@@ -549,6 +564,7 @@ export function plan(d, debut, seance0 = null) {
   if (seance?.blocIds) {
     for (let i = essentiel.length - 1; i >= 0; i--) if (essentiel[i].id && !seance.blocIds.includes(essentiel[i].id)) essentiel.splice(i, 1);
   }
+  const prevus = prevusDebut;
   const examDansSeance = examEssentiel || essentiel.some((it) => it.examen && !it.fait);
   const reserve = itemAnzan ? itemAnzan.minutes : 0;
   for (const [i, it] of essentiel.entries()) {
@@ -558,6 +574,17 @@ export function plan(d, debut, seance0 = null) {
     // 0.40.17 : aussi l'examen complet (30 min, après le 6e kyū) : avec l'anzan, la séance du vendredi
     // montait à 36-37 min pour un objectif de 30.
     const anzanGarde = it === itemAnzan && !(examDansSeance && cumul + it.minutes > objectif);
+    // 0.45 : séance en cours : les points prévus AU DÉBUT gardent leur place, quoi qu'il arrive au
+    // budget (une révision faite en plus prenait leur temps : le bloc de volume passait sous 5 min et
+    // partait entier dans « Pour compléter ») ; un point nouveau, pas encore fait, va dans « Pour compléter ».
+    if (prevus && !it.fait) {
+      if (prevus.has(clePoint(it))) {
+        const m = seance.minutesPrevues?.[clePoint(it)];
+        const x = Number.isFinite(m) && m !== it.minutes ? { ...it, minutes: m } : it;
+        garde.push(x); cumul += x.minutes;
+      } else reportes.push(it);
+      continue;
+    }
     if (it.fait || i === 0 || anzanGarde || it.examen || it.garder || it.minutes <= reste) { garde.push(it); cumul += it.minutes; continue; } // un point fait garde son temps : il ne libère pas de place
     if (it.decision && reste >= 3) {
       garde.push({ ...it, minutes: reste, detail: `${it.detailCourt ?? it.detail} (${reste} min aujourd'hui, la suite demain si besoin)` });
@@ -575,13 +602,13 @@ export function plan(d, debut, seance0 = null) {
   // « Pour compléter » : trop court pour s'installer dans le travail ; la leçon reprend le temps.
   // (L'anzan a 5 minutes au moins ; l'échauffement, les révisions dues et la leçon ne sont pas concernés.)
   const volume = garde.filter((it) => it.blocSeance === 'volume');
-  if (volume.length && !volume.some((it) => it.fait) && volume.reduce((t, it) => t + it.minutes, 0) < BLOC_MIN) {
+  if (!prevus && volume.length && !volume.some((it) => it.fait) && volume.reduce((t, it) => t + it.minutes, 0) < BLOC_MIN) {
     for (const it of volume) reportes.unshift(...garde.splice(garde.indexOf(it), 1));
   }
   // Il reste de la place (rien d'autre à proposer à ce niveau) : la leçon coupée la reprend.
   const libre = objectif - garde.reduce((t, it) => t + it.minutes, 0);
   const lecon = garde.find((it) => it.decision && it.dureeEntiere > it.minutes && !it.fait);
-  if (lecon && libre >= 2) {
+  if (lecon && libre >= 2 && !prevus) {
     const m = Math.min(lecon.dureeEntiere, lecon.minutes + libre);
     const entiere = m >= lecon.dureeEntiere;
     garde[garde.indexOf(lecon)] = { ...lecon, minutes: m, detail: entiere ? lecon.detailCourt : `${lecon.detailCourt} (${m} min aujourd'hui, une partie seulement : la suite demain)`,
@@ -589,7 +616,7 @@ export function plan(d, debut, seance0 = null) {
   }
   // 0.38 : séance courte (moins de 20 min) : 3 blocs au plus, la leçon et la révision d'abord, puis
   // le volume ou l'anzan, un jour sur deux. Le reste passe dans « Pour compléter ».
-  if (objectif < 20 && !remplacee) {
+  if (objectif < 20 && !remplacee && !prevus) {
     const priorite = ['lecon', 'revision', jourPair ? 'volume' : 'anzan', jourPair ? 'anzan' : 'volume', 'echauffement'];
     const blocsGardes = priorite.filter((b) => garde.some((it) => it.blocSeance === b)).slice(0, BLOCS_SEANCE_COURTE);
     for (let i = garde.length - 1; i >= 0; i--) if (!blocsGardes.includes(garde[i].blocSeance) && !garde[i].fait) reportes.unshift(...garde.splice(i, 1));
@@ -619,11 +646,19 @@ export function plan(d, debut, seance0 = null) {
   }
   const vus = new Set(garde.map(leconDe).filter(Boolean));
   for (let i = complements.length - 1; i >= 0; i--) { const id = leconDe(complements[i]); if (id && vus.has(id)) complements.splice(i, 1); }
-  return { essentiel: garde, bonus: complements, mot, minutes, decision, theme, gesteBloc: gesteDuJour(d, ciblesBloc, difficiles), blocIds: garde.filter((it) => it.id).map((it) => it.id),
+  return { essentiel: garde, bonus: complements, mot, minutes, decision, theme, gesteBloc: gesteDuJour(d, ciblesBloc, difficiles), blocIds: garde.filter((it) => it.id).map((it) => it.id), prevus: garde.map(clePoint), minutesPrevues: Object.fromEntries(garde.map((it) => [clePoint(it), it.minutes])),
     partie, seanceLongue: remplacee ? null : seanceLongue };
 }
 
 /** Le plan, sans jamais laisser un écran vide : une séance enregistrée illisible est recalculée (0.40). */
+/** 0.45 : clé d'un point de la séance (pour retrouver les points prévus au début). */
+function clePoint(it) {
+  if (it.id) return it.id;
+  if (it.decision) return 'decision';
+  if (it.rattrapage) return `rattrapage:${it.titre}`;
+  return it.titre.split(' · ')[0];
+}
+
 export function planSur(d, debut, seance) {
   try {
     return plan(d, debut, seance);
@@ -960,7 +995,7 @@ export default {
       }, h('span', { class: `icone${it.fait ? ' etat-fait' : ' numero'}` }, it.fait ? '✓' : i !== null ? String(i + 1) : '+'),
       h('span', { class: 'titre' }, h('strong', {}, it.titre), it.but ? h('span', { class: 'but-proposition' }, ` · ${it.but}`) : null, ' · ', ...avecInfobulles(String(it.detail ?? '')), it.pourquoi && !it.fait ? h('span', { class: 'pourquoi-point' }, ...avecInfobulles(it.pourquoi)) : null),
       h('span', { class: 'statut' }, it.fait ? 'fait' : `${it.minutes} min`));
-      const demarrer = () => commencerSeance({ priorite: prioriteDuJour(d, aujourdhui(), motifsEnDifficulte()), decision: p.decision, gesteBloc: p.gesteBloc, blocIds: p.blocIds, partie: p.partie });
+      const demarrer = () => commencerSeance({ priorite: prioriteDuJour(d, aujourdhui(), motifsEnDifficulte()), decision: p.decision, gesteBloc: p.gesteBloc, blocIds: p.blocIds, prevus: p.prevus, minutesPrevues: p.minutesPrevues, partie: p.partie });
       // Séance longue (0.38) : l'examen de la semaine, proposé à part quand l'objectif est court.
       const carteLongue = p.seanceLongue ? h('div', { class: 'carte avis' },
         h('p', { style: 'margin-top:0' }, h('strong', {}, `Séance longue du week-end · ${p.seanceLongue.titre}`), ` : ${p.seanceLongue.detail}, environ ${p.seanceLongue.minutes} min.`),

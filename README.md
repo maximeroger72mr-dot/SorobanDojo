@@ -217,6 +217,7 @@ Une erreur n'est attribuée à un geste que si le résultat le prouve (écart de
 ## Nouveautés de la version 0.25
 
 - **Tables** : criblage des 36 produits en une minute, et acharnement sur vos 4 pires produits jusqu'à 3 réussites rapides de suite.
+- **Retenir un produit** (0.45) : un produit faux 2 fois sur 6 essais passe en mémorisation, sans chrono : un repère pour chacun des 36 produits, les voisins à ne pas confondre, « Je ne sais pas » au lieu de deviner, répétition progressive entre des produits sûrs, phrase dite à voix haute ; retenu après 3 jours justes du premier coup, il retourne dans les exercices de vitesse (d'ici là, il en est retiré).
 - **Anzan** : nombre centré sur un écran vide, vitesse qui s'ajuste seule, tapis roulant, colonne qui s'efface ligne à ligne, distracteurs (éclats lumineux, voix parasite).
 - **Diagnostic du franchissement** : une erreur de 10, 100 ou 1 000 au passage d'un rang (99 → 100) est nommée.
 - **Sprint de surcharge** : 20 secondes à 115 % de votre meilleur rythme, proposé seulement quand un geste stagne.

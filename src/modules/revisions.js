@@ -15,8 +15,9 @@ import { INTERVALLES, MELANGE_MAX, calculsMelange, ordreRevisions } from '../cor
 import {
   noterEssaisLecon,
   revisionsDues, etatPalier, enregistrerRevision, enregistrerSession, poidsAdaptatifs,
-  motifsEnDifficulte, aujourdhui, statsTables, rouvrirPalier, absorbee, progression,
+  motifsEnDifficulte, aujourdhui, statsTables, memoTables, rouvrirPalier, absorbee, progression,
 } from '../core/progression.js';
+import { produitsARetenir } from '../core/memoTables.js';
 import { produitsARetravailler } from '../core/tables.js';
 import { questionDoigte } from '../ui/doigte.js';
 import { creerSerie, listeErreurs } from '../ui/serie.js';
@@ -80,7 +81,15 @@ export default {
       }
 
       // Diagnostic des tables : les produits faux ou plus lents que 2,5 s, jusqu'à ce qu'ils passent.
-      const produits = produitsARetravailler(statsTables());
+      // 0.45 : les produits souvent faux d'abord : à retenir, sans chrono.
+      const aRetenir = produitsARetenir(statsTables(), memoTables());
+      if (aRetenir.length) {
+        el.append(h('h2', {}, 'Produits à retenir'),
+          h('p', {}, aRetenir.map((c) => c.replace('x', ' × ')).join(' · ')),
+          h('p', { class: 'discret' }, 'Souvent faux : un repère pour chacun, sans chrono. Ils sont retirés des exercices de vitesse jusqu\'à être retenus.'),
+          h('button', { class: 'btn principal', onclick: () => app.aller('drills', { tables: 'retenir' }) }, 'Retenir (sans chrono)'));
+      }
+      const produits = produitsARetravailler(statsTables()).filter((c) => !aRetenir.includes(c));
       if (produits.length) {
         el.append(h('h2', {}, 'Produits à retravailler'),
           h('p', {}, produits.slice(0, 20).map((c) => c.replace('x', ' × ')).join(' · '), produits.length > 20 ? ' …' : ''),

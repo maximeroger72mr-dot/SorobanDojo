@@ -731,3 +731,9 @@ table.colonne tr.total td { border-top: 2px solid var(--texte); padding-top: 4px
 .marque-doute.actif { border-style: solid; border-color: var(--conseil, var(--accent)); color: var(--conseil, var(--accent)); font-weight: 700; }
 .probleme.douteuse { outline: 2px dashed var(--conseil, var(--accent)); outline-offset: 2px; }
 @media print { .marque-doute { display: none; } }
+/* 0.45 : retenir un produit (sans chrono). */
+.retenir .operation strong { color: var(--accent-texte); }
+.retenir .fiche-produit { line-height: 1.55; margin: 8px 0; }
+.retenir .fiche-produit p { margin: 4px 0; }
+.suivi-retenir { gap: 6px 14px; margin-top: 8px; }
+.etape-retenir { margin: 8px 0; }
