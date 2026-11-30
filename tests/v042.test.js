@@ -13,13 +13,14 @@ const arrondi = (x) => Math.round(x * 100) / 100;
 
 test('0.42 : vitesse exigée grade par grade (mini-test = argent, or 80 %)', () => {
   assert.equal(PART_CADENCE_LECON, 0.8);
-  const attendu = { 'p8-t1': 3, 'p8-1': 2.67, 'p8-2': 2.67, 'p8-3': 2.04, 'p8-3c': 1.56, 'p9-1': 1, 'p9-2': 0.71 };
+  // 0.47 : charge des grades mesurée sur 40 sujets (5 avant) : quelques centièmes de différence.
+  const attendu = { 'p8-t1': 3, 'p8-1': 2.68, 'p8-2': 2.68, 'p8-3': 2.05, 'p8-3c': 1.57, 'p9-1': 1, 'p9-2': 0.7 };
   for (const [id, s] of Object.entries(attendu)) assert.equal(arrondi(seuilVitesseLecon(sp(id)).seuil), s, id);
   // Avant le 6e kyū : 3 s par chiffre, sans changement.
   assert.equal(seuilVitesseLecon(sp('p3-4')).seuils, null);
   assert.equal(seuilVitesseLecon(sp('p3-4')).seuil, 3);
   // Le mini-test et l'argent : le même seuil.
-  assert.equal(verdictMiniTest(sp('p8-3c'), { justes: 0 }).seuil, 1.56);
+  assert.equal(verdictMiniTest(sp('p8-3c'), { justes: 0 }).seuil, 1.57);
   assert.equal(evaluerLecon(hist(30, 0, 1.5), sp('p8-3c')).index, 2, 'argent à 1,5 s');
   assert.equal(evaluerLecon(hist(30, 0, 1.7), sp('p8-3c')).index, 1, 'trop lent pour l\'argent du 3e kyū');
   assert.equal(evaluerLecon(hist(30, 0, 1.2), sp('p8-3c')).index, 3, 'or à 80 % du seuil');

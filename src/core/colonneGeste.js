@@ -28,6 +28,8 @@ const melanger = (l) => { const r = [...l]; for (let i = r.length - 1; i > 0; i-
 
 /** Libellés des deux façons, pour un geste : « −2 petit ami », « −2 parmi les petits amis ». */
 export function libellesModes(cle) {
+  // 0.47 : les cascades n'ont ni chiffre ni famille de voisins : leur nom seul.
+  if (String(cle).startsWith('cascade')) { const n = cle === 'cascade+' ? 'retenue en cascade' : 'emprunt en cascade'; return { seul: n, famille: n }; }
   const { op, d, regle } = analyserMotif(cle);
   const court = `${op === '+' ? '+' : '−'}${d}`;
   const noms = { petit: 'petit ami', grand: 'grand ami', mixte: 'combiné' };

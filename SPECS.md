@@ -1,7 +1,19 @@
-# SPECS — Soroban 0.21.3 : audit et cahier des charges
+# SPECS — Soroban : cahier des charges et historique raisonné
 
-Destinataire : agent d'implémentation (Claude Code) travaillant dans `maximeroger72mr-dot/SorobanDojo`.
-Base auditée : commit `13b1585`, 105 tests sur 105 au vert.
+**À lire d'abord (état au 0.47.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
+constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
+le tableau ci-dessous. Depuis la 0.47 : environ 320 tests, une simulation d'élèves (9 parcours) et deux robots
+des écrans.
+
+| Point de l'audit 0.21.3 | Statut au 0.47 |
+|---|---|
+| Conformité des épreuves « 5/10 » | Dépassé. Grille Nisshō conforme au règlement (shuzan.jp) et aux sujets modèles officiels (1er kyū, 準1, 3e, 6e, 9-10e kyū), recoupés en 0.47 : lignes, chiffres, nombres de problèmes, durées, seuils, places des problèmes mêlés. |
+| X-1 à X-7 (écarts de format) | Résolus (0.24 à 0.36). Le tableau 5.1 est historique. |
+| E-2 « opérandes sans zéro final (< 1 %) » | Abandonné en 0.36, à raison : les sujets modèles en ont 5 à 10 % (× : 2 facteurs sur 40 au 1er kyū, 4 sur 40 au 6e ; ÷ : quotients finissant par 0 au 6e). Le générateur (tirage uniforme) donne 5 à 10 %. `facteurExamen` et `serieMuldiv` n'existent pas, c'est voulu. |
+| Décimaux du 1er au 3e kyū | 0.47 : exactement la moitié des × et des ÷, 5 par groupe de 10, jamais aux deux premières places, au moins un opérande à virgule ; les divisions entières tombent juste (sujets modèles). |
+| D-4 « une planche se reconstruit à l'identique par sa graine » | Non tenu, par choix : le rejeu passe par la mémoire des 20 dernières planches (annexe C). `Math.random` reste utilisé dans `src/core` (93 appels) ; `avecGraine` le remplace le temps d'une génération. Pas de besoin de l'élève à ce jour. |
+| Notation globale de la section 1 | Historique (0.21.3). |
 
 Conventions de ce document :
 
@@ -1803,3 +1815,64 @@ soustractions et des colonnes jusqu'à 4 000 ; en p3-1 à p3-3 : 10 à 15 %, auc
   questions, 5 réussites d'affilée pour le jour ; raté, il est revu (à recopier) et repart à 3 ; les produits en
   cours reviennent au milieu (2 réussites chacun) ; les produits sûrs remplissent, chronométrés (ils
   s'accélèrent) ; 80 questions au plus. Une séance quittée en cours de route est enregistrée.
+
+
+## Version 0.47.0 : simulation d'élèves, batterie de tests, séance qui garde son plan
+
+- **Simulation de parcours** (`tests/outils/simulateur.mjs`, `tests/simulation.test.js`) : 3 profils (rapide :
+  97 % de justes, 0,75 du seuil de vitesse, tous les jours, 30 min ; lent : 88 %, 1,25 du seuil, 9 jours sur 10,
+  20 min ; irrégulier : 92 %, au seuil, un jour sur deux, 15 min, abandons en cours de séance) × 3 départs
+  (débutant, intermédiaire jusqu'aux grands amis, avancé jusqu'au 5e kyū). Chaque jour : le vrai plan, puis
+  chaque point fait comme l'écran l'enregistrerait, et le plan recalculé. Invariants : pas d'exception, pas de
+  texte parasite, durées valides, pas de point en double, séance qui tient dans l'objectif, point fait marqué
+  fait, point prévu jamais disparu, séance qui se termine, un geste rappelé une fois par jour. Mis au point sur
+  8 graines × 90 jours ; le test tourne 45 jours sur une graine fixe.
+- **Bugs trouvés par la simulation, corrigés :**
+  - la décision du jour (« Automatiser… », leçon pas encore commencée) était recalculée après chaque exercice :
+    le bloc pouvait changer ou disparaître en cours de séance. Elle est figée pour la séance (une leçon pas
+    commencée et validée ailleurs cède seulement la place) ;
+  - leçon validée en cours de séance : le geste figé du bloc était recalculé, ses exercices disparaissaient
+    (`exercicesBloc` garde le geste figé avec `imposes`) ;
+  - un point prévu qui n'est plus proposé (rattrapage d'une leçon débloquée…) reste affiché, tel qu'au début,
+    jusqu'à ce qu'il soit fait (`pointsPrevus`, `faitGenerique`) ;
+  - un socle réussi faisait croire à une séance remplacée par l'examen (le grade obtenu change l'examen de la
+    semaine) : les points de volume partaient dans « Pour compléter » ;
+  - un même geste visé deux fois dans la séance (lièvre et marathon d'emprunts en cascade) : `gesteDe` ;
+  - « Planche « +null parmi les cascade » » dans « Pour compléter » (cascades sans voisins) ;
+  - élève lent bloqué sans fin (25 jours et plus sur « Ajouter 1 à 4 ») : au 3e mini-test raté pour la seule
+    vitesse, la leçon est validée avec une DETTE DE VITESSE (`valideeAvecDette`, `validerAvecDette` : marquée
+    « fluidité », reprise dans les blocs de vitesse jusqu'à l'or) ;
+  - séances de 6 minutes pour 20 au tout début : le bloc de volume prend les gestes de la leçon en cours.
+- **Robot sur progressions simulées** (`scripts/verifier-sauvegardes.cjs`, `SIM_SORTIE`) : les 9 progressions
+  après 60 jours, toutes les pages et cartes, la séance, les onglets de la leçon en cours, tables, révisions
+  (320 écrans). Trouvé : un onglet demandé que la leçon n'a pas (« Reconnaître » sur les paires) plantait l'écran.
+- **Batterie de tests en masse** (`tests/batterie.test.js`) : intégrité du parcours ; chaque leçon 150 fois
+  (énoncés justes, totaux partiels jamais négatifs, formats, gestes permis) ; chaque grade 40 fois (Nisshō,
+  Zenkoren, dan : nombres de problèmes, lignes, chiffres, justesse) ; décimaux conformes aux sujets modèles ;
+  chaîne d'anzan, acharnement de mémoire, verdict du mini-test et dette de vitesse tirés des milliers de fois.
+
+## Annexe D (0.47) — Les seuils et leur statut
+
+SOURCÉ : règlement ou sujets modèles officiels (shuzan.jp). ÉLÈVE : choix de l'élève, après discussion.
+CONCEPTION : choix de l'agent, sans source ; à recalibrer sur des données quand il y en aura.
+
+| Seuil | Valeur | Statut |
+|---|---|---|
+| Grille des examens (lignes, chiffres, nombres, durées, points, seuils 0,6 / 0,7 / 0,8) | `epreuves.js` | SOURCÉ |
+| Décimaux du 1er au 3e kyū : moitié, places, au moins une virgule ; ÷ entières exactes | `epreuves.js` | SOURCÉ (sujets modèles) |
+| Arrondi : millième (nombres sans unité), yen (montants) | `arrondiDuProbleme` | SOURCÉ (règle 1-3 kyū) |
+| Vitesse d'une leçon : 80 % de la cadence d'examen du grade qui l'exige | `PART_CADENCE_LECON` | ÉLÈVE (0.42) |
+| Argent = seuil du mini-test ; or 80 % ; platine 80 % de l'or | `minitest.js` | ÉLÈVE (0.42) pour l'argent ; CONCEPTION pour or et platine |
+| Mini-test : 15 calculs, 13 justes (réduit par chiffre au-delà) | `testMin` | CONCEPTION |
+| Leçon bloquée : 3 mini-tests ratés ou 7 jours | `ECHECS_TEST_MAX`, `JOURS_LECON_MAX` | CONCEPTION, validé par l'élève (0.42.1) |
+| Dette de vitesse : 3e échec pour la seule vitesse | `LENTEURS_AVANT_DETTE` | CONCEPTION (0.47, simulation) |
+| 2 mini-tests par jour | `MINI_TESTS_PAR_JOUR` | CONCEPTION, validé par l'élève (0.43) |
+| Porte × ÷ : 7 jours de pratique | `JOURS_PORTE_MULDIV` | ÉLÈVE (0.42) |
+| Révisions : J+1, 3, 7, 14, 30, 90 | `revision.js` | CONCEPTION (boîtes de Leitner classiques) |
+| Recul d'un geste : 15 % plus lent deux semaines de suite | `RECUL` | CONCEPTION |
+| Plateau : moins de 5 % de gain en 2 à 3 semaines | `maitrise.js` | CONCEPTION |
+| Produit des tables « à retravailler » : faux ou plus de 2,5 s | `SEUIL_PRODUIT_S` | CONCEPTION |
+| Produit « à retenir » : 2 erreurs sur 6 ; retenu : 3 jours justes à froid | `MEMO` | CONCEPTION, à la demande de l'élève (0.45) |
+| Acharnement de mémoire : 1 nouveau par jour, 3 fragiles au plus, écarts 3 → 7, 5 réussites | `MEMO` | ÉLÈVE pour le principe (0.46), CONCEPTION pour les nombres |
+| Chaîne d'anzan : 6 calculs, 5 justes sur 6 dont 3 sans image, −1 après 2 erreurs sur 4 | `CHAINE` | ÉLÈVE pour le principe (0.46), CONCEPTION pour les nombres |
+| Pièges surpondérés en cours : +1,5 par piège (2 au plus), +2 au geste le moins vu | `generateur.js` | ÉLÈVE pour la liste (0.44), CONCEPTION pour les poids |

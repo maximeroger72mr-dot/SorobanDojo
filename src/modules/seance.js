@@ -194,7 +194,10 @@ export function plan(d, debut, seance0 = null) {
   const examEssentiel = examVoulu && (passeAujourdhui || ((examCourt || objectif >= OBJECTIF_EXAMEN_BLANC) && premierJourExamen));
   const socleEnBonus = examVoulu && examCourt && !examEssentiel;
   // Fait aujourd'hui avec un objectif plus court : l'examen a REMPLACÉ la séance.
-  const remplacee = (completAujourdhui && objectif < OBJECTIF_EXAMEN_COMPLET) || (passeAujourdhui && examEssentiel && !examCourt && objectif < OBJECTIF_EXAMEN_BLANC);
+  // 0.47 : un socle réussi ne remplace pas la séance (il est court) ; le grade obtenu change l'examen de
+  // la semaine, qui n'est plus « court » : la simulation voyait alors la séance remplacée, et ses points
+  // de volume partir dans « Pour compléter ».
+  const remplacee = (completAujourdhui && objectif < OBJECTIF_EXAMEN_COMPLET) || (passeAujourdhui && examEssentiel && !examCourt && !examFait?.socle && objectif < OBJECTIF_EXAMEN_BLANC);
   let seanceLongue = null;
   const vitesse = jourVitesse(d, date);
   const decisionFaite = (dec) => fait((s) => (dec.aller[0] === 'lecons' ? s.module === 'lecons' && s.reglages?.sousPalier === dec.aller[1].sousPalier
@@ -203,7 +206,16 @@ export function plan(d, debut, seance0 = null) {
     : dec.aller[0] === 'epreuves' ? s.module === 'epreuves'
     : dec.aller[0] === 'anzan' ? s.module === 'anzan'
     : s.module === 'rythme' && s.mode === 'marathon' && (!dec.cibles || (s.reglages?.cibles ?? []).includes(dec.cibles[0]))));
-  const decision = seance?.decision && seance.decision.type === 'lecon' && decisionFaite(seance.decision) ? seance.decision : decisionDuJour(d, date, sp);
+  // 0.47 : séance en cours : la décision du début reste celle de la séance, quel que soit son type
+  // (avant : seulement une leçon déjà commencée ; une décision « automatiser » était recalculée après
+  // chaque exercice, et le bloc entier pouvait changer ou disparaître en cours de séance ; une leçon pas
+  // encore commencée pouvait devenir une autre). Seule exception : une leçon pas commencée, validée
+  // ailleurs entre-temps, cède la place.
+  const spFigee = seance?.decision?.aller?.[0] === 'lecons' ? seance.decision.aller[1]?.sousPalier : null;
+  const figee = seance?.decision && (!seance.date || seance.date === date)
+    && (seance.decision.type !== 'lecon' || decisionFaite(seance.decision) || !d.paliers[spFigee]?.valide)
+    && (seance.decision.sp !== undefined || seance.decision.type !== 'automatiser');
+  const decision = figee ? seance.decision : decisionDuJour(d, date, sp);
   // 0.42.1 : leçon commencée qu'on n'arrive pas à passer (parcours.leconBloquee) : elle ne bloque plus
   // l'autre piste, et revient chaque jour 5 minutes, jusqu'au mini-test réussi.
   const bloquee = SOUS_PALIERS.find((x) => !x.mental && x.id !== decision.sp?.id && leconBloquee(d, x));
@@ -473,6 +485,9 @@ export function plan(d, debut, seance0 = null) {
   // Dernière leçon sans geste de colonne (× ÷, décimaux, parcours terminé) : le bloc travaille
   // les gestes les plus lents, à défaut ceux des dernières leçons de colonnes.
   if (!ciblesBloc.length) ciblesBloc = gestesLents(d, 2).map((x) => x.cle);
+  // 0.47 : tout début (aucune leçon de gestes validée) : le volume se fait sur les gestes de la leçon
+  // en cours. La simulation d'un débutant montrait des séances de 6 minutes pour un objectif de 20.
+  if (!ciblesBloc.length && decision.sp) ciblesBloc = gestesLecon(decision.sp);
   if (!ciblesBloc.length) ciblesBloc = (ancrageDuJour(d)?.cibles ?? []).filter((c) => !c.endsWith(':direct'));
   // 0.39 : fluidité à reprendre (test flash juste mais lent, ou porte de l'or passée sans l'or) :
   // ses gestes passent en tête du bloc, en vitesse, jusqu'à l'or (la « dette de vitesse »).
@@ -577,6 +592,8 @@ export function plan(d, debut, seance0 = null) {
     // 0.45 : séance en cours : les points prévus AU DÉBUT gardent leur place, quoi qu'il arrive au
     // budget (une révision faite en plus prenait leur temps : le bloc de volume passait sous 5 min et
     // partait entier dans « Pour compléter ») ; un point nouveau, pas encore fait, va dans « Pour compléter ».
+    // 0.47 : l'examen fait renomme le point (le grade suivant devient l'examen de la semaine) : pas de second point « examen ».
+    if (prevus && it.fait && it.examen && !prevus.has(clePoint(it)) && [...prevus].some((k) => k.startsWith('Examen'))) continue;
     if (prevus && !it.fait) {
       if (prevus.has(clePoint(it))) {
         const m = seance.minutesPrevues?.[clePoint(it)];
@@ -597,6 +614,17 @@ export function plan(d, debut, seance0 = null) {
   for (const it of garde) {
     it.blocSeance = it.titre === 'Échauffement' ? 'echauffement' : ['À revoir', 'Révision'].includes(it.titre) || it.rattrapage ? 'revision'
       : it.examen || it.garder || it.decision || (decision.type === 'automatiser' && exclus.includes(it.id)) ? 'lecon' : it === itemAnzan ? 'anzan' : 'volume';
+  }
+  // 0.47 : séance en cours : un point prévu au début qui n'est plus proposé (la leçon validée
+  // entre-temps a changé les cibles, une leçon débloquée a retiré son rattrapage…) reste affiché, tel
+  // qu'au début, jusqu'à ce qu'il soit fait. La simulation d'élèves le faisait disparaître en cours de route.
+  if (Array.isArray(seance?.pointsPrevus)) {
+    const presents = new Set([...garde, ...reportes].map(clePoint));
+    for (const x of seance.pointsPrevus) {
+      if (presents.has(x.cle)) continue;
+      const fait = faitGenerique(depuis, x.aller);
+      garde.push({ titre: x.titre, detail: fait ? 'fait' : x.detail, minutes: x.minutes, aller: x.aller, pourquoi: x.pourquoi, fait, blocSeance: x.blocSeance, ...(x.id ? { id: x.id } : {}) });
+    }
   }
   // 0.40.4 : un bloc de volume / vitesse de moins de 5 minutes (rien n'y est encore fait) passe dans
   // « Pour compléter » : trop court pour s'installer dans le travail ; la leçon reprend le temps.
@@ -647,10 +675,23 @@ export function plan(d, debut, seance0 = null) {
   const vus = new Set(garde.map(leconDe).filter(Boolean));
   for (let i = complements.length - 1; i >= 0; i--) { const id = leconDe(complements[i]); if (id && vus.has(id)) complements.splice(i, 1); }
   return { essentiel: garde, bonus: complements, mot, minutes, decision, theme, gesteBloc: gesteDuJour(d, ciblesBloc, difficiles), blocIds: garde.filter((it) => it.id).map((it) => it.id), prevus: garde.map(clePoint), minutesPrevues: Object.fromEntries(garde.map((it) => [clePoint(it), it.minutes])),
+    pointsPrevus: garde.filter((it) => !it.fait && it.aller).map((it) => ({ cle: clePoint(it), id: it.id ?? null, titre: it.titre, detail: it.detail ?? '', minutes: it.minutes, aller: it.aller, pourquoi: it.pourquoi ?? '', blocSeance: it.blocSeance })),
     partie, seanceLongue: remplacee ? null : seanceLongue };
 }
 
 /** Le plan, sans jamais laisser un écran vide : une séance enregistrée illisible est recalculée (0.40). */
+/**
+ * 0.47 : un point gardé du début de séance est fait quand une session du module visé a été
+ * enregistrée depuis le début (même leçon, même proposition, même geste s'ils sont précisés).
+ */
+function faitGenerique(depuis, aller) {
+  const [mod, p = {}] = aller ?? [];
+  return depuis.some((s) => s.module === mod
+    && (!p.sousPalier || s.reglages?.sousPalier === p.sousPalier)
+    && (!p.proposition || s.reglages?.proposition === p.proposition)
+    && (!Array.isArray(p.cibles) || p.cibles.every((c) => (s.reglages?.cibles ?? []).includes(c))));
+}
+
 /** 0.45 : clé d'un point de la séance (pour retrouver les points prévus au début). */
 function clePoint(it) {
   if (it.id) return it.id;
@@ -995,7 +1036,7 @@ export default {
       }, h('span', { class: `icone${it.fait ? ' etat-fait' : ' numero'}` }, it.fait ? '✓' : i !== null ? String(i + 1) : '+'),
       h('span', { class: 'titre' }, h('strong', {}, it.titre), it.but ? h('span', { class: 'but-proposition' }, ` · ${it.but}`) : null, ' · ', ...avecInfobulles(String(it.detail ?? '')), it.pourquoi && !it.fait ? h('span', { class: 'pourquoi-point' }, ...avecInfobulles(it.pourquoi)) : null),
       h('span', { class: 'statut' }, it.fait ? 'fait' : `${it.minutes} min`));
-      const demarrer = () => commencerSeance({ priorite: prioriteDuJour(d, aujourdhui(), motifsEnDifficulte()), decision: p.decision, gesteBloc: p.gesteBloc, blocIds: p.blocIds, prevus: p.prevus, minutesPrevues: p.minutesPrevues, partie: p.partie });
+      const demarrer = () => commencerSeance({ priorite: prioriteDuJour(d, aujourdhui(), motifsEnDifficulte()), decision: p.decision, gesteBloc: p.gesteBloc, blocIds: p.blocIds, prevus: p.prevus, minutesPrevues: p.minutesPrevues, pointsPrevus: p.pointsPrevus, partie: p.partie });
       // Séance longue (0.38) : l'examen de la semaine, proposé à part quand l'objectif est court.
       const carteLongue = p.seanceLongue ? h('div', { class: 'carte avis' },
         h('p', { style: 'margin-top:0' }, h('strong', {}, `Séance longue du week-end · ${p.seanceLongue.titre}`), ` : ${p.seanceLongue.detail}, environ ${p.seanceLongue.minutes} min.`),

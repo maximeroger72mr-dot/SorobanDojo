@@ -177,3 +177,16 @@ export const bilanSeries = (series) => ({
   justes: series.reduce((n, s) => n + s.justes, 0), total: series.reduce((n, s) => n + s.total, 0),
   dureeMs: series.reduce((n, s) => n + s.dureeMs, 0), tempsJustes: series.flatMap((s) => s.tempsJustes ?? []),
 });
+
+/**
+ * 0.47 : leçon validée avec une DETTE DE VITESSE. Au 3e mini-test raté pour la seule vitesse (assez
+ * de justes), la leçon est validée : la suivante s'ouvre, et la vitesse se reprend dans les blocs de
+ * vitesse (leçon marquée « fluidité », jusqu'à l'or). La simulation d'un élève lent montrait un
+ * blocage sans fin sur « Ajouter 1 à 4 » : justes, mais jamais assez rapides, sans autre piste ouverte.
+ */
+export const LENTEURS_AVANT_DETTE = 3;
+export function valideeAvecDette(etat, verdict) {
+  if (!verdict || verdict.reussi || !verdict.justesOk || verdict.vitesseOk) return false;
+  const lents = (etat?.essaisTest ?? []).filter((x) => x.lent).length;
+  return lents + 1 >= LENTEURS_AVANT_DETTE;
+}

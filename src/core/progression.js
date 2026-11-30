@@ -776,6 +776,18 @@ export async function validerPalier(id, avecRevision = true) {
   await sauver();
 }
 
+/** 0.47 : leçon validée avec une dette de vitesse (voir minitest.valideeAvecDette). */
+export async function validerAvecDette(id, avecRevision = true) {
+  const e = palier(id);
+  if (!e.valide) {
+    e.valide = aujourdhui();
+    e.carte = avecRevision ? nouvelleCarte(aujourdhui()) : null;
+  }
+  e.fluidite = aujourdhui();
+  e.detteVitesse = aujourdhui();
+  await sauver();
+}
+
 export async function enregistrerRevision(id, reussi, { lent = false } = {}) {
   const e = donnees.paliers[id];
   if (!e?.carte) return;

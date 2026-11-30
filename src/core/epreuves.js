@@ -268,22 +268,38 @@ export function arrondiDuProbleme(f, i) {
  */
 export const PART_DECIMAUX = 0.6;
 const enDecimaux = (arrondi) => arrondi !== null && Math.random() < (arrondi === 0 ? PART_DECIMAUX : 0.5);
+/** 0.47 : un problème « à décimaux » a au moins un opérande à virgule (sujets modèles : jamais deux entiers arrondis). */
+const aVirgule = (gen) => { let p = gen(); for (let k = 0; k < 30 && !(p.virgules ?? []).some((v) => v > 0); k++) p = gen(); return p; };
 
-export function genererMulGrade(f, arrondi = null) {
+/**
+ * 0.47 : places des problèmes à décimaux, comme dans les sujets modèles officiels (1er kyū, 準1,
+ * 3e kyū) : exactement la moitié, 5 par groupe de 10, jamais aux deux premières places d'un groupe.
+ */
+export function placesDecimaux(nb) {
+  const places = new Set();
+  for (let debut = 0; debut < nb; debut += 10) {
+    const groupe = Array.from({ length: Math.min(10, nb - debut) - 2 }, (_, i) => debut + 2 + i);
+    for (let i = groupe.length - 1; i > 0; i--) { const j = entier(0, i); [groupe[i], groupe[j]] = [groupe[j], groupe[i]]; }
+    groupe.slice(0, Math.floor(Math.min(10, nb - debut) / 2)).forEach((x) => places.add(x));
+  }
+  return places;
+}
+
+export function genererMulGrade(f, arrondi = null, decimal = null) {
   const [m, n] = f.formes ? f.formes[entier(0, f.formes.length - 1)] : decouper(f.total, f.court);
-  if (enDecimaux(arrondi)) return genererMultiplicationDecimale(m, n, arrondi);
+  if (decimal ?? enDecimaux(arrondi)) return aVirgule(() => genererMultiplicationDecimale(m, n, arrondi ?? 3));
   const a = facteur(m);
   const b = facteur(n);
   return { type: 'mul', a, b, resultat: a * b };
 }
 
-export function genererDivGrade(f, arrondi = null) {
+export function genererDivGrade(f, arrondi = null, decimal = null) {
   const [x, y] = decouper(f.total, f.court);
   // diviseur et quotient : forme imposée par le grade, sinon l'un ou l'autre sens
   let [nd, nq] = f.formes ? f.formes[entier(0, f.formes.length - 1)] : Math.random() < 0.5 ? [x, y] : [y, x];
   if (f.maxDiviseur && nd > f.maxDiviseur) [nd, nq] = [nq, nd];
   // 0.38 : le diviseur garde la longueur du sujet (avant : plafonné à 4 chiffres, faux aux 2e et 1er kyū).
-  if (enDecimaux(arrondi)) return genererDivisionDecimale(nd, nq, arrondi);
+  if (decimal ?? enDecimaux(arrondi)) return aVirgule(() => genererDivisionDecimale(nd, nq, arrondi ?? 3));
   const diviseur = facteur(nd);
   const quotient = facteur(nq);
   return { type: 'div', a: diviseur * quotient, b: diviseur, resultat: quotient };
@@ -293,10 +309,11 @@ export function genererDivGrade(f, arrondi = null) {
 function serie(f, gen) {
   const vus = new Set();
   const liste = [];
+  const decimaux = f.decimales != null ? placesDecimaux(f.nb) : null;
   for (let i = 0; i < f.nb; i++) {
     let p;
     for (let e = 0; e < 30; e++) {
-      p = gen(f, arrondiDuProbleme(f, i));
+      p = gen(f, arrondiDuProbleme(f, i), decimaux ? decimaux.has(i) : null);
       if (!vus.has(`${p.a}|${p.b}`)) break;
     }
     vus.add(`${p.a}|${p.b}`);

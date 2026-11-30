@@ -25,12 +25,12 @@ export const MARGE = 0.1;
 export const poidsProbleme = (ex) => unites(ex) * (ex.type === 'addsub' ? 1 : RATIO_PRODUIT);
 
 const charges = new Map();
-/** Charge d'un sujet type du grade (moyenne de 5 sujets à graine fixe) : chiffres, produits, problèmes. */
+/** Charge d'un sujet type du grade (moyenne de 40 sujets à graine fixe ; 0.47 : 5 avant, trop sensible au moindre changement du générateur) : chiffres, produits, problèmes. */
 export function chargeGrade(g, filtre = null) {
   const cle = `${g.systeme ?? 'nissho'}-${g.id}-${filtre ?? 'tout'}`;
   if (!charges.has(cle)) {
     let chiffres = 0; let produits = 0; let problemes = 0;
-    const N = 5;
+    const N = 40;
     for (let k = 0; k < N; k++) {
       const sujet = avecGraine(1000 + k, () => genererSujet(g));
       for (const sec of sujet.sections) {

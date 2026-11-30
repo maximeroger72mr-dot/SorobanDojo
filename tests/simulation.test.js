@@ -1,0 +1,31 @@
+// 0.47 : simulation de parcours. 3 profils d'élève (rapide, lent, irrégulier) × 3 niveaux de départ
+// (débutant, intermédiaire, avancé), 45 jours de vraies séances avec le vrai planificateur. Chaque
+// élève tourne dans son propre processus (l'application garde son état en mémoire). Aucune anomalie
+// tolérée : voir tests/outils/simulateur.mjs pour la liste des invariants.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'outils', 'simulateur.mjs');
+const lancer = (profil, depart, jours, graine) => new Promise((ok, ko) => execFile(process.execPath, [script, profil, depart, String(jours), String(graine)], { maxBuffer: 1 << 26, timeout: 600000 }, (err, sortie) => {
+  if (err) { ko(err); return; }
+  ok(JSON.parse(sortie.trim().split('\n').pop()));
+}));
+
+test('simulation : 9 élèves, 45 jours, aucune anomalie de séance', { timeout: 900000 }, async () => {
+  const cas = [];
+  for (const p of ['rapide', 'lent', 'irregulier']) for (const d of ['debutant', 'intermediaire', 'avance']) cas.push([p, d]);
+  const res = await Promise.all(cas.map(([p, d]) => lancer(p, d, 45, 11)));
+  const anomalies = res.flatMap((r) => r.anomalies.map((a) => `${r.profil}/${r.depart} ${a.jour} ${a.quoi} : ${a.detail}`));
+  assert.deepEqual(anomalies.slice(0, 20), []);
+  for (const r of res) {
+    const t = r.trajectoire;
+    // Tout élève qui pratique avance : au moins une leçon de plus en 45 jours (sauf parcours fini).
+    assert.ok(t.at(-1).valides > t[0].valides || t.at(-1).lecon === null, `${r.profil}/${r.depart} n'avance pas`);
+    // Les séances durent à peu près l'objectif (pas de séance vide, pas de séance démesurée).
+    const moy = t.reduce((s, x) => s + x.minutes, 0) / t.length;
+    assert.ok(moy >= 5 && moy <= 45, `${r.profil}/${r.depart} : séances de ${Math.round(moy)} min en moyenne`);
+  }
+});

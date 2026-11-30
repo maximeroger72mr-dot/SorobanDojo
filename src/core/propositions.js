@@ -16,7 +16,7 @@
 
 import { NIVEAUX, cpm, mediane } from './maitrise.js';
 import { nomMotif, diagnosticPincee } from './motifs.js';
-import { libellesModes } from './colonneGeste.js';
+import { libellesModes, gesteTravaillable } from './colonneGeste.js';
 import { gestesLents, chiffresAppris, lignesAcquises, formatExamen, anzanAdapte, estValide, defiSemaine, famillesApprises, coursMultiplicationAtteint, drillValide } from './parcours.js';
 import { catalogueDrills, tempsClassement, CLASSEMENT } from './drills.js';
 import { examenDeLaSemaine, formatBlanc, minutesBlanc, MINUTES_BLANC_SPRINT, sixiemeKyuPasse } from './examen.js';
@@ -121,7 +121,8 @@ export function planchesPossibles(d, difficiles = [], date = null) {
       objectif: suivant ? `Automatiser ${quel} : viser ${cpm(suivant)} CPM (vous êtes à ${cpm(lent.ev.temps)}).` : `Automatiser ${quel} (${cpm(lent.ev.temps)} CPM) : un rythme égal, sans réfléchir.` });
   }
   // Le geste le plus lent au milieu des autres amis de sa famille : le reconnaître parmi ses voisins.
-  if (lents[0]) {
+  // 0.47 : pas pour une cascade (pas de « voisins » : la simulation affichait « +null parmi les cascade »).
+  if (lents[0] && gesteTravaillable(lents[0].cle)) {
     const noms = libellesModes(lents[0].cle);
     liste.push({ id: `famille:${lents[0].cle}`, but: 'Reconnaître', titre: `Planche « ${noms.famille} »`, cible: lents[0].cle, mode: 'famille', format: 'vise', ...pourGeste(vise),
       objectif: `Reconnaître le geste parmi ses voisins : ${noms.famille}, avec des pièges. Regardez la tige avant chaque geste.` });

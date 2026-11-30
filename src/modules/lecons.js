@@ -33,7 +33,7 @@ import { ouvrirExplication } from '../ui/explication.js';
 import { notifier } from '../ui/toast.js';
 import { nomMotif } from '../core/motifs.js';
 import {
-  etatPalier, compterRepetition, validerPalier, poidsAdaptatifs, poidsAnzan, enregistrerSession,
+  etatPalier, compterRepetition, validerPalier, validerAvecDette, poidsAdaptatifs, poidsAnzan, enregistrerSession,
   reglagesUtilisateur, modifierReglages, evaluerPalier, noterGestes, noterGestesAnzan, verifierCoupeFile, memoriserChaine, memoriserDureePhoto,
   noterReconnu, progression, noterReponse, statsTables, noterSerieTest, effacerSeriesTest, preparerSeriesTest, aujourdhui as jourCourant,
 } from '../core/progression.js';
@@ -52,7 +52,7 @@ import { questionDoigte } from '../ui/doigte.js';
 import { tempsParUnite, SURCOUT_FEUILLE_S, unites } from '../core/maitrise.js';
 import { formatProbleme } from '../core/mesures.js';
 import { localiserErreur } from '../core/diagnostic.js';
-import { verdictMiniTest, testMin, exigeVitesse, testEnSeries, seriesValables, bilanSeries, CALCULS_SERIE, modePrecision, seuilVitesseLecon, testsDuJour, MINI_TESTS_PAR_JOUR, apresLenteur } from '../core/minitest.js';
+import { verdictMiniTest, valideeAvecDette, testMin, exigeVitesse, testEnSeries, seriesValables, bilanSeries, CALCULS_SERIE, modePrecision, seuilVitesseLecon, testsDuJour, MINI_TESTS_PAR_JOUR, apresLenteur } from '../core/minitest.js';
 import { allureDepart, allureApres } from '../core/voixLecon.js';
 import { voixDisponible } from '../ui/voix.js';
 import { ajouterJours } from '../core/revision.js';
@@ -982,8 +982,11 @@ export default {
                 bilan = { ...cumul, resultats: bilanSerie.resultats };
               }
               const verdict = verdictMiniTest(sp, bilan);
-              const reussi = verdict.reussi;
-              if (reussi) await validerPalier(sp.id, !sp.sansRevision);
+              // 0.47 : 3e échec pour la seule vitesse : validée avec une dette de vitesse, la suite s'ouvre.
+              const dette = valideeAvecDette(etatPalier(sp.id), verdict);
+              const reussi = verdict.reussi || dette;
+              if (dette) await validerAvecDette(sp.id, !sp.sansRevision);
+              else if (reussi) await validerPalier(sp.id, !sp.sansRevision);
               else await noterEchecTest(sp.id, { temps: verdict.temps, seuil: verdict.seuil, lent: verdict.justesOk && !verdict.vitesseOk });
               const lenteur = reussi ? null : apresLenteur(sp, etatPalier(sp.id), verdict);
               const c = etatPalier(sp.id).carte;
@@ -991,7 +994,8 @@ export default {
                 h('div', { class: 'grand' }, `${bilan.justes} / ${bilan.total}`),
                 h('p', {}, `Temps : ${formaterDuree(bilan.dureeMs)}`),
                 reussi
-                  ? h('p', { class: 'retour ok' }, c ? `Leçon validée. Première révision le ${dateFr(c.echeance)}.` : 'Leçon validée.')
+                  ? (dette ? h('p', { class: 'retour ok' }, `Leçon validée, avec une dette de vitesse : les gestes sont justes, c'est l'allure qui manque encore (${verdict.raison.replace(/^Assez de justes, mais trop lent : /, '')}). La leçon suivante s'ouvre ; cette vitesse se reprend dans les blocs de vitesse de la séance, jusqu'à l'or.`)
+                    : h('p', { class: 'retour ok' }, c ? `Leçon validée. Première révision le ${dateFr(c.echeance)}.` : 'Leçon validée.'))
                   : h('p', {}, lenteur ? `Assez de justes, mais trop lent. ${lenteur.ecart}` : `${verdict.raison} Reprenez un peu d'entraînement, puis retentez.`),
                 lenteur?.lievre ? h('p', { class: 'discret' }, `Plutôt qu'un nouveau mini-test tout de suite : le lièvre au format de la leçon. Il part de votre allure (${lenteur.lievre.cadence.toLocaleString('fr-FR')} s par ligne) et accélère de 3 % à chaque colonne juste, jusqu'à l'allure visée (${lenteur.lievre.vise.toLocaleString('fr-FR')} s par ligne).`) : null,
                 h('div', { class: 'ligne' },
@@ -1011,7 +1015,10 @@ export default {
         return () => serie?.detruire();
       }
 
-      afficher(ongletInitial ?? params.onglet ?? (e.reps === 0 ? 'comprendre' : 'entrainement'));
+      // 0.47 : un onglet demandé que la leçon n'a pas (« Reconnaître » sur les paires qui font 10) : on
+      // retombe sur un onglet existant (le robot des progressions simulées plantait l'écran).
+      const voulu = ongletInitial ?? params.onglet ?? (e.reps === 0 ? 'comprendre' : 'entrainement');
+      afficher(ongletsDef.some(([id]) => id === voulu) ? voulu : ongletsDef.some(([id]) => id === 'entrainement') ? 'entrainement' : ongletsDef[0][0]);
       return () => nettoyerOnglet?.();
     }
 
