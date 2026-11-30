@@ -1,3 +1,5 @@
+// Lancée à part (npm run test:masse, étape dédiée de la CI) : ses 9 processus en parallèle
+// prenaient le processeur aux tests de vitesse de « npm test ».
 // 0.47 : simulation de parcours. 3 profils d'élève (rapide, lent, irrégulier) × 3 niveaux de départ
 // (débutant, intermédiaire, avancé), 45 jours de vraies séances avec le vrai planificateur. Chaque
 // élève tourne dans son propre processus (l'application garde son état en mémoire). Aucune anomalie
@@ -8,7 +10,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'outils', 'simulateur.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'simulateur.mjs');
 const lancer = (profil, depart, jours, graine) => new Promise((ok, ko) => execFile(process.execPath, [script, profil, depart, String(jours), String(graine)], { maxBuffer: 1 << 26, timeout: 600000 }, (err, sortie) => {
   if (err) { ko(err); return; }
   ok(JSON.parse(sortie.trim().split('\n').pop()));

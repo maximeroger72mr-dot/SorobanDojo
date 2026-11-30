@@ -1819,14 +1819,14 @@ soustractions et des colonnes jusqu'à 4 000 ; en p3-1 à p3-3 : 10 à 15 %, auc
 
 ## Version 0.47.0 : simulation d'élèves, batterie de tests, séance qui garde son plan
 
-- **Simulation de parcours** (`tests/outils/simulateur.mjs`, `tests/simulation.test.js`) : 3 profils (rapide :
+- **Simulation de parcours** (`tests/outils/simulateur.mjs`, `tests/outils/simulation.sim.js`) : 3 profils (rapide :
   97 % de justes, 0,75 du seuil de vitesse, tous les jours, 30 min ; lent : 88 %, 1,25 du seuil, 9 jours sur 10,
   20 min ; irrégulier : 92 %, au seuil, un jour sur deux, 15 min, abandons en cours de séance) × 3 départs
   (débutant, intermédiaire jusqu'aux grands amis, avancé jusqu'au 5e kyū). Chaque jour : le vrai plan, puis
   chaque point fait comme l'écran l'enregistrerait, et le plan recalculé. Invariants : pas d'exception, pas de
   texte parasite, durées valides, pas de point en double, séance qui tient dans l'objectif, point fait marqué
   fait, point prévu jamais disparu, séance qui se termine, un geste rappelé une fois par jour. Mis au point sur
-  8 graines × 90 jours ; le test tourne 45 jours sur une graine fixe.
+  8 graines × 90 jours ; le test tourne 45 jours sur une graine fixe (`npm run test:masse`, avec la batterie, dans une étape à part de la CI : leur charge faisait dépasser leur délai aux tests de vitesse).
 - **Bugs trouvés par la simulation, corrigés :**
   - la décision du jour (« Automatiser… », leçon pas encore commencée) était recalculée après chaque exercice :
     le bloc pouvait changer ou disparaître en cours de séance. Elle est figée pour la séance (une leçon pas
@@ -1846,7 +1846,7 @@ soustractions et des colonnes jusqu'à 4 000 ; en p3-1 à p3-3 : 10 à 15 %, auc
 - **Robot sur progressions simulées** (`scripts/verifier-sauvegardes.cjs`, `SIM_SORTIE`) : les 9 progressions
   après 60 jours, toutes les pages et cartes, la séance, les onglets de la leçon en cours, tables, révisions
   (320 écrans). Trouvé : un onglet demandé que la leçon n'a pas (« Reconnaître » sur les paires) plantait l'écran.
-- **Batterie de tests en masse** (`tests/batterie.test.js`) : intégrité du parcours ; chaque leçon 150 fois
+- **Batterie de tests en masse** (`tests/outils/batterie.sim.js`, `npm run test:masse`) : intégrité du parcours ; chaque leçon 150 fois
   (énoncés justes, totaux partiels jamais négatifs, formats, gestes permis) ; chaque grade 40 fois (Nisshō,
   Zenkoren, dan : nombres de problèmes, lignes, chiffres, justesse) ; décimaux conformes aux sujets modèles ;
   chaîne d'anzan, acharnement de mémoire, verdict du mini-test et dette de vitesse tirés des milliers de fois.

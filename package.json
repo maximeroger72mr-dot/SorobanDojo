@@ -12,6 +12,7 @@
     "verifier": "node scripts/verifier-ecrans.cjs",
     "banc": "node scripts/banc-planches.mjs",
     "simuler": "node tests/outils/simulateur.mjs",
+    "test:masse": "node --test tests/outils/batterie.sim.js tests/outils/simulation.sim.js",
     "verifier:simulation": "node scripts/verifier-sauvegardes.cjs"
   },
   "author": "",

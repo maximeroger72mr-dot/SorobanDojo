@@ -3,13 +3,13 @@
 // formats, bornes), pas un exemple choisi.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SOUS_PALIERS, PALIERS, genererExercice, chaineAnzan, imageChaine, sousPalier } from '../src/core/curriculum.js';
-import { TOUS_LES_MOTIFS } from '../src/core/motifs.js';
-import { PIEGES_LECON } from '../src/core/piegesCours.js';
-import { GRADES, GRADES_ZENKOREN, genererSujet } from '../src/core/epreuves.js';
-import { creerAcharnementMemo, produitsARetenir, apresControle, MEMO, ASTUCES } from '../src/core/memoTables.js';
-import { verdictMiniTest, valideeAvecDette, testMin } from '../src/core/minitest.js';
-import { PREREQUIS } from '../src/core/parcours.js';
+import { SOUS_PALIERS, PALIERS, genererExercice, chaineAnzan, imageChaine, sousPalier } from '../../src/core/curriculum.js';
+import { TOUS_LES_MOTIFS } from '../../src/core/motifs.js';
+import { PIEGES_LECON } from '../../src/core/piegesCours.js';
+import { GRADES, GRADES_ZENKOREN, genererSujet } from '../../src/core/epreuves.js';
+import { creerAcharnementMemo, produitsARetenir, apresControle, MEMO, ASTUCES } from '../../src/core/memoTables.js';
+import { verdictMiniTest, valideeAvecDette, testMin } from '../../src/core/minitest.js';
+import { PREREQUIS } from '../../src/core/parcours.js';
 
 const PARASITE = /\bundefined\b|\bNaN\b|\bnull\b|\[object /;
 const N = 150;
