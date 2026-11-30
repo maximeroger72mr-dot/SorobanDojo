@@ -15,11 +15,12 @@
  */
 import { mock } from 'node:test';
 import { readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const racine = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const src = (f) => path.join(racine, 'src', f);
+// URL file:// : sous Windows, import() refuse un chemin absolu (« d: » pris pour un protocole).
+const src = (f) => pathToFileURL(path.join(racine, 'src', f)).href;
 const MODULES = new Set(readdirSync(path.join(racine, 'src', 'modules')).map((f) => f.replace(/\.js$/, '')));
 
 /** Profils d'élève : justesse, vitesse (part du seuil de vitesse de la leçon), régularité, objectif. */
