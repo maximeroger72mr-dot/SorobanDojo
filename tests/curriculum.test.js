@@ -75,7 +75,7 @@ test('hors révisions, un sous-palier n\'autorise que les gestes directs et ses 
   assert.deepEqual([...sp.autorises].filter((m) => !m.endsWith(':direct')).sort(), ['+3:petit', '+4:petit']);
 });
 
-import { imageAnzan, chaineAnzan, sousPalier, PALIERS } from '../src/core/curriculum.js';
+import { imageAnzan, imageChaine, chaineAnzan, sousPalier, PALIERS } from '../src/core/curriculum.js';
 import { diagnostiquerPhoto } from '../src/core/diagnostic.js';
 
 test('anzan : piste parallèle qui suit le soroban, chaîne qui s\'allonge, image qui s\'estompe', () => {
@@ -89,19 +89,27 @@ test('anzan : piste parallèle qui suit le soroban, chaîne qui s\'allonge, imag
   const sp = sousPalier('p1-a');
   assert.deepEqual([0, 8, 16, 24].map((j) => imageAnzan(sp, j).opacite), [0.45, 0.3, 0.15, 0]);
   assert.equal(imageAnzan({ image: false }, 0).opacite, 0);
-  // La chaîne : 2 nombres au départ, +1 après 3 réussites, −1 après une erreur, bornée.
-  const c = chaineAnzan({ id: 'test-chaine', lignes: 4 });
+  // 0.46 : la chaîne par paliers : 6 colonnes au moins par longueur, 5 justes sur 6 dont 3 sans image ;
+  // une erreur isolée ne fait plus redescendre, deux sur quatre oui.
+  const c = chaineAnzan({ id: 'test-chaine', lignes: 4, image: true });
   assert.equal(c.lignes, 2);
-  [1, 1, 1].forEach(() => c.noter(true));
-  assert.equal(c.lignes, 3);
-  c.noter(false);
-  assert.equal(c.lignes, 2);
-  c.noter(false);
-  assert.equal(c.lignes, 2);
-  for (let k = 0; k < 20; k++) c.noter(true);
-  assert.equal(c.lignes, 4);
-  // Reprise : dernière longueur sauvegardée moins un nombre.
-  assert.equal(chaineAnzan({ id: 'test-reprise', lignes: 5 }, 5).lignes, 4);
+  [1, 1, 1].forEach(() => c.noter(true, 0));
+  assert.equal(c.lignes, 2, '3 réussites ne suffisent plus');
+  [1, 1, 1].forEach(() => c.noter(true, 0));
+  assert.equal(c.lignes, 3, '6 justes sans image : on monte');
+  assert.equal(c.stable, 2);
+  c.noter(true, 0.45); c.noter(false, 0.45);
+  assert.equal(c.lignes, 3, 'une erreur isolée : on reste');
+  c.noter(false, 0.45);
+  assert.equal(c.lignes, 2, 'deux erreurs sur quatre : on redescend');
+  const d2 = chaineAnzan({ id: 'test-image', lignes: 5, image: true });
+  for (let k = 0; k < 6; k++) d2.noter(true, 0.3);
+  assert.equal(d2.lignes, 2, 'justes, mais toutes avec l\'image : on reste');
+  for (let k = 0; k < 3; k++) d2.noter(true, 0.15);
+  assert.equal(d2.lignes, 3);
+  assert.equal(imageChaine({ image: true }, d2.justesLongueur).opacite, 0.45, 'nouvelle longueur : l\'image revient');
+  // Reprise : la dernière longueur bien tenue.
+  assert.equal(chaineAnzan({ id: 'test-reprise', lignes: 5 }, 4).lignes, 4);
   assert.equal(chaineAnzan({ id: 'test-reprise2', lignes: 5 }, 2).lignes, 2);
   // genererExercice respecte la chaîne et l'image demandées ; sans contexte : chaîne complète, sans image.
   const ex = genererExercice(sp, {}, { lignes: 2, image: 0.5 });

@@ -1,6 +1,6 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { produitsARetenir, programmeDuJour, apresControle, ASTUCES, PRODUITS_DE_BASE, voisins, reponseFrequente, suiteProgressive, produitsSurs, MEMO } from '../src/core/memoTables.js';
+import { produitsARetenir, programmeDuJour, apresControle, ASTUCES, PRODUITS_DE_BASE, voisins, reponseFrequente, suiteProgressive, produitsSurs, creerAcharnementMemo, MEMO } from '../src/core/memoTables.js';
 import { serieCriblage, piresProduits, produitLent, serieTables, cleProduit } from '../src/core/tables.js';
 
 const essais = (motif) => ({ essais: motif.length, erreurs: [...motif].filter((c) => c === 'x').length, hist: [...motif].map((c) => ({ ok: c === 'o' ? 1 : 0, t: 1.2 })) });
@@ -35,7 +35,8 @@ test('0.45 : déclenchement (2 erreurs sur 6), jours à froid, retenu, et retour
   // Raté : on repart de zéro, et il est à réapprendre le jour même, en premier.
   const rate = apresControle(memo['6x8'], false, '2026-12-02', 6);
   assert.deepEqual(rate.jours, []);
-  assert.deepEqual(programmeDuJour(stats, { '6x8': rate, '7x7': { vu: '2026-12-02', jours: [] } }, '2026-12-02').apprendre[0], '6x8');
+  const memoRate = { '6x8': rate };
+  assert.deepEqual(programmeDuJour(stats, memoRate, '2026-12-02').difficiles(memoRate), ['6x8'], 'raté : rabâché le jour même');
   // Trois jours différents justes du premier coup : retenu.
   let m = memo['6x8'];
   for (const j of ['2026-12-02', '2026-12-03', '2026-12-05']) m = apresControle(m, true, j, 6);
@@ -44,9 +45,14 @@ test('0.45 : déclenchement (2 erreurs sur 6), jours à froid, retenu, et retour
   // Les erreurs reviennent en vitesse : il redevient à retenir.
   const apres = { ...stats, '6x8': { ...essais('ooxoxxoxx'), essais: 9 } };
   assert.deepEqual(produitsARetenir(apres, { '6x8': m }), ['6x8']);
-  // 3 produits à apprendre par jour au plus.
+  // 0.46 : un seul nouveau produit par jour, et aucun tant que 3 produits en cours ont moins de 2 jours.
   const beaucoup = Object.fromEntries(['6x8', '7x8', '7x7', '4x7', '3x7'].map((c) => [c, essais('xxoooo')]));
-  assert.equal(programmeDuJour(beaucoup, {}, '2026-12-01').apprendre.length, MEMO.parJour);
+  assert.equal(programmeDuJour(beaucoup, {}, '2026-12-01').apprendre.length, 1);
+  assert.equal(programmeDuJour(beaucoup, { '7x7': { debut: '2026-12-01', vu: '2026-12-01', jours: [] } }, '2026-12-01').nouveau, null, 'déjà un nouveau aujourd\'hui');
+  const trois = { '7x7': { vu: '2026-11-30', jours: [] }, '7x8': { vu: '2026-11-30', jours: ['2026-11-30'] }, '6x8': { vu: '2026-11-30', jours: [] } };
+  assert.equal(programmeDuJour(beaucoup, trois, '2026-12-01').nouveau, null, '3 produits fragiles : pas de nouveau');
+  trois['7x8'].jours.push('2026-11-29');
+  assert.ok(programmeDuJour(beaucoup, trois, '2026-12-01').nouveau, 'moins de 3 fragiles : un nouveau');
 });
 
 test('0.45 : répétition progressive (le produit revient entre 1, puis 2… produits sûrs)', () => {
@@ -91,4 +97,23 @@ test('0.45 : séance en cours : un point fait en plus ne chasse pas le bloc de v
   const p1 = plan(d, t, seance);
   assert.deepEqual(p1.essentiel.filter((it) => it.blocSeance === 'volume').map((it) => it.titre), volume0);
   mock.timers.reset();
+});
+
+test('0.46 : acharnement de mémoire : le difficile revient après 3, 4, 5… questions ; raté, il repart à 3 ; 5 réussites d\'affilée', () => {
+  const a = creerAcharnementMemo({ difficiles: ['6x8'], aValider: ['7x8', '7x7'], surs: ['2x3', '2x5', '5x5', '3x3', '2x4', '5x6', '4x5'] });
+  const pos = [];
+  let q;
+  let k = 0;
+  let rate = false;
+  while ((q = a.suivant())) {
+    const ok = !(q.cle === '6x8' && pos.length === 3 && !rate);
+    if (q.cle === '6x8') { pos.push(k); if (!ok) rate = true; }
+    a.repondre(q.cle, ok);
+    k += 1;
+  }
+  const ecarts = pos.slice(1).map((p, i) => p - pos[i] - 1);
+  assert.deepEqual(ecarts, [3, 4, 5, 3, 3, 4, 5, 6], `écarts ${ecarts}`);
+  const e = a.etat();
+  assert.equal(e.difficiles['6x8'], MEMO.series);
+  assert.ok(e.aValider['7x8'] >= MEMO.apparitionsV && e.aValider['7x7'] >= MEMO.apparitionsV);
 });

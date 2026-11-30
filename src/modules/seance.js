@@ -367,9 +367,9 @@ export function plan(d, debut, seance0 = null) {
       fait: fait((s) => s.module === 'drills' && s.mode === 'tables-81'), aller: ['drills', { tables: '81' }] });
   } else if ((aRetenir.length && (multAtteinte || avantMult)) || retenirFait) {
     const pr = programmeDuJour(d.tables ?? {}, d.memoTables ?? {}, date);
-    const n = pr.apprendre.length;
-    essentiel.push({ titre: 'Tables · retenir', minutes: Math.min(8, Math.max(2, Math.ceil(pr.controles.length * 0.2 + n * 2))),
-      detail: retenirFait ? 'fait' : `sans chrono : ${pr.controles.length ? `${pr.controles.length} question${pr.controles.length > 1 ? 's' : ''} à froid` : ''}${pr.controles.length && n ? ', puis ' : ''}${n ? `${pr.apprendre.map((c) => c.replace('x', ' × ')).join(', ')} à apprendre` : ''}`,
+    const nouveau = pr.nouveau ? pr.nouveau.replace('x', ' × ') : null;
+    essentiel.push({ titre: 'Tables · retenir', minutes: Math.min(8, Math.max(3, Math.ceil(pr.controles.length * 0.2 + 3))),
+      detail: retenirFait ? 'fait' : `${pr.controles.length ? `rappel de ${pr.controles.length} produit${pr.controles.length > 1 ? 's' : ''} de la dernière séance, ` : ''}${nouveau ? `puis ${nouveau}, nouveau, ` : ''}au milieu de produits qui vont bien`,
       pourquoi: `Ces produits sont souvent faux : ce n'est pas la vitesse qui manque, c'est la mémoire. Un repère, puis la répétition, sans jamais deviner ; ils retournent à la vitesse une fois retenus ${MEMO.jours} jours différents.`,
       fait: retenirFait, aller: ['drills', { tables: 'retenir' }] });
   } else if (multAtteinte && d.paliers['p7-1']?.valide && (quotientFait || (vitesse && !tablesFaites))) {

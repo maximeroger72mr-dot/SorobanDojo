@@ -19,7 +19,7 @@ export const cleProduit = (a, b) => `${Math.min(a, b)}x${Math.max(a, b)}`;
 const facteurs = (cle) => cle.split('x').map(Number);
 
 /** Déclenchement : au moins 2 erreurs sur les 6 derniers essais (comptés après un « retenu »). */
-export const MEMO = { fenetre: 6, erreurs: 2, jours: 3, parJour: 3, connus: 5 };
+export const MEMO = { fenetre: 6, erreurs: 2, jours: 3, parJour: 1, connus: 5, fragilesMax: 3, ecart: 3, series: 5, apparitionsV: 2, plafond: 80 };
 
 /** Le repère de chaque produit (2 × 2 à 9 × 9). */
 export const ASTUCES = {
@@ -141,18 +141,79 @@ export function produitsSurs(stats = {}, exclus = new Set()) {
 }
 
 /**
- * Le programme du jour.
- *  - `controles` : les produits déjà travaillés un AUTRE jour, à retrouver à froid (une question) ;
- *  - `apprendre` : 3 au plus, d'abord ceux ratés au contrôle (ajoutés au fil de l'exercice), puis
- *    ceux jamais travaillés, les pires d'abord.
+ * Le programme du jour (0.46).
+ *  - `controles` : les produits en cours, travaillés un AUTRE jour : une question à froid d'abord ;
+ *  - `nouveau` : UN produit nouveau au plus par jour, et aucun tant que 3 produits en cours ont
+ *    moins de 2 jours réussis (on ne fait pas arriver le suivant avant que les premiers tiennent) ;
+ *  - `difficiles(memoApres)` : les produits à rabâcher aujourd'hui : ratés au contrôle, appris
+ *    aujourd'hui sans jour réussi, et le nouveau ;
+ *  - `aValider` : les autres produits en cours (déjà réussis à froid) : ils reviennent au milieu.
  */
 export function programmeDuJour(stats, memo, date) {
   const liste = produitsARetenir(stats, memo);
-  const controles = liste.filter((c) => memo[c]?.vu && memo[c].vu < date);
-  // Ratés au contrôle aujourd'hui (vus aujourd'hui, sans jour réussi aujourd'hui) d'abord, puis les jamais vus.
-  const rates = liste.filter((c) => memo[c]?.vu === date && !(memo[c].jours ?? []).includes(date) && memo[c].controle === date);
-  const neufs = [...rates, ...liste.filter((c) => !rates.includes(c) && (!memo[c]?.vu || (memo[c].vu === date && !(memo[c].jours ?? []).includes(date))))];
-  return { controles, apprendre: neufs.slice(0, MEMO.parJour), tous: liste };
+  const enCours = liste.filter((c) => memo[c]?.vu);
+  const controles = enCours.filter((c) => memo[c].vu < date);
+  const fragiles = enCours.filter((c) => (memo[c].jours ?? []).length < 2).length;
+  const dejaNouveau = Object.values(memo).some((m) => m?.debut === date);
+  const neufs = liste.filter((c) => !memo[c]?.vu);
+  const nouveau = !dejaNouveau && fragiles < MEMO.fragilesMax ? neufs[0] ?? null : null;
+  const difficiles = (m) => [...liste.filter((c) => m[c]?.vu === date && !(m[c].jours ?? []).includes(date)), ...(nouveau ? [nouveau] : [])];
+  const aValider = (m) => liste.filter((c) => m[c]?.vu && !difficiles(m).includes(c));
+  return { controles, nouveau, enCours, tous: liste, difficiles, aValider, apprendre: nouveau ? [nouveau] : [] };
+}
+
+/**
+ * Acharnement de mémoire (0.46) : un produit difficile au milieu de produits qui vont bien.
+ *  - un difficile revient après 3 autres questions, puis 4, 5, 6, 7 à chaque réussite ; raté (ou
+ *    « Je ne sais pas »), il est revu et revient après 3 : il est acquis pour aujourd'hui après
+ *    5 réussites d'affilée ;
+ *  - les produits à valider (en cours, déjà réussis à froid) reviennent régulièrement entre eux,
+ *    2 réussites chacun ; les produits sûrs remplissent le reste ;
+ *  - 80 questions au plus.
+ * @returns {{ suivant(): {cle, role}|null, repondre(cle, juste): void, etat(): object }}
+ */
+export function creerAcharnementMemo({ difficiles = [], aValider = [], surs = [] }, r = MEMO) {
+  const d = Object.fromEntries(difficiles.map((c, i) => [c, { serie: 0, prochain: i * 2 }]));
+  const v = Object.fromEntries(aValider.map((c, i) => [c, { justes: 0, prochain: 1 + i * 2 + (difficiles.length ? 1 : 0) }]));
+  let pile = [];
+  let n = 0;
+  let dernier = null;
+  const remplissage = surs.filter((c) => !d[c] && !v[c]);
+  const fini = () => n >= r.plafond || (Object.values(d).every((x) => x.serie >= r.series) && Object.values(v).every((x) => x.justes >= r.apparitionsV));
+  const role = (c) => (d[c] ? 'difficile' : v[c] ? 'valider' : 'sur');
+  return {
+    suivant() {
+      if (fini()) return null;
+      const dus = Object.entries(d).filter(([, x]) => x.serie < r.series && x.prochain <= n).sort((a, b) => a[1].prochain - b[1].prochain);
+      let cle = dus[0]?.[0] ?? null;
+      if (!cle) {
+        const vus = Object.entries(v).filter(([c, x]) => x.justes < r.apparitionsV && x.prochain <= n && c !== dernier).sort((a, b) => a[1].prochain - b[1].prochain);
+        cle = vus[0]?.[0] ?? null;
+      }
+      if (!cle) {
+        if (!pile.length) pile = melanger(remplissage.length ? remplissage : Object.keys(v).length ? Object.keys(v) : Object.keys(d));
+        cle = pile.shift();
+        if (cle === dernier && pile.length) { pile.push(cle); cle = pile.shift(); }
+      }
+      // Deux difficiles dus en même temps : le second attend au moins une question.
+      if (d[cle]) for (const [c, x] of Object.entries(d)) if (c !== cle && x.prochain <= n + 1) x.prochain = n + 2;
+      dernier = cle;
+      return { cle, role: role(cle) };
+    },
+    repondre(cle, juste) {
+      if (d[cle]) {
+        const x = d[cle];
+        x.serie = juste ? x.serie + 1 : 0;
+        x.prochain = n + 1 + (juste ? r.ecart + x.serie - 1 : r.ecart);
+      } else if (v[cle]) {
+        const x = v[cle];
+        if (juste) x.justes += 1;
+        x.prochain = n + 1 + (juste ? 5 : r.ecart);
+      }
+      n += 1;
+    },
+    etat: () => ({ questions: n, fini: fini(), difficiles: Object.fromEntries(Object.entries(d).map(([c, x]) => [c, x.serie])), aValider: Object.fromEntries(Object.entries(v).map(([c, x]) => [c, x.justes])) }),
+  };
 }
 
 /** Après un contrôle à froid : juste du premier coup, sans aide → un jour de plus ; sinon on repart. */

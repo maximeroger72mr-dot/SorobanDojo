@@ -124,7 +124,31 @@ function rattraperLecons(d) {
 }
 
 /** Complète des données lues avec les champs par défaut. */
-const completer = (lu) => rattraperLecons({ ...vide(), ...lu, reglages: { ...vide().reglages, ...lu.reglages } });
+const completer = (lu) => corrigerDirects(rattraperLecons({ ...vide(), ...lu, reglages: { ...vide().reglages, ...lu.reglages } }));
+
+/**
+ * 0.46 (une fois) : le temps des gestes directs était celui de toutes leurs colonnes, ralenties par
+ * les amis qui s'y trouvaient (directs en argent, petits amis en or ; « réveil · +1 direct »). Leur
+ * historique reprend leurs mesures SEULS (colonnes de gestes directs) ; leurs semaines, faussées, repartent.
+ */
+export function corrigerDirects(d) {
+  if ((d.correctifs ?? []).includes('directs-0.46')) return d;
+  for (const [cle, f] of Object.entries(d.motifs ?? {})) {
+    if (!cle.endsWith(':direct')) continue;
+    const iso = [...(f.isole ?? [])];
+    if (iso.length >= 10) {
+      // Les plus récents d'abord : chaque essai juste reçoit une mesure seule, les autres plus de temps.
+      for (let i = (f.hist ?? []).length - 1; i >= 0; i--) {
+        const x = f.hist[i];
+        if (x.ok) x.t = iso.length ? iso.pop() : null;
+      }
+    }
+    delete f.sem;
+    delete f.semF;
+  }
+  d.correctifs = [...(d.correctifs ?? []), 'directs-0.46'];
+  return d;
+}
 
 /**
  * Marches ajoutées APRÈS coup devant une leçon (« 2 × 1 : sans retenue » devant « 2 chiffres × 1
@@ -408,15 +432,21 @@ export async function noterGestes(reussis, rates, t, { confirme = false, format 
     v.push(Math.round(t * 100) / 100);
     if (v.length > 40) v.shift();
   }
+  // 0.46 : le temps d'une colonne n'est celui que de son geste le PLUS DIFFICILE (direct < petit ami
+  // < grand ami < combiné < cascade) : un geste direct entouré de grands amis n'est pas lent, c'est la
+  // colonne qui l'est. Pour les autres, la colonne compte pour la justesse seulement.
+  const rang = (c) => ['direct', 'petit', 'grand', 'mixte', 'cascade'].indexOf(familleDe(c));
+  const rangMax = Math.max(-1, ...reussis.map(rang), ...rates.map(rang));
   for (const c of reussis) {
     const f = fiche(c);
+    const tc = rang(c) < rangMax ? null : t;
     f.essais += 1;
     f.dette = Math.max(0, f.dette - 0.5);
     // 0.40 : hors du format de référence d'une leçon (phases), la colonne compte pour la justesse du
     // geste et pour sa mesure par format, mais son temps n'entre pas dans l'historique (médaille,
     // geste du bloc, cadence du lièvre).
-    ajouterEssai(f.hist, true, horsReference ? null : t);
-    ajouterSemaine(f, t, aujourdhui(), format, horsReference);
+    ajouterEssai(f.hist, true, horsReference ? null : tc);
+    ajouterSemaine(f, tc, aujourdhui(), format, horsReference);
     if (t != null && familleColonne === familleDe(c)) {
       (f.isole ??= []).push(Math.round(t * 100) / 100);
       if (f.isole.length > 40) f.isole.shift();

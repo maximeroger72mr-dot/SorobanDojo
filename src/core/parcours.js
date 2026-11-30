@@ -550,6 +550,7 @@ export function reculs(d, date) {
   const fin = jour(lundiDe(date));
   const liste = [];
   for (const [cle, f] of Object.entries(d.motifs ?? {})) {
+    if (cle.endsWith(':direct')) continue; // 0.46 : un geste direct ne « rouille » pas seul : c'est sa colonne qui ralentit
     for (const [format, sem] of Object.entries(f.semF ?? {})) {
       const semaines = Object.entries(sem).filter(([k, ts]) => ts.length >= MIN_ESSAIS_SEMAINE && (fin - jour(k)) / (7 * 86400000) < SEMAINES_RECUL)
         .sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, ts]) => ({ k, m: mediane(ts) }));

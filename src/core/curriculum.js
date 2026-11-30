@@ -977,23 +977,54 @@ export function dureePhoto(sp, sauvee) {
 }
 
 const chaines = new Map();
-export function chaineAnzan(sp, sauvee, empan = null) {
+/**
+ * 0.46 : chaîne de l'anzan par PALIERS, plus lente mais régulière (avant : 3 réussites de suite
+ * ajoutaient un nombre, une erreur en retirait un : on faisait le yo-yo sans s'installer).
+ *  - au moins 6 colonnes à chaque longueur ; on monte quand 5 des 6 dernières sont justes ET que 3
+ *    au moins l'ont été sans image ou presque (très légère) ; image refusée : la condition tombe ;
+ *  - on ne redescend qu'après 2 erreurs sur les 4 dernières (une erreur isolée ne fait plus redescendre) ;
+ *  - une difficulté à la fois : l'image revient, estompée, à chaque NOUVELLE longueur, et s'efface
+ *    au fil des réussites à cette longueur (voir imageChaine) ;
+ *  - à la reprise : la dernière longueur bien tenue (celle d'où l'on est monté), sans le « moins un ».
+ * @param {number} [sauvee]  dernière longueur tenue, sauvegardée pour cette leçon
+ */
+export const CHAINE = { minColonnes: 6, justes: 5, sansImage: 3, erreurs: 2, fenetreErreurs: 4 };
+export function chaineAnzan(sp, sauvee, empan = null, { sansImage = false } = {}) {
   const min = Math.min(sp.lignesDepart ?? 2, sp.lignes);
   // 0.41 : sans chaîne mémorisée, le départ suit l'empan visuo-spatial mesuré (test de Corsi) : empan − 2.
-  const depart = sauvee ? Math.min(sp.lignes, Math.max(min, sauvee - 1)) : empan ? Math.min(sp.lignes, Math.max(min, empan - 2)) : min;
-  if (!chaines.has(sp.id)) chaines.set(sp.id, { lignes: depart, serie: 0 });
+  const depart = sauvee ? Math.min(sp.lignes, Math.max(min, sauvee)) : empan ? Math.min(sp.lignes, Math.max(min, empan - 2)) : min;
+  if (!chaines.has(sp.id)) chaines.set(sp.id, { lignes: depart, stable: depart, res: [], justesA: {} });
   const c = chaines.get(sp.id);
   return {
     get lignes() { return c.lignes; },
+    /** Longueur bien tenue (à sauvegarder pour la reprise). */
+    get stable() { return c.stable; },
     max: sp.lignes,
-    noter(juste) {
-      if (juste) {
-        c.serie += 1;
-        if (c.serie >= 3 && c.lignes < sp.lignes) { c.lignes += 1; c.serie = 0; }
-      } else {
-        c.serie = 0;
-        c.lignes = Math.max(min, c.lignes - 1);
+    /** Réussites à la longueur actuelle (pour l'image d'aide). */
+    get justesLongueur() { return c.justesA[c.lignes] ?? 0; },
+    noter(juste, image = 0) {
+      c.res.push({ ok: !!juste, image });
+      if (juste) c.justesA[c.lignes] = (c.justesA[c.lignes] ?? 0) + 1;
+      const derniers = c.res.slice(-CHAINE.minColonnes);
+      const erreurs = c.res.slice(-CHAINE.fenetreErreurs).filter((x) => !x.ok).length;
+      if (erreurs >= CHAINE.erreurs && c.lignes > min) {
+        c.lignes -= 1; c.res = [];
+        c.stable = Math.min(c.stable, c.lignes);
+        return;
       }
+      const montee = c.res.length >= CHAINE.minColonnes && derniers.filter((x) => x.ok).length >= CHAINE.justes
+        && (sansImage || !sp.image || derniers.filter((x) => x.ok && x.image <= 0.15).length >= CHAINE.sansImage);
+      if (montee && c.lignes < sp.lignes) { c.stable = c.lignes; c.lignes += 1; c.res = []; }
+      else if (montee) c.stable = c.lignes;
     },
   };
+}
+
+/** 0.46 : image d'aide selon les réussites à la longueur actuelle : estompée, légère, très légère, puis aucune. */
+export function imageChaine(sp, justesLongueur) {
+  if (!sp.image) return { opacite: 0, nom: 'sans image' };
+  if (justesLongueur < 2) return { opacite: 0.45, nom: 'image estompée' };
+  if (justesLongueur < 4) return { opacite: 0.3, nom: 'image légère' };
+  if (justesLongueur < 6) return { opacite: 0.15, nom: 'image très légère' };
+  return { opacite: 0, nom: 'sans image' };
 }

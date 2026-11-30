@@ -28,7 +28,7 @@ function testOuvertLecon(sp, e) {
 }
 import { etapesRattrapage } from '../core/multiplication.js';
 import { PONTS_ANZAN } from '../core/conseils.js';
-import { PALIERS, SOUS_PALIERS, sousPalier, TEST, genererExercice, fluxEquilibre, familleLecon, imageAnzan, chaineAnzan, dureePhoto, pisteDe } from '../core/curriculum.js';
+import { PALIERS, SOUS_PALIERS, sousPalier, TEST, genererExercice, fluxEquilibre, familleLecon, imageAnzan, imageChaine, chaineAnzan, dureePhoto, pisteDe } from '../core/curriculum.js';
 import { ouvrirExplication } from '../ui/explication.js';
 import { notifier } from '../ui/toast.js';
 import { nomMotif } from '../core/motifs.js';
@@ -464,9 +464,9 @@ export default {
           zone.append(h('div', { class: 'carte' }, h('strong', {}, 'Comment faire : '),
             h('ul', {},
               h('li', {}, `Les nombres s'affichent un par un (${sp.duree.toLocaleString('fr-FR')} s chacun), à ${sp.chiffres} chiffre${sp.chiffres > 1 ? 's' : ''}. Le signe − annonce une soustraction.`),
-              h('li', {}, `La chaîne commence à ${Math.min(sp.lignesDepart ?? 2, sp.lignes)} nombres : 3 réussites de suite en ajoutent un (jusqu'à ${sp.lignes}), une erreur en retire un. Le mini-test se fait à ${sp.lignes} nombres.`),
+              h('li', {}, `La chaîne commence à ${Math.min(sp.lignesDepart ?? 2, sp.lignes)} nombres et monte par paliers : au moins 6 calculs à chaque longueur, un nombre de plus quand 5 des 6 derniers sont justes (dont 3 sans l'image, ou presque), un de moins seulement après 2 erreurs sur les 4 derniers. Jusqu'à ${sp.lignes} ; le mini-test se fait à ${sp.lignes} nombres.`),
               sp.image ? h('li', {}, h('label', { title: 'Le petit soroban reste dans le champ de vision : si vous le lisez au lieu de l\'imaginer, retirez-le.' }, h('input', { type: 'checkbox', checked: !!reglagesUtilisateur().anzanSansImage, onchange: (e) => modifierReglages({ anzanSansImage: e.target.checked }) }), ' Sans le petit soroban d\'aide (je veux l\'imaginer moi-même)')) : null,
-              sp.image ? h('li', {}, 'Un petit soroban, pâle et en bas de l\'écran, montre le TOTAL qui évolue. Il s\'estompe à mesure que vous réussissez (estompée, légère, très légère, puis plus d\'image). Le mini-test se fait sans image.') : null,
+              sp.image ? h('li', {}, 'Un petit soroban, pâle et en bas de l\'écran, montre le TOTAL qui évolue. Il revient, estompé, à chaque nouvelle longueur de chaîne, puis s\'efface à mesure que vous réussissez à cette longueur (estompé, léger, très léger, puis plus d\'image) : une difficulté à la fois. Le mini-test se fait sans image.') : null,
               h('li', {}, 'Posez la main comme sur le soroban et faites les gestes dans l\'air : le pouce monte, l\'index descend.'),
               h('li', {}, 'Gardez l\'image du total, pas le nombre lu : à la fin, on LIT le soroban imaginaire.'),
               h('li', {}, 'Ensuite, entraînez-vous dans « Flash anzan » en réduisant le temps d\'affichage.'))),
@@ -635,7 +635,7 @@ export default {
           h('input', { type: 'checkbox', checked: !!reglagesUtilisateur().voixLecons, onchange: async (e) => { await modifierReglages({ voixLecons: e.target.checked }); if (mode === 'une') lancer(); } }), ' Lire à voix haute', infoVoix) : null;
         zone.append(bandeau, ['anzan', 'photo', 'tenir', 'placement', 'table', 'lire', 'complement'].includes(sp.type) ? '' : h('div', { class: 'ligne', style: 'margin-bottom:12px' }, choixMode, caseVoix), zonePont, zoneTravail, ['lire', 'complement'].includes(sp.type) ? '' : conseil);
 
-        const chaine = chaineAnzan(sp, etatPalier(sp.id).chaine, reglagesUtilisateur().empanVisuel ?? null);
+        const chaine = chaineAnzan(sp, etatPalier(sp.id).chaine, reglagesUtilisateur().empanVisuel ?? null, { sansImage: !!reglagesUtilisateur().anzanSansImage });
         // Anzan : chaîne du moment, et image d'aide selon les réussites dans la leçon.
         // Photo du soroban : durée d'affichage qui raccourcit avec les réussites.
         const photo = sp.type === 'photo' ? dureePhoto(sp, etatPalier(sp.id).dureePhoto) : null;
@@ -645,8 +645,9 @@ export default {
         // reconstruire (plutôt que de seulement raccourcir la chaîne).
         let rappelImage = false;
         let pontsDonnes = 0;
-        const opaciteAnzan = () => (reglagesUtilisateur().anzanSansImage ? 0 : imageAnzan(sp, etatPalier(sp.id).justes).opacite);
-        const ctxAnzan = () => { if (sp.type !== 'anzan') return null; const rendre = rappelImage; rappelImage = false; return { lignes: chaine.lignes, image: rendre ? Math.max(0.15, opaciteAnzan()) : opaciteAnzan() }; };
+        const opaciteAnzan = () => (reglagesUtilisateur().anzanSansImage ? 0 : imageChaine(sp, chaine.justesLongueur).opacite);
+        let imageVue = 0;
+        const ctxAnzan = () => { if (sp.type !== 'anzan') return null; const rendre = rappelImage; rappelImage = false; imageVue = rendre ? Math.max(0.15, opaciteAnzan()) : opaciteAnzan(); return { lignes: chaine.lignes, image: imageVue }; };
         // 0.44 : `pieges` : l'entraînement du cours surpondère légèrement les pièges (pas le mini-test).
         const ctxExercice = () => (sp.type === 'anzan' ? ctxAnzan()
           : photo ? { duree: photo.secondes } : sp.type === 'lire' ? { rang: etatPalier(sp.id).reps } : { pieges: true });
@@ -700,7 +701,7 @@ export default {
             h('span', {}, planPh ? `Entraînement : ${Math.min(fait, obj)} / ${obj} gestes visés · ${Math.min(et.colonnesRef ?? 0, referenceMin(sp))} / ${referenceMin(sp)} colonnes de référence${enduranceExigee(planPh) ? ` · ${Math.min(et.colonnesEnd ?? 0, enduranceExigee(planPh))} / ${enduranceExigee(planPh)} en endurance` : ''}` : `Entraînement : ${Math.min(fait, obj)} / ${obj}`),
             badgeNiveau(evaluerPalier(sp.id, famille(sp))),
             h('span', { class: 'discret bandeau-texte' }, texteEvaluation(evaluerPalier(sp.id, famille(sp)), famille(sp))),
-            sp.type === 'anzan' ? h('span', { class: 'discret' }, `· chaîne de ${chaine.lignes} nombres · ${reglagesUtilisateur().anzanSansImage ? 'sans image d\'aide' : imageAnzan(sp, et.justes).nom}`) : null,
+            sp.type === 'anzan' ? h('span', { class: 'discret' }, `· chaîne de ${chaine.lignes} nombres · ${reglagesUtilisateur().anzanSansImage ? 'sans image d\'aide' : imageChaine(sp, chaine.justesLongueur).nom}`) : null,
             photo ? h('span', { class: 'discret' }, `· image visible ${photo.secondes.toLocaleString('fr-FR')} s (elle raccourcit quand vous enchaînez les bonnes réponses)`) : null,
           ].filter(Boolean));
         };
@@ -772,7 +773,7 @@ export default {
                   majInfoVoix();
                 }
                 if (sp.type === 'anzan') {
-                  chaine.noter(res.juste); memoriserChaine(sp.id, chaine.lignes);
+                  chaine.noter(res.juste, imageVue); memoriserChaine(sp.id, chaine.stable);
                   if (ex?.gestesAnzan && !res.aide && !res.autoEvalue) noterGestesAnzan(ex.gestesAnzan, res.juste);
                   if (!res.juste && sp.image && !reglagesUtilisateur().anzanSansImage && opaciteAnzan() <= 0.15) {
                     rappelImage = true;

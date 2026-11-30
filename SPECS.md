@@ -1783,3 +1783,23 @@ soustractions et des colonnes jusqu'à 4 000 ; en p3-1 à p3-3 : 10 à 15 %, auc
   - tant qu'il n'est pas retenu, le produit sort du criblage, de l'acharnement, des « plus lents » et des tables
     mélangées ; la séance propose « Tables · retenir » chaque jour à la place des tables de vitesse ; la page
     Révisions le signale.
+
+## Version 0.46.0 : gestes directs mesurés seuls, anzan par paliers, acharnement de mémoire
+
+- **Temps des gestes** (`progression.noterGestes`) : le temps d'une colonne ne compte que pour son geste le plus
+  difficile (direct < petit ami < grand ami < combiné < cascade) ; les autres gestes de la colonne gardent la
+  justesse. Avant, un geste direct prenait le temps des colonnes de grands amis où il se trouvait (directs en
+  argent, petits amis en or, « réveil · +1 direct : ralenti de 43 % »). Correction unique (`corrigerDirects`,
+  `correctifs: ['directs-0.46']`) : l'historique des gestes directs reprend leurs mesures seuls (`isole`), leurs
+  semaines repartent. Le détecteur de recul (`reculs`) ignore les gestes directs.
+- **Anzan par paliers** (`chaineAnzan`, `imageChaine`) : 6 calculs au moins à chaque longueur ; +1 quand 5 des 6
+  derniers sont justes dont 3 sans image ou presque (≤ 0,15) ; −1 seulement après 2 erreurs sur les 4 derniers ;
+  l'image revient estompée à chaque nouvelle longueur et s'efface avec les réussites à cette longueur (avant : par
+  les réussites cumulées de la leçon) ; reprise à la dernière longueur bien tenue. Simulation (87 % de justes) :
+  18 changements de longueur sur 200 calculs, contre 55 avant.
+- **Acharnement de mémoire** (`creerAcharnementMemo`, `ui/retenir.js`) : rappel à froid des produits de la
+  dernière séance ; un seul produit nouveau par jour, aucun tant que 3 produits en cours ont moins de 2 jours
+  réussis ; le produit difficile (nouveau, raté au rappel ou appris aujourd'hui) revient après 3, puis 4, 5, 6, 7
+  questions, 5 réussites d'affilée pour le jour ; raté, il est revu (à recopier) et repart à 3 ; les produits en
+  cours reviennent au milieu (2 réussites chacun) ; les produits sûrs remplissent, chronométrés (ils
+  s'accélèrent) ; 80 questions au plus. Une séance quittée en cours de route est enregistrée.
