@@ -17,6 +17,7 @@ import { SUCCES, prochainsSucces } from '../core/succes.js';
 import { badgeNiveau } from '../ui/niveau.js';
 import { calendrier, courbeVitesse, barresSemaines, courbeSimple, COULEUR_NIVEAU, ENCRE_NIVEAU } from '../ui/graphiques.js';
 import { carteMaitrise } from '../ui/carteMaitrise.js';
+import { estimerCouts, NOMS_COUT } from '../core/coutGestes.js';
 import { ouvrirDialogue, ouvrirDemo } from '../ui/panneauDemo.js';
 import { prochainSousPalier } from './lecons.js';
 import { meilleurPrekyu } from '../core/examen.js';
@@ -100,9 +101,15 @@ function carte(app) {
     return h('button', { class: 'btn', style: pratique ? `background:${COULEUR_NIVEAU[ev.niveau.id]};color:${ENCRE_NIVEAU[ev.niveau.id]}` : '', onclick: () => detailGeste(app, cle) }, nomMotif(cle));
   }));
   const acquis = compteurs(d).gestesAcquis;
+  // 0.50 : ce que coûte chaque famille de gestes (estimé sur les colonnes justes, voir core/coutGestes.js).
+  const couts = estimerCouts(d.colonnesTemps ?? []);
+  const nf = (x) => x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const ligneCouts = couts ? h('p', { class: 'discret' }, h('strong', {}, 'Ce que coûte chaque famille : '),
+    `un chiffre en geste direct ≈ ${nf(couts.parChiffre)} s ; ${Object.entries(couts.surcouts).filter(([, x]) => x != null).map(([f, x]) => `${NOMS_COUT[f]} + ${nf(x)} s`).join(', ') || 'pas encore assez d\'amis mesurés'}. `,
+    `Estimé sur vos ${couts.colonnes} dernières colonnes justes. La médaille d'un geste, elle, mesure les colonnes où il est le geste le plus dur.`) : null;
   return h('div', {},
     h('p', { class: 'discret' }, `${acquis} geste${acquis > 1 ? 's' : ''} acquis sur ${TOUS_LES_MOTIFS.length}. Cliquez une case pour voir sa courbe de vitesse, le geste animé, ou le travailler : planche, marathon ou lièvre.`),
-    carteMaitrise({ surClic: (cle) => detailGeste(app, cle) }), cascades);
+    carteMaitrise({ surClic: (cle) => detailGeste(app, cle) }), cascades, ligneCouts);
 }
 
 /** Volume au format du kyū visé, semaine par semaine (les 6 dernières). */

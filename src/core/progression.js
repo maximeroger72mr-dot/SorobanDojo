@@ -24,6 +24,7 @@
  */
 
 import { nouvelleCarte, reviser, estDue, ajouterJours, INTERVALLES, controleDu, apresControle } from './revision.js';
+import { ajouterColonne, resumerColonne } from './coutGestes.js';
 import { evaluer, ajouterEssai, ajouterSemaine, poidsEquilibre, NIVEAUX, appliquerEchelle, detteEffective } from './maitrise.js';
 import { ajouterMesures } from './mesures.js';
 import { correctionsDrills } from './drills.js';
@@ -134,7 +135,7 @@ function rattraperLecons(d) {
 const FORMES = {
   sessions: 'liste', records: 'dico', motifs: 'dico', paliers: 'dico', reglages: 'dico', avis: 'liste', stats: 'dico', succes: 'dico',
   tables: 'dico', memoTables: 'dico', drills: 'dico', erreursColonnes: 'liste', volume: 'dico', vitesseFamilles: 'dico', feuilles: 'liste',
-  rythmes: 'liste', planches: 'liste', lecture: 'liste', verifications: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste',
+  rythmes: 'liste', planches: 'liste', lecture: 'liste', verifications: 'liste', colonnesTemps: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste',
 };
 const estDico = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 export function reparer(lu) {
@@ -165,7 +166,7 @@ export function reparer(lu) {
 }
 
 /** Complète des données lues avec les champs par défaut. */
-const completer = (lu) => retimerDirects(corrigerDirects(rattraperLecons({ ...vide(), ...lu, reglages: { ...vide().reglages, ...lu.reglages } })));
+const completer = (lu) => dedoublerVerifications(retimerDirects(corrigerDirects(rattraperLecons({ ...vide(), ...lu, reglages: { ...vide().reglages, ...lu.reglages } }))));
 
 /**
  * 0.46 (une fois) : le temps des gestes directs était celui de toutes leurs colonnes, ralenties par
@@ -209,6 +210,26 @@ export function retimerDirects(d) {
     }
   }
   d.correctifs = [...(d.correctifs ?? []), 'directs-0.48'];
+  return d;
+}
+
+/**
+ * 0.50 (une fois) : en 0.49, la séance de vérification pouvait s'enregistrer deux fois (bouton « Terminer
+ * la relecture » encore actif après la fin du chrono) : bilans identiques et deux séances « minaoshi » du
+ * même jour au même score. On garde le premier de chaque.
+ */
+export function dedoublerVerifications(d) {
+  if ((d.correctifs ?? []).includes('verif-0.50')) return d;
+  const vus = new Set();
+  const doublons = [];
+  d.verifications = (d.verifications ?? []).filter((v) => { const k = JSON.stringify(v); if (vus.has(k)) { doublons.push(v); return false; } vus.add(k); return true; });
+  for (const v of doublons) {
+    const memes = (d.sessions ?? []).filter((s) => s.module === 'minaoshi' && s.date === v.date);
+    const cle = (s) => `${s.total}|${s.justes}`;
+    const second = memes.find((s, i) => memes.findIndex((x) => cle(x) === cle(s)) < i);
+    if (second) d.sessions.splice(d.sessions.indexOf(second), 1);
+  }
+  d.correctifs = [...(d.correctifs ?? []), 'verif-0.50'];
   return d;
 }
 
@@ -494,7 +515,9 @@ export function gestesAnzanFaibles(d, n = 3) {
  *   le ou les gestes les plus durs reçoivent une erreur probable, partagée entre eux) ;
  *   retirerProbables : erreurs probables de la même colonne à annuler (l'élève a désigné la ligne)
  */
-export async function noterGestes(reussis, rates, t, { confirme = false, format = null, horsReference = false, colonne = null, retirerProbables = [] } = {}) {
+export async function noterGestes(reussis, rates, t, { confirme = false, format = null, horsReference = false, colonne = null, retirerProbables = [], unites = null } = {}) {
+  // 0.50 : colonne juste et chronométrée, au format de référence : pour estimer le coût de chaque famille.
+  if (reussis.length && t != null && unites && !horsReference) ajouterColonne((donnees.colonnesTemps ??= []), resumerColonne(reussis, unites, t * unites));
   // Vitesse « isolée » : mesurée dans une colonne où le geste n'a pour voisins que des gestes de
   // sa famille (colonne de gestes directs seuls, ou colonne dont tous les amis sont de la même
   // famille). Sert à vérifier une vitesse incohérente (voir parcours.verificationVitesse).

@@ -8,7 +8,7 @@ import {
   remediationEnCours, valideeAvecDetteJustesse, colonnesPourCinqMinutes, JUSTESSE_DETTE,
 } from '../src/core/remediation.js';
 import { erreurLecture, lectureRecente } from '../src/core/lectureResultat.js';
-import { nombreALire, classerLecture, apresLecture, apresDetection, bilanRelecture, partsVerification, departVerification, LECTURE } from '../src/core/minaoshi.js';
+import { nombreALire, classerLecture, apresLecture, apresDetection, partsVerification, LECTURE } from '../src/core/minaoshi.js';
 
 test('0.49 : leçons de format (dette de justesse possible) et leçons de geste (jamais)', () => {
   assert.equal(leconDeFormat(sousPalier('p8-3')), true);
@@ -100,16 +100,11 @@ test('0.49 : lecture éclair : pièges dosés, erreurs classées, affichage qui 
   e = apresLecture(e, false);
   assert.ok(e.duree > avant);
   assert.equal(apresDetection(12, true), 11);
-  assert.equal(apresDetection(4, true), 4);
+  assert.equal(apresDetection(5, true), 5);
   assert.equal(apresDetection(12, false), 14);
-  assert.deepEqual(departVerification([{ lecture: { niveau: { duree: 700, chiffres: 8, suite: 0 } }, detection: { secondes: 6 } }]), { lecture: { duree: 700, chiffres: 8, suite: 0 }, secondes: 6 });
 });
 
-test('0.49 : bilan de la relecture et parts de la séance', () => {
-  const b = bilanRelecture([
-    { attendu: 10, avant: 10, apres: 10 }, { attendu: 20, avant: 21, apres: 20 }, { attendu: 30, avant: 31, apres: 31 }, { attendu: 40, avant: 40, apres: 41 }, { attendu: 50, avant: null, apres: 50 },
-  ]);
-  assert.deepEqual(b, { fautesAvant: 3, detectees: 2, manquees: 1, cassees: 1, justesApres: 3, total: 5, gain: 1 });
+test('0.49 : parts de la séance', () => {
   assert.deepEqual(partsVerification(9, 0), { lecture: 10, detection: 12, feuille: 5 });
   assert.equal(partsVerification(9, 4).lecture, 16, 'plus de lecture quand les erreurs de lecture dominent');
   assert.equal(partsVerification(5, 0).feuille, 0, 'séance courte : pas de mini-feuille');

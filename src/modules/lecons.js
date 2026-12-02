@@ -893,7 +893,7 @@ export default {
                     if (r.reponse !== null) await avancerRemediation(r.juste);
                     const loc = r.juste || r.reponse === null ? null : localiserErreur(r.ex, r.reponse);
                     // Vitesse des gestes : seulement si la leçon ne vise qu'un geste (moyenne de feuille).
-                    if (r.ex.motifs) await noterGestes(r.juste ? r.ex.motifs : [], loc?.motifs ?? [], sp.cibles?.length === 1 && !endu ? t : null, { format: formatProbleme(r.ex), horsReference: endu, colonne: r.reponse === null ? null : r.ex.motifs });
+                    if (r.ex.motifs) await noterGestes(r.juste ? r.ex.motifs : [], loc?.motifs ?? [], sp.cibles?.length === 1 && !endu ? t : null, { format: formatProbleme(r.ex), horsReference: endu, colonne: r.reponse === null ? null : r.ex.motifs, unites: unites(r.ex) });
                     // 0.40.5-0.40.6 : chaque colonne entre dans la jauge (gestes visés, colonnes
                     // fausses comprises) ; au format du mini-test, elle compte comme colonne de
                     // référence, en endurance comme colonne d'endurance.

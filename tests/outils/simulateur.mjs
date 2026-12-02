@@ -127,7 +127,7 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
         const delta = (fautif === 'petit' ? 5 : fautif === 'direct' ? 1 : 10) * 10 ** k * (alea() < 0.5 ? 1 : -1);
         reponse = ex.resultat + delta >= 0 ? ex.resultat + delta : ex.resultat - delta;
       }
-      return { juste, reponse, dureeMs: (t * u + 1.5) * 1000, t };
+      return { juste, reponse, dureeMs: (t * u + 1.5) * 1000, t, u };
     }
     // Les autres exercices (×, ÷, lecture, paires, anzan…) : justesse et allure relatives au seuil.
     const seuil = (() => { try { return seuilVitesseLecon(sp).seuil ?? 3; } catch { return 3; } })();
@@ -185,7 +185,7 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
       const ref = !ex.horsFormat && (!planPh || ex.phase === 'reference');
       if (rem.remediationEnCours(pr.etatPalier(sp.id))) { await pr.noterRemediation(sp.id, rem.apresColonneRemediation(pr.etatPalier(sp.id).remediation, r.juste, sp)); stats.colonnesRemediation = (stats.colonnesRemediation ?? 0) + 1; }
       const loc = r.juste || r.reponse == null ? null : localiserErreur(ex, r.reponse);
-      if (ex.motifs) await pr.noterGestes(r.juste ? ex.motifs : [], loc?.motifs ?? [], r.t, { format: formatProbleme(ex), horsReference: !ref, colonne: r.reponse == null ? null : ex.motifs });
+      if (ex.motifs) await pr.noterGestes(r.juste ? ex.motifs : [], loc?.motifs ?? [], r.t, { format: formatProbleme(ex), horsReference: !ref, colonne: r.reponse == null ? null : ex.motifs, unites: r.u });
       if (!r.juste && ex.type === 'addsub') await pr.noterErreurColonne(ex);
       await pr.noterReponse(r.juste);
       if (sp.type === 'anzan') { await pr.memoriserChaine(sp.id, Math.min(sp.lignes, (pr.etatPalier(sp.id).chaine ?? 2) + (r.juste && tirer(0.2) ? 1 : 0))); if (ex.gestesAnzan) await pr.noterGestesAnzan(ex.gestesAnzan, r.juste); }

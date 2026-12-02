@@ -30,9 +30,9 @@
  * révisions, suggestions) s'adapte.
  */
 
-import { D, famille, TOUS_LES_MOTIFS } from './motifs.js';
-import { genererColonneVariee, creerMemoire, avecCasLimites } from './generateur.js';
-import { genererColonneDirecte } from './colonnesDirectes.js';
+import { D, famille, TOUS_LES_MOTIFS, analyserMotif } from './motifs.js';
+import { genererColonneVariee, creerMemoire, avecCasLimites, casLimitesActifs, estPiege } from './generateur.js';
+import { genererColonneDirecte, genererColonneAmi, leconAmiSimple } from './colonnesDirectes.js';
 import { objectifGestes } from './phases.js';
 import { evaluer } from './maitrise.js';
 import {
@@ -865,6 +865,12 @@ function genererExerciceBrut(sp, poids = {}, ctx = {}) {
   const m = memoireDe(sp.id);
   // 0.48 : les deux premières leçons (une tige, ±1 à ±4) : colonnes énumérées (voir colonnesDirectes.js).
   if (sp.directsCourts) return genererColonneDirecte(sp, m, poids, ctx.format?.lignes ?? sp.lignes);
+  // 0.50 : leçons d'un ami à un chiffre, au format du cours (pas en montée ni en endurance) : le geste visé
+  // à deux places de la colonne le plus souvent (avant : 1,1 à 1,6 par colonne).
+  if (!ctx.format && leconAmiSimple(sp)) {
+    const col = genererColonneAmi(sp, m, poids, { pieges: casLimitesActifs(), piege: estPiege, analyser: analyserMotif });
+    if (col) return col;
+  }
   let chiffres = sp.chiffres === 2 && /2 et 3 chiffres/.test(sp.titre) ? ((m.alterne = !m.alterne) ? 3 : 2) : sp.chiffres;
   if (sp.chiffresMax) chiffres = entre(sp.chiffres, sp.chiffresMax);
   // Phase de la leçon (0.40, voir core/phases.js) : un autre format que la référence.

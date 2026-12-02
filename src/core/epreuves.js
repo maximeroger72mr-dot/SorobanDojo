@@ -300,10 +300,35 @@ export function genererDivGrade(f, arrondi = null, decimal = null) {
   let [nd, nq] = f.formes ? f.formes[entier(0, f.formes.length - 1)] : alea() < 0.5 ? [x, y] : [y, x];
   if (f.maxDiviseur && nd > f.maxDiviseur) [nd, nq] = [nq, nd];
   // 0.38 : le diviseur garde la longueur du sujet (avant : plafonné à 4 chiffres, faux aux 2e et 1er kyū).
-  if (decimal ?? enDecimaux(arrondi)) return aVirgule(() => genererDivisionDecimale(nd, nq, arrondi ?? 3));
+  // 0.50 : 法商合わせて N けた tenu aussi avec des virgules (avant : 15 % des divisions à virgule).
+  if (decimal ?? enDecimaux(arrondi)) return divisionAuCompte(f.total, nd, nq, arrondi ?? 3);
   const diviseur = facteur(nd);
   const quotient = facteur(nq);
   return { type: 'div', a: diviseur * quotient, b: diviseur, resultat: quotient };
+}
+
+/**
+ * 0.50 : chiffres d'un nombre tel qu'il s'écrit dans les sujets, sans le « 0, » de tête : 0,0817 → 4
+ * (0817), 0,962 → 3, 471,9 → 4, 9 072 → 4. C'est le compte du 法商合わせて (diviseur et quotient) des sujets
+ * modèles officiels : au 2e kyū, 38,55423 ÷ 0,0817 = 471,9 (4 + 4), 5,624129 ÷ 0,291 = 19,327 (3 + 5),
+ * 0,755044 ÷ 0,78462 = 0,962 (5 + 3), 567 ÷ 0,0625 = 9 072 (4 + 4) : 8 à chaque fois.
+ */
+export function chiffresEcrits(x) {
+  let t = String(Math.abs(x));
+  if (t.startsWith('0.')) t = t.slice(2);
+  return t.replace('.', '').length;
+}
+
+/** Division à virgule dont diviseur et quotient (écrits) totalisent `total` chiffres, comme aux sujets officiels. */
+function divisionAuCompte(total, nd, nq, decimales) {
+  let p = null;
+  for (let k = 0; k < 400; k++) {
+    // Le quotient arrondi au millième s'écrit avec ses décimales : on vise un quotient plus court.
+    const d = alea() < 0.5 ? nd : Math.max(1, Math.min(total - 1, nd + entier(-1, 1)));
+    p = genererDivisionDecimale(d, Math.max(1, total - d - entier(0, Math.min(3, decimales))), decimales);
+    if ((p.virgules ?? []).some((v) => v > 0) && chiffresEcrits(p.b) + chiffresEcrits(p.resultat) === total) return p;
+  }
+  return aVirgule(() => genererDivisionDecimale(nd, nq, decimales));
 }
 
 /** Série de × ou de ÷ d'un sujet, sans deux problèmes identiques. */

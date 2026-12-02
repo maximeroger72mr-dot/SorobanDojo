@@ -84,7 +84,7 @@ export function apresLecture(etat, juste) {
     suite = 0;
     fautes += 1;
     // 2 erreurs de suite : un chiffre de moins.
-    if (fautes >= LECTURE.fautesPourRecul && chiffres > LECTURE.chiffresMin) { chiffres -= 1; fautes = 0; }
+    if (fautes >= LECTURE.fautesPourRecul) { if (chiffres > LECTURE.chiffresMin) chiffres -= 1; fautes = 0; }
   }
   return { duree, chiffres, suite, fautes };
 }

@@ -10,7 +10,7 @@
 
 import { h } from './dom.js';
 import { NIVEAUX, tempsCible } from '../core/maitrise.js';
-import { equivalenceKyu } from '../core/allure.js';
+import { equivalenceKyuAuFormat } from '../core/allure.js';
 
 /**
  * @param {{ total: number, msParUnite: number, nom: string }} o
@@ -61,9 +61,14 @@ export function fantomeMaitre(generer, niveau = 'confirme') {
 export function medaille(dureeMoyenneMs, exemples, justes, total) {
   if (!total || justes / total < 0.9) return null;
   const seuil = (id) => exemples.reduce((s, ex) => s + tempsCible(ex, NIVEAUX.find((x) => x.id === id)) * 1000, 0) / exemples.length;
-  const kyu = (id) => equivalenceKyu(NIVEAUX.find((x) => x.id === id))?.nom ?? '';
-  if (dureeMoyenneMs <= seuil('expert')) return { nom: 'platine', texte: `Platine : le rythme du ${kyu('expert')}.` };
-  if (dureeMoyenneMs <= seuil('confirme')) return { nom: 'or', texte: `Or : le rythme du ${kyu('confirme')}.` };
-  if (dureeMoyenneMs <= seuil('debutant')) return { nom: 'argent', texte: `Argent : le rythme du ${kyu('debutant')}.` };
+  // 0.50 : le kyū seulement sur des colonnes à son format ; sinon l'allure, en secondes par chiffre.
+  const allure = (id) => {
+    const n = NIVEAUX.find((x) => x.id === id);
+    const g = equivalenceKyuAuFormat(n, exemples);
+    return g ? `le rythme du ${g.nom}` : `${n.temps.addsub.toLocaleString('fr-FR')} s par chiffre ou mieux`;
+  };
+  if (dureeMoyenneMs <= seuil('expert')) return { nom: 'platine', texte: `Platine : ${allure('expert')}.` };
+  if (dureeMoyenneMs <= seuil('confirme')) return { nom: 'or', texte: `Or : ${allure('confirme')}.` };
+  if (dureeMoyenneMs <= seuil('debutant')) return { nom: 'argent', texte: `Argent : ${allure('debutant')}.` };
   return { nom: 'bronze', texte: 'Bronze : juste, la vitesse viendra.' };
 }

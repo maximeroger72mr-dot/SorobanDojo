@@ -92,3 +92,116 @@ export function genererColonneDirecte(sp, memoire, poids = {}, lignes = sp.ligne
     motifsLignes: [[], ...s.lignes.map((l) => l.motifs)],
   };
 }
+
+/**
+ * 0.50 (audit 0.47, D3) : leçons d'UN ami à un chiffre (« +4 et +3 », « −9 et −8 »…). Le générateur général,
+ * ligne par ligne, ne posait le geste visé que sur 27 à 41 % des lignes (1,1 à 1,6 par colonne) : il
+ * faut ramener la tige à une valeur où le geste est possible. Ici, on choisit d'abord les PLACES du geste
+ * visé dans la colonne (deux fois sur trois, deux places ; parfois une ou trois), au hasard (pas de places
+ * fixes), et le geste de chaque place ; puis une recherche en profondeur trouve une colonne qui les
+ * respecte, les autres lignes en gestes directs. En entraînement du cours, les pièges du geste passent
+ * devant (comme le générateur général, 0.44).
+ */
+const pasMemo = new Map();
+function pas(v, op, n) {
+  const cle = `${v}${op}${n}`;
+  if (!pasMemo.has(cle)) {
+    const w = op === '+' ? v + n : v - n;
+    pasMemo.set(cle, w < 0 || w > 999 ? null : { v: w, motifs: analyserOperation(v, op, n, 4).motifs });
+  }
+  return pasMemo.get(cle);
+}
+
+/** Leçon concernée : un chiffre, une ou deux cibles d'amis, gestes permis = directs + cibles. */
+export const leconAmiSimple = (sp) => sp.type === 'addsub' && !sp.mental && sp.chiffres === 1 && !sp.chiffresMax && !sp.directsCourts
+  && (sp.cibles?.length ?? 0) >= 1 && sp.cibles.length <= 2 && sp.cibles.every((c) => !c.endsWith(':direct') && !c.startsWith('cascade'));
+
+/**
+ * @param {object} sp  la leçon (leconAmiSimple)
+ * @param {object} memoire  mémoire de la leçon (champs ajoutés : formesAmi, gestesAmi, secondes)
+ * @param {Object<string, number>} [poids]
+ * @param {{ lignes?: number, pieges?: boolean, piege?: (op, c, d, regle) => boolean, analyser?: (cle) => object }} [o]
+ * @returns {object|null}  null si aucune colonne n'a été trouvée (le générateur général prend le relais)
+ */
+export function genererColonneAmi(sp, memoire, poids = {}, o = {}) {
+  const nbOps = Math.max(1, (o.lignes ?? sp.lignes) - 1);
+  const ops = sp.ops ?? ['+', '-'];
+  const cibles = sp.cibles;
+  const permis = (ms) => ms.length > 0 && ms.every((m) => sp.autorises.has(m));
+  const sens = cibles.every((c) => c.startsWith('+')) ? '+' : cibles.every((c) => c.startsWith('-')) ? '-' : null;
+  memoire.formesAmi ??= [];
+  memoire.gestesAmi ??= [];
+  memoire.secondes ??= [];
+  // Le nombre de places du geste visé, puis les places, puis le geste de chaque place.
+  const r = alea();
+  let k = nbOps >= 4 ? (r < 0.65 ? 2 : r < 0.85 ? 1 : 3) : nbOps >= 2 ? (r < 0.7 ? 2 : 1) : 1;
+  const tirerGeste = () => {
+    const w = cibles.map((c) => (poids[c] ?? 1) / (1 + memoire.gestesAmi.filter((g) => g === c).length));
+    let x = alea() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < cibles.length; i++) { x -= w[i]; if (x <= 0) return cibles[i]; }
+    return cibles.at(-1);
+  };
+  for (; k >= 1; k--) {
+    for (let essai = 0; essai < 12; essai++) {
+      const places = new Set();
+      while (places.size < k) places.add(Math.floor(alea() * nbOps));
+      const voulus = Array.from({ length: nbOps }, (_, i) => (places.has(i) ? tirerGeste() : null));
+      // Départ à un chiffre ; à deux chiffres quand le geste en a besoin (un grand ami en soustraction
+      // emprunte à la tige de gauche : il faut une dizaine).
+      const emprunt = cibles.every((c) => c.startsWith('-') && c.endsWith(':grand'));
+      const departs = emprunt ? Array.from({ length: 12 }, () => 10 + Math.floor(alea() * 90)) : [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => alea() - 0.5);
+      for (const v0 of departs) {
+        const lignes = [];
+        const chercher = (v, i) => {
+          if (i === nbOps) return true;
+          const cands = [];
+          for (const op of ops) {
+            for (let n = 1; n <= 9; n++) {
+              if (lignes.length ? lignes.at(-1).n === n : v0 === n) continue; // jamais deux fois le même nombre de suite
+              // Pas d'aller-retour (+a −b +a −b), et, dans une leçon d'un seul sens, jamais deux lignes de
+              // l'autre sens de suite (comme le générateur général, voir generateur.redondante, 0.40.7).
+              const p2 = lignes.at(-2);
+              const p3 = lignes.length >= 3 ? lignes.at(-3) : lignes.length === 2 ? { op: '+', n: v0 } : null;
+              if (p2 && p3 && p2.n === n && p2.op === op && p3.n === lignes.at(-1).n && p3.op === lignes.at(-1).op) continue;
+              if (sens && op !== sens && lignes.at(-1)?.op === op) continue;
+              if (op === '+' && v + n > 99) continue;
+              const t = pas(v, op, n);
+              if (!t || !permis(t.motifs)) continue;
+              const vise = t.motifs.filter((m) => cibles.includes(m));
+              if (voulus[i] ? !vise.includes(voulus[i]) : vise.length) continue;
+              // Pièges du cours en premier, puis le reste, au hasard ; la 2e ligne évite les récentes.
+              let w = 1 + alea();
+              if (voulus[i] && o.pieges && o.piege && o.analyser) { const a = o.analyser(voulus[i]); if (a.d !== null && o.piege(op, v % 10, a.d, a.regle)) w += 1.5; }
+              if (i === 0 && memoire.secondes.includes(`${op}${n}`)) w -= 1;
+              cands.push({ op, n, t, w });
+            }
+          }
+          cands.sort((a, b) => b.w - a.w);
+          for (const c of cands) {
+            lignes.push({ op: c.op, n: c.n, motifs: c.t.motifs });
+            if (chercher(c.t.v, i + 1)) return true;
+            lignes.pop();
+          }
+          return false;
+        };
+        if (!chercher(v0, 0)) continue;
+        const forme = `${v0}|${lignes.map((l) => `${l.op}${l.n}`).join(',')}`;
+        if (memoire.formesAmi.includes(forme)) continue;
+        memoire.formesAmi.push(forme);
+        if (memoire.formesAmi.length > 20) memoire.formesAmi.shift();
+        memoire.secondes.push(`${lignes[0].op}${lignes[0].n}`);
+        if (memoire.secondes.length > 4) memoire.secondes.shift();
+        for (const g of voulus) if (g) { memoire.gestesAmi.push(g); if (memoire.gestesAmi.length > 6) memoire.gestesAmi.shift(); }
+        const resultat = lignes.reduce((x, l) => (l.op === '+' ? x + l.n : x - l.n), v0);
+        return {
+          type: 'addsub',
+          lignes: [{ op: '+', n: v0 }, ...lignes.map((l) => ({ op: l.op, n: l.n }))],
+          resultat,
+          motifs: lignes.flatMap((l) => l.motifs),
+          motifsLignes: [[], ...lignes.map((l) => l.motifs)],
+        };
+      }
+    }
+  }
+  return null;
+}

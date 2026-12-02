@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const { pathToFileURL } = require('node:url');
 
 // Fichier de progression : dans le dossier de données de l'utilisateur
 // (Windows : %APPDATA%\Soroban, Mac : ~/Library/Application Support/Soroban).
@@ -38,7 +39,12 @@ function copieDuJour(f) {
   for (const n of anciennes.slice(0, -5)) fs.rmSync(path.join(dossier, n));
 }
 
-ipcMain.handle('progression:ecrire', (_evt, donnees) => {
+/** 0.50 : forme minimale d'une progression reçue de la fenêtre (rien d'autre n'est écrit sur le disque). */
+const progressionValide = (d) => !!d && typeof d === 'object' && !Array.isArray(d) && typeof d.version === 'number' && Array.isArray(d.sessions);
+
+ipcMain.handle('progression:ecrire', (evt, donnees) => {
+  // 0.50 : seulement depuis la fenêtre de l'application, et seulement une progression bien formée.
+  if (!evt.senderFrame?.url?.startsWith('file://') || !progressionValide(donnees)) return false;
   // Écriture atomique : fichier temporaire puis renommage, pour ne jamais corrompre la sauvegarde.
   const f = fichierProgression();
   fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -82,6 +88,11 @@ function creerFenetre() {
       sandbox: true,
     },
   });
+  // 0.50 (audit 0.47) : l'application ne quitte jamais ses propres fichiers. Aucune navigation vers
+  // une autre adresse, aucune nouvelle fenêtre (elle n'a aucun lien externe).
+  const accueil = pathToFileURL(path.join(__dirname, 'src', 'index.html')).href;
+  fen.webContents.on('will-navigate', (evt, url) => { if (url.split('#')[0] !== accueil) evt.preventDefault(); });
+  fen.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   fen.loadFile(path.join(__dirname, 'src', 'index.html'));
 }
 

@@ -58,6 +58,19 @@ export function equivalenceKyu(niveau) {
 }
 
 /**
+ * 0.50 (audit 0.47) : l'équivalence n'est dite que si les colonnes mesurées ont AU MOINS le format de ce
+ * kyū (lignes et chiffres) : 1,5 s par chiffre sur des colonnes de 5 lignes à 2 chiffres n'est pas l'allure
+ * du 4e kyū (10 lignes de 5 chiffres, où l'on ralentit). Sinon null.
+ */
+export function equivalenceKyuAuFormat(niveau, exemples = []) {
+  const g = equivalenceKyu(niveau);
+  if (!g?.mitori || !exemples.length) return null;
+  const auFormat = exemples.every((ex) => ex?.type === 'addsub' && ex.lignes.length >= g.mitori.lignes
+    && Math.max(...ex.lignes.map((l) => String(Math.abs(l.n)).length)) >= g.mitori.chiffres);
+  return auFormat ? g : null;
+}
+
+/**
  * Cadence à tenir pour un grade.
  * @returns {{ part:number, parChiffre:number, parProduit:number, cpm:number, produitsParMinute:number }}
  *   part : part du sujet à traiter ; parChiffre / parProduit : secondes ; cpm : chiffres par minute

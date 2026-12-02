@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.49.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.50.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.49 : 339 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.50 : 347 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -12,7 +12,8 @@ d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un secon
 | Conformité des épreuves « 5/10 » | Dépassé. Grille Nisshō conforme au règlement (shuzan.jp) et aux sujets modèles officiels (1er kyū, 準1, 3e, 6e, 9-10e kyū), recoupés en 0.47 : lignes, chiffres, nombres de problèmes, durées, seuils, places des problèmes mêlés. |
 | X-1 à X-7 (écarts de format) | Résolus (0.24 à 0.36). Le tableau 5.1 est historique. |
 | E-2 « opérandes sans zéro final (< 1 %) » | Abandonné en 0.36, à raison : les sujets modèles en ont 5 à 10 % (× : 2 facteurs sur 40 au 1er kyū, 4 sur 40 au 6e ; ÷ : quotients finissant par 0 au 6e). Le générateur (tirage uniforme) donne 5 à 10 %. `facteurExamen` et `serieMuldiv` n'existent pas, c'est voulu. |
-| Décimaux du 1er au 3e kyū | 0.47 : exactement la moitié des × et des ÷, 5 par groupe de 10, jamais aux deux premières places, au moins un opérande à virgule ; les divisions entières tombent juste (sujets modèles). |
+| Décimaux du 1er au 3e kyū | 0.47 : exactement la moitié des × et des ÷, 5 par groupe de 10, jamais aux deux premières places, au moins un opérande à virgule ; les divisions entières tombent juste (sujets modèles). 0.50 : les divisions à virgule tiennent le compte 法商合わせて des sujets modèles (chiffres écrits du diviseur et du quotient, sans le « 0, » de tête ; 100 % au lieu de 15 %). |
+| Résultat négatif (補数) aux 準2 et 準1 | Conforme : les sujets modèles officiels du 準1 et du 準2 (shuzan.jp, mihon) ont un résultat négatif au problème 9 (relu en 0.50 ; l'audit 0.47 en doutait). |
 | Dan Nisshō | 0.48 : 準 seulement jusqu'au 3e dan (shuzan.jp/kentei/dani) ; 準四段 à 準六段 retirés. Le barème Zenkoren, fourni par l'élève, n'a pas pu être recoupé (site injoignable) : inchangé. |
 | D-4 « une planche se reconstruit à l'identique par sa graine » | 0.49 : tout le hasard passe par `hasard.alea` (aucun `Math.random` ailleurs, un test le vérifie) ; `avecGraine` ne remplace plus `Math.random` pour tout le programme. Les sorties à graine fixe de 196 générateurs sont restées identiques au bit près. Le rejeu d'une planche par sa graine reste possible, pas encore proposé à l'élève. |
 | Notation globale de la section 1 | Historique (0.21.3). |
@@ -1962,6 +1963,46 @@ sauvegarde. Tous les points retenus sont corrigés :
   large.
 - **Hasard en un seul point d'entrée** (`hasard.alea`), voir le tableau en tête.
 
+## Version 0.50.0 : vérification plus progressive, divisions au compte officiel, coût des gestes
+
+- **Vérification (retour de l'élève sur la 0.49)** :
+  - lecture éclair : départ à 3 chiffres affichés 2 s, sur un soroban de 3 tiges de plus que le nombre (13 tiges
+    d'office : 4 erreurs sur 10 étaient des longueurs fausses, on cherchait le début du nombre) ; un chiffre de
+    plus après 3 justes de suite à 1,2 s au plus, un de moins après 2 erreurs de suite ; niveau repris, un cran
+    plus bas sous 60 % ; les niveaux de la 0.49 ne sont pas repris ;
+  - juste ou faux : la méthode sur un exemple avant de commencer (sans chrono), la correction en deux étapes
+    (unités, ordre de grandeur) avec la colonne, et le détail de la dernière erreur au bilan ; 20 s par colonne
+    au départ (5 à 25) ;
+  - mini-feuille : UN chrono (allure de l'élève sur des colonnes du même genre, médiane de ses 5 dernières
+    mesures, plus 25 % pour relire) ; sous chaque réponse « Bonne » / « Fausse » ; bilan : erreurs détectées
+    (jugée fausse, ou corrigée), manquées (une colonne fausse non jugée l'est aussi, choix de l'élève), fausses
+    alertes, bonnes réponses cassées, non jugées ;
+  - bug : le bilan pouvait s'enregistrer deux fois (bouton encore actif après le chrono) ; le doublon de la
+    0.49 est retiré une fois au chargement (`dedoublerVerifications`).
+- **Divisions à virgule des examens** : le générateur fixait le dividende, pas le compte 法商 ; 15 % seulement des
+  divisions à virgule le tenaient. Règle relue sur le sujet modèle officiel du 2e kyū (38,55423 ÷ 0,0817 =
+  471,9 : 4 + 4 ; 5,624129 ÷ 0,291 = 19,327 : 3 + 5 ; 0,755044 ÷ 0,78462 = 0,962 : 5 + 3 ; 567 ÷ 0,0625 = 9 072 :
+  4 + 4) : chiffres écrits, sans le « 0, » de tête, quotient tel qu'il s'écrit. 100 % désormais
+  (`chiffresEcrits`, `divisionAuCompte`). Les sujets du 3e au 1er kyū sont un peu plus légers : allure du 1er kyū
+  0,59 s par chiffre (0,57 avant), seuils des leçons au format du 3e kyū 1,69 s (1,57), platine avancé 0,53 s.
+- **Leçons d'un ami à un chiffre** (« +4 et +3 », « −9 et −8 »…) : le geste visé ne tombait que sur 27 à 41 % des
+  lignes. Nouveau générateur (`genererColonneAmi`) : les PLACES du geste visé d'abord (2 sur 4 lignes le plus
+  souvent, au hasard), puis une colonne qui les respecte (recherche en profondeur), les autres lignes en gestes
+  directs ; pièges du cours en premier ; pas d'aller-retour, jamais deux lignes de l'autre sens de suite ; départ
+  à deux chiffres pour les grands amis en soustraction. Mesuré : 38 à 50 % des lignes (1,5 à 2 gestes visés par
+  colonne), places réparties. L'objectif de la jauge suit (plus de gestes par colonne).
+- **Coût de chaque famille de gestes** (`core/coutGestes.js`) : le temps d'une colonne est mesuré, pas celui d'un
+  geste. Les 300 dernières colonnes justes (chiffres, gestes par famille, secondes) donnent, par moindres carrés
+  positifs, le temps d'un chiffre en geste direct et le surcoût d'un petit ami, d'un grand ami, d'un combiné,
+  d'une cascade (une famille vue moins de 15 fois n'est pas estimée). Affiché dans Progression ; le constat du
+  jour (« c'est là que vos colonnes ralentissent ») s'en sert. La médaille d'un geste reste celle des colonnes où
+  il est le geste le plus dur, et le dit.
+- **Médailles et kyū** : plus de « Or (≈ 4e kyū) » dans la légende des gestes (une allure de 4e kyū sur des
+  colonnes de 5 lignes à 2 chiffres n'est pas le 4e kyū) : le seuil réel (3, 1,5, 0,8 s par chiffre). Le kyū
+  n'est dit, après une série, que si ses colonnes ont au moins le format de ce kyū (`equivalenceKyuAuFormat`).
+- **Electron** : aucune navigation hors des fichiers de l'application, aucune nouvelle fenêtre ; la sauvegarde
+  n'accepte qu'une progression bien formée, venue de la fenêtre de l'application.
+
 ## Annexe D (0.47) — Les seuils et leur statut
 
 SOURCÉ : règlement ou sujets modèles officiels (shuzan.jp). ÉLÈVE : choix de l'élève, après discussion.
@@ -1989,5 +2030,6 @@ CONCEPTION : choix de l'agent, sans source ; à recalibrer sur des données quan
 | Erreur probable : le geste le plus dur d'une colonne fausse non localisée ; −0,15 par colonne juste ; moitié du poids d'une erreur avérée dans le ciblage | `DECROISSANCE_PROBABLE`, `detteEffective` | CONCEPTION (0.48) |
 | Repli : remédiation au 2e échec de justesse ; ~5 min (5 à 20 colonnes), plafond ×3 ; geste ×6 ; −2 lignes, +1 toutes les 3 justes ; 10 (ou 3) justes d'affilée | `remediation.js` | CONCEPTION (0.49) |
 | Dette de justesse : leçons de format, 5e échec de justesse, 85 % sur 30 colonnes d'entraînement | `remediation.js` | ÉLÈVE pour les 85 % (0.49), CONCEPTION pour le reste |
-| Vérification : mercredi et samedi ; lecture 1,2 s au départ, ×0,88 / ×1,2 ; détection 12 s, −1 / +2 ; feuille à 90 % du temps (2,2 s par chiffre) | `minaoshi.js` | ÉLÈVE pour la fréquence (0.49), CONCEPTION pour les nombres |
+| Vérification : mercredi et samedi ; lecture 3 chiffres à 2 s au départ, ×0,9 / ×1,25, +1 chiffre après 3 justes à 1,2 s, −1 après 2 erreurs ; détection 20 s, −1 / +2 ; feuille : allure de l'élève + 25 % | `minaoshi.js` | ÉLÈVE pour la fréquence, la progressivité et le chrono unique (0.49-0.50), CONCEPTION pour les nombres |
+| Coût des gestes : 300 colonnes, 40 au moins, une famille estimée à partir de 15 occurrences | `coutGestes.js` | CONCEPTION (0.50) |
 | Pièges surpondérés en cours : +1,5 par piège (2 au plus), +2 au geste le moins vu | `generateur.js` | ÉLÈVE pour la liste (0.44), CONCEPTION pour les poids |

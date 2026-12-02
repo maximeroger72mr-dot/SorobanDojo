@@ -766,3 +766,11 @@ body.concentration .phase-lecon,
 body.concentration .choix-entrainement,
 body.concentration .conseil-vitesse { display: none !important; }
 body.concentration .bandeau .jauge { flex: 1 1 200px; }
+/* 0.50 : vérification : méthode en étapes, jugement « bonne / fausse » par colonne. */
+.etapes-controle { margin: 0; padding-left: 1.2em; max-width: 52em; }
+.etapes-controle li { margin: 4px 0; }
+.disposition-verif { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.disposition-verif .retour { flex: 1 1 320px; }
+.feuille-verif .jugement { gap: 6px; margin-top: 6px; align-items: center; }
+.btn.petit { padding: 4px 10px; font-size: 0.85rem; min-height: 0; }
+.feuille-verif .jugement .btn.actif { background: var(--texte); color: var(--fond); }

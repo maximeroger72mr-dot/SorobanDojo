@@ -16,6 +16,7 @@
  */
 
 import { matiereEntretien, matieresEntretien, maintienPur, activiteMaintien, NOMS_MATIERES } from './entretien.js';
+import { estimerCouts, NOMS_COUT } from './coutGestes.js';
 import { SOUS_PALIERS, familleLecon, evaluerLecon, chiffresColonne, pisteDe } from './curriculum.js';
 import { evaluer, NIVEAUX, mediane, semDominante, reussiteExigee } from './maitrise.js';
 import { famillesApprises, planObjectif, gestesLents, anzanAdapte, formatExamen, grade as gradeDe } from './parcours.js';
@@ -424,13 +425,21 @@ export function constatsDuJour(d, date, decision, difficiles = []) {
       if (manque.length) res.push({ prioritaire: true, texte: `Pour ${nomCible} sur « ${decision.sp.titre} » : ${manque.join(', et ')}. Les exercices du jour visent exactement ça.` });
     }
   }
-  // L'écart de vitesse qui freine : le geste le plus lent face aux gestes directs.
-  const lents = gestesLents(d, 1);
-  const directs = Object.keys(motifs).filter((c) => c.endsWith(':direct')).map((c) => ev(c)).filter((e) => e.temps != null && e.essais >= 8).map((e) => e.temps).sort((a, b) => a - b);
-  if (lents[0] && directs.length) {
-    const tDirect = directs[Math.floor(directs.length / 2)];
-    const ratio = lents[0].ev.temps / tDirect;
-    if (ratio >= 1.4) res.push({ texte: `${nomMotif(lents[0].cle)} tourne à ${cpmDe(lents[0].ev.temps)} CPM, vos gestes directs à ${cpmDe(tDirect)} : c'est là que vos colonnes ralentissent. ${ratio >= 2 ? 'Au moins deux fois plus lent : il se cherche encore, il faut du volume.' : 'L\'écart se réduit avec le volume et la vitesse mélangée.'}` });
+  // L'écart de vitesse qui freine. 0.50 (audit 0.47) : le coût ESTIMÉ de chaque famille de gestes
+  // (core/coutGestes.js) ; avant, on comparait le temps de colonnes entières, présenté comme celui d'un geste.
+  const couts = estimerCouts(d.colonnesTemps ?? []);
+  const cher = couts ? Object.entries(couts.surcouts).filter(([, x]) => x != null).sort((a, b) => b[1] - a[1]) : [];
+  if (couts && cher.length && cher[0][1] >= 0.3) {
+    const autres = cher.slice(1).filter(([, x]) => x >= 0.15).map(([f, x]) => `${NOMS_COUT[f]} ${nf(x)} s`);
+    res.push({ texte: `Dans vos colonnes, un chiffre en geste direct prend environ ${nf(couts.parChiffre)} s ; ${NOMS_COUT[cher[0][0]]} y ajoute ${nf(cher[0][1])} s${autres.length ? ` (${autres.join(', ')})` : ''}. C'est là que vos colonnes ralentissent : le volume sur ces gestes, et la vitesse mélangée, réduisent l'écart. (Estimé sur vos ${couts.colonnes} dernières colonnes justes.)` });
+  } else {
+    const lents = gestesLents(d, 1);
+    const directs = Object.keys(motifs).filter((c) => c.endsWith(':direct')).map((c) => ev(c)).filter((e) => e.temps != null && e.essais >= 8).map((e) => e.temps).sort((a, b) => a - b);
+    if (lents[0] && directs.length) {
+      const tDirect = directs[Math.floor(directs.length / 2)];
+      const ratio = lents[0].ev.temps / tDirect;
+      if (ratio >= 1.4) res.push({ texte: `Les colonnes où ${nomMotif(lents[0].cle)} est le geste le plus dur tournent à ${cpmDe(lents[0].ev.temps)} CPM, celles de gestes directs à ${cpmDe(tDirect)} : c'est là que vos colonnes ralentissent. ${ratio >= 2 ? 'Au moins deux fois plus lent : il se cherche encore, il faut du volume.' : 'L\'écart se réduit avec le volume et la vitesse mélangée.'}` });
+    }
   }
   // Un progrès mesuré (semaine récente contre 2 à 3 semaines avant).
   const lundiDe = (x) => { const t = new Date(`${x}T12:00`); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return t; };

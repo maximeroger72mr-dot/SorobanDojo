@@ -510,7 +510,7 @@ export function creerSerie(conteneur, o) {
     const lecture = juste || ex.type !== 'addsub' || ex.decimales ? null : erreurLecture(ex.resultat, reponse);
     if (lecture) await noterErreurLecture(lecture, 'auto');
     const localisation = juste || lecture ? null : localiserErreur(ex, reponse);
-    const bilanGestes = ex.motifs && !aideUtilisee ? await noterGestes(juste ? ex.motifs : [], localisation?.motifs ?? [], ex.voix ? null : t, { format: formatProbleme(ex), horsReference: !!ex.voix || !!opts.horsReference?.(ex), colonne: lecture ? null : ex.motifs }) : [];
+    const bilanGestes = ex.motifs && !aideUtilisee ? await noterGestes(juste ? ex.motifs : [], localisation?.motifs ?? [], ex.voix ? null : t, { format: formatProbleme(ex), horsReference: !!ex.voix || !!opts.horsReference?.(ex), colonne: lecture ? null : ex.motifs, unites: unites(ex) }) : [];
     lectureSignalee = !!lecture;
     await noterReponse(juste);
     await opts.surExercice?.({ juste, reponse, dureeMs, t: ex.voix ? null : t, aide: aideUtilisee, ...(ex.voix ? { voix: true } : {}) }, ex, i);
