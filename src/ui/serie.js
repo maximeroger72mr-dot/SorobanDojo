@@ -146,6 +146,7 @@ export function creerSerie(conteneur, o) {
   let phase = 'question'; // 'question' | 'corrige' | 'fin'
   let sousTotauxVisibles = false;
   let attribue = false;
+  let probablesColonne = []; // 0.48 : erreurs probables de la colonne, annulées si l'élève désigne la ligne
   let dureeCalcul = null;   // temps jusqu'à la première touche
   let aideUtilisee = false;
   let aide = null;          // { etapes, index } pour « Je suis bloqué »
@@ -159,9 +160,6 @@ export function creerSerie(conteneur, o) {
   const aRevoir = [];
   const blocRythme = [];
   const durees = [];
-  // Exercices de tête (flash, photo, image) : pas de mode Espace, on répond au clavier.
-  // De tête aussi pour les × et ÷ d'anzan (ex.mental) : le soroban est rangé.
-  const deTete = () => !!(ex?.flash || ex?.mental);
   function majModeEspace() {
     choixMasque.style.display = ex?.mental ? '' : 'none';
     choixDoigte.style.display = ex?.type !== 'addsub' || ex?.flash || ex?.decimales || ex?.negatif || opts.doigteMasque?.() ? 'none' : '';
@@ -505,7 +503,7 @@ export function creerSerie(conteneur, o) {
     // Gestes : une réussite crédite chaque geste de l'exercice ; une erreur n'accuse un geste que
     // si le résultat le prouve (sinon l'élève peut désigner la ligne lui-même).
     const localisation = juste ? null : localiserErreur(ex, reponse);
-    const bilanGestes = ex.motifs && !aideUtilisee ? await noterGestes(juste ? ex.motifs : [], localisation?.motifs ?? [], ex.voix ? null : t, { format: formatProbleme(ex), horsReference: !!ex.voix || !!opts.horsReference?.(ex) }) : [];
+    const bilanGestes = ex.motifs && !aideUtilisee ? await noterGestes(juste ? ex.motifs : [], localisation?.motifs ?? [], ex.voix ? null : t, { format: formatProbleme(ex), horsReference: !!ex.voix || !!opts.horsReference?.(ex), colonne: ex.motifs }) : [];
     await noterReponse(juste);
     await opts.surExercice?.({ juste, reponse, dureeMs, t: ex.voix ? null : t, aide: aideUtilisee, ...(ex.voix ? { voix: true } : {}) }, ex, i);
     majDiag();
@@ -544,6 +542,7 @@ export function creerSerie(conteneur, o) {
     phase = 'corrige';
     // Une erreur seulement soupçonnée peut encore être confirmée en désignant la ligne.
     attribue = bilanGestes.some((g) => g.statut === 'confirme');
+    probablesColonne = bilanGestes.filter((g) => g.statut === 'probable');
     const causes = diagnostiquer(ex, reponse);
     const zoneLocalisation = h('div', { class: 'localisation' });
     zoneLocalisationCourante = zoneLocalisation;
@@ -618,7 +617,8 @@ export function creerSerie(conteneur, o) {
     if (attribue || phase !== 'corrige') return;
     attribue = true;
     const motifs = motifsDeLigne(ex, ligne);
-    await noterGestes([], motifs, tempsParUnite(ex, resultats.at(-1).dureeMs), { confirme: true });
+    await noterGestes([], motifs, tempsParUnite(ex, resultats.at(-1).dureeMs), { confirme: true, retirerProbables: probablesColonne });
+    probablesColonne = [];
     majDiag();
     remplir(zoneLocalisationCourante, h('strong', {}, `Ligne ${ligne + 1} : `),
       motifs.length ? `${motifs.map(nomMotif).join(', ')} noté${motifs.length > 1 ? 's' : ''} à retravailler.` : 'noté.');

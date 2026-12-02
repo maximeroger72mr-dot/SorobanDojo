@@ -9,8 +9,8 @@
  *    suggestion pour demain. On peut ensuite continuer à s'entraîner librement.
  */
 
-import { phasesLecon, objectifGestes } from '../core/phases.js';
-import { genererExercice, pisteDe } from '../core/curriculum.js';
+import { phasesLecon } from '../core/phases.js';
+import { pisteDe, objectifLecon } from '../core/curriculum.js';
 import { plateauOperation, formatExamen, reculs, dureeEchauffement } from '../core/parcours.js';
 import { vitesseEleve } from '../core/allure.js';
 import { leconsFluidite, forceVitesse } from '../core/fluidite.js';
@@ -21,7 +21,7 @@ import {
 } from '../core/progression.js';
 import { telechargerExport } from '../ui/exporter.js';
 import { serieJours, semainesTenues, JOURS_SEMAINE_TENUE } from '../core/regularite.js';
-import { grade, drillEchauffement, gestesLents, verificationVitesse, anzanAdapte, placementDuJour, coursMultiplicationAtteint, prioriteDuJour, planObjectif, consolidationDuJour, ancrageDuJour, estValide, leconBloquee, ECHECS_TEST_MAX } from '../core/parcours.js';
+import { grade, drillEchauffement, gestesLents, verificationVitesse, anzanAdapte, placementDuJour, coursMultiplicationAtteint, prioriteDuJour, planObjectif, ancrageDuJour, estValide, leconBloquee, ECHECS_TEST_MAX } from '../core/parcours.js';
 import { ENTRAINEMENTS_ERREUR } from '../core/diagnostic.js';
 import { GRADES_KYU as GRADES, minutesZenkoren, optionsChoisies } from '../core/epreuves.js';
 import { diagnosticTablesFait, produitsARetravailler } from '../core/tables.js';
@@ -30,17 +30,16 @@ import { SUCCES } from '../core/succes.js';
 import { nomMotif, diagnosticPincee, gesteMotif } from '../core/motifs.js';
 import { gesteTravaillable } from '../core/colonneGeste.js';
 import { ajouterJours, MELANGE_MAX, calculsMelange, ordreRevisions } from '../core/revision.js';
-import { prochainSousPalier, prochainAnzan } from './lecons.js';
+import { prochainSousPalier, prochainAnzan, testOuvertLecon } from './lecons.js';
 import { decisionDuJour, motDuProf, gestesLecon, derniereLecon, leconsSousArgent } from '../core/prof.js';
 import { exercicesBloc, jourVitesse, gesteDuJour, gesteExercice } from '../core/blocs.js';
 import { hakariActif, partieDuJour, calculsHakari, NOMS_PARTIES } from '../core/hakari.js';
 import { gradeOperation } from '../core/formatKyu.js';
 import { chargeGrade } from '../core/allure.js';
-import { testEnSeries, CALCULS_SERIE } from '../core/minitest.js';
+import { testEnSeries, CALCULS_SERIE, testsDuJour, MINI_TESTS_PAR_JOUR } from '../core/minitest.js';
 import { etatMarches, NB_MARCHES, MINUTES_FEUILLE_MARCHE } from '../core/marches.js';
 import { sousPalier, SOUS_PALIERS } from '../core/curriculum.js';
-import { propositions, minutesPlanche, secondesParChiffre } from '../core/propositions.js';
-import { tempsClassement } from '../core/drills.js';
+import { propositions, secondesParChiffre } from '../core/propositions.js';
 import { prochainGradeFlash, meilleurGradeFlash, libelleGradeFlash, QUESTIONS_GRADE_FLASH, JUSTES_GRADE_FLASH } from '../core/flashGrades.js';
 import { semaineISO } from '../core/hasard.js';
 import { voixDisponible } from '../ui/voix.js';
@@ -71,15 +70,12 @@ function dureeDecision(d, decision, parExo) {
   const sp = decision.sp;
   const e = d.paliers[sp.id] ?? {};
   // 0.40 : leçon à phases : ce qui reste se lit sur la jauge de gestes visés.
-  const reste = phasesLecon(sp) ? Math.max(0, Math.round((sp.repetitions ?? 20) * (1 - (e.gestesVises ?? 0) / objectifGestes(sp, () => genererExercice(sp)))))
+  const reste = phasesLecon(sp) ? Math.max(0, Math.round((sp.repetitions ?? 20) * (1 - (e.gestesVises ?? 0) / objectifLecon(sp))))
     : Math.max(0, (sp.repetitions ?? 20) - (e.reps ?? 0));
   // Mini-test long (0.38) : une série de 5 par séance, pas le test entier.
   const test = testEnSeries(sp) ? CALCULS_SERIE : (sp.testNombre ?? 15);
   return Math.max(5, Math.ceil(((reste + test) * parExo) / 60) + (e.reps ? 0 : 3));
 }
-
-/** Jours pratiqués parmi les 7 derniers (aujourd'hui compris). */
-const septJours = (dates) => { const j = aujourdhui(); return dates.filter((x) => x <= j && x > ajouterJours(j, -7)).length; };
 
 /**
  * Le plan du jour, comme un prof : l'ESSENTIEL (ce qui fait progresser vers l'objectif, dans
@@ -373,7 +369,10 @@ export function plan(d, debut, seance0 = null) {
   const aRetravailler = produitsARetravailler(d.tables ?? {}).filter((c) => !aRetenir.includes(c)).length;
   const retenirFait = fait((s) => s.module === 'drills' && s.mode === 'tables-retenir');
   if ((multAtteinte || avantMult) && !diagnosticTablesFait(d.tables ?? {})) {
-    essentiel.push({ titre: 'Diagnostic des tables', detail: 'les 81 produits, une fois chacun', minutes: 4,
+    // 0.48 : `garder` : la porte de toute la piste × ÷ ne part jamais dans « Pour compléter » (budget
+    // dépassé, bloc de volume trop court, séance courte). L'audit 0.47 : un élève qui ne fait que
+    // l'essentiel finissait les colonnes jusqu'au 1er kyū sans jamais ouvrir la multiplication.
+    essentiel.push({ titre: 'Diagnostic des tables', detail: 'les 81 produits, une fois chacun', minutes: 4, garder: true,
       pourquoi: avantMult ? 'La multiplication approche : on repère dès maintenant les produits hésitants. Les produits faux ou plus lents que 2,5 s seront travaillés une séance sur deux, pour être automatiques le jour où elle commence.'
         : 'Un produit hésitant bloque toute la multiplication. Les produits faux ou plus lents que 2,5 s seront ensuite travaillés chaque jour, jusqu\'à ce qu\'ils passent.',
       fait: fait((s) => s.module === 'drills' && s.mode === 'tables-81'), aller: ['drills', { tables: '81' }] });
@@ -464,6 +463,12 @@ export function plan(d, debut, seance0 = null) {
       ? { titre: 'Anzan · test de grade de flash', detail: libelleGradeFlash(gradeFlash), minutes: Math.max(2, Math.ceil((QUESTIONS_GRADE_FLASH * (gradeFlash.secondes + 8)) / 60)),
         pourquoi: `Une semaine sur deux, on se mesure : ${QUESTIONS_GRADE_FLASH} calculs en flash, ${JUSTES_GRADE_FLASH} justes pour obtenir le grade. Raté, il ne retire rien : on le repasse dans deux semaines.`,
         fait: testFlashFait, aller: ['anzan', { mode: 'grade', grade: gradeFlash.id, auto: true }] }
+      : leconAnzan && testOuvertLecon(leconAnzan, d.paliers[leconAnzan.id] ?? {}) && testsDuJour(d, leconAnzan.id, date) < MINI_TESTS_PAR_JOUR
+      // 0.48 : jauge pleine : le point mène au mini-test (avant, toujours à l'entraînement : la jauge
+      // dépassée plusieurs fois, sans qu'aucun mini-test soit proposé).
+      ? { titre: 'Anzan', detail: `${leconAnzan.titre} · mini-test : l'entraînement est complet`, minutes: minutesAnzan,
+        pourquoi: 'La jauge d\'entraînement est pleine : le mini-test valide la leçon et ouvre la suivante de la piste anzan.',
+        fait: fait((s) => (s.module === 'lecons' && s.reglages?.sousPalier === leconAnzan.id) || (s.module === 'anzan' && s.reglages?.palierAnzan != null)), aller: ['lecons', { sousPalier: leconAnzan.id, onglet: 'test' }] }
       : leconAnzan
       ? { titre: 'Anzan', detail: leconAnzan.titre, minutes: minutesAnzan, pourquoi: 'Quelques minutes de calcul de tête par jour : l\'image du soroban se construit par petites touches régulières.',
         fait: fait((s) => (s.module === 'lecons' && s.reglages?.sousPalier === leconAnzan.id) || (s.module === 'anzan' && s.reglages?.palierAnzan != null)), aller: ['lecons', { sousPalier: leconAnzan.id }] }
@@ -783,13 +788,21 @@ function conseilDemain(d) {
   const demain = ajouterJours(aujourdhui(), 1);
   const dues = Object.values(d.paliers).filter((e) => e.carte && !e.carte.acquise && e.carte.echeance <= demain).length;
   const parts = [];
-  if (dues) parts.push(`${dues} révision${dues > 1 ? 's' : ''} prévue${dues > 1 ? 's' : ''}`);
+  // 0.48 : des leçons à réviser (une révision les mêle par 3), et non « 12 révisions ».
+  if (dues) parts.push(`${dues} leçon${dues > 1 ? 's' : ''} à réviser`);
   const faible = motifsEnDifficulte()[0];
   if (faible) parts.push(`retravailler ${nomMotif(faible.cle)}`);
   const lent = gestesLents(d, 1)[0];
   if (lent) parts.push(`accélérer ${nomMotif(lent.cle)}`);
-  const sp = prochainSousPalier();
-  if (sp) parts.push(`continuer « ${sp.titre} »`);
+  // 0.48 : la leçon de DEMAIN, calculée comme le plan de demain (piste du jour, porte d'argent, fin
+  // d'étape…). Avant : la leçon d'aujourd'hui sur la piste d'aujourd'hui (la leçon des colonnes annoncée,
+  // quand le plan du lendemain ouvrait la multiplication).
+  const dec = decisionDuJour(d, demain, prochainSousPalier(demain));
+  if (dec?.sp) {
+    const enCours = (d.paliers[dec.sp.id]?.reps ?? 0) > 0;
+    parts.push(dec.type === 'lecon' ? `${enCours ? 'continuer' : 'nouvelle leçon :'} « ${dec.sp.titre} »`
+      : dec.type === 'automatiser' ? `automatiser « ${dec.sp.titre} »` : `entretien de « ${dec.sp.titre} »`);
+  }
   return parts.length ? `Demain : ${parts.join(', ')}.` : 'Demain : un défi ou une épreuve pour vous mesurer.';
 }
 
@@ -890,7 +903,8 @@ function carteHebdo(d) {
     ? (r?.reussi ? `${exam.nom} réussi cette semaine.` : `${exam.nom} : toutes ses leçons sont validées, l'examen blanc est ouvert${r ? ` (meilleur essai : ${r.points} / ${r.total})` : ''}.`)
     : libelleGrade(d).detail;
   return h('details', { class: 'carte bilan-hebdo' },
-    h('summary', {}, h('strong', {}, 'Bilan de la semaine'),
+    // 0.48 : « 7 derniers jours » (fenêtre glissante), à côté de « cette semaine » (du lundi) en haut de l'écran.
+    h('summary', {}, h('strong', {}, 'Bilan des 7 derniers jours'),
       h('span', { class: 'discret' }, ` · ${s.jours} jour${s.jours > 1 ? 's' : ''} sur 7 · ${s.minutes} min${b.enOr.length ? ` · ${b.enOr.length} geste${b.enOr.length > 1 ? 's' : ''} en or` : ''}`)),
     h('ul', {},
       h('li', {}, h('strong', {}, 'Pratique : '), `${s.jours} jour${s.jours > 1 ? 's' : ''}, ${s.minutes} min, ${s.exercices} exercice${s.exercices > 1 ? 's' : ''}${s.exercices ? `, ${formaterPourcent(s.justes, s.exercices)} de justes` : ''}`,
@@ -957,6 +971,9 @@ export default {
             premiereFois && versionNavigateur ? h('p', { class: 'carte avis' }, h('strong', {}, 'Vous aviez déjà une progression ? '),
               'Dans la version navigateur, une nouvelle copie du fichier repart de zéro. Reprenez votre dernière sauvegarde : ',
               h('button', { class: 'btn', onclick: () => app.aller('reglages') }, 'Importer ma sauvegarde')) : null));
+        // 0.48 : les avis (sauvegarde illisible mise de côté, partie abîmée) s'affichent aussi ici :
+        // avant, ils attendaient une ligne de statut que l'écran d'accueil n'a pas.
+        prendreAvis().then((avis) => avis.forEach((a) => el.querySelector('h1')?.after(h('div', { class: 'carte avis' }, a))));
         return;
       }
       // --- plan du jour (calculé tôt : la fin de séance automatique en dépend)
@@ -991,7 +1008,7 @@ export default {
           // reste en info-bulle. Un jour manqué ne casse plus rien.
           h('span', { class: 'serie-soroban', title: `Une semaine est tenue avec ${JOURS_SEMAINE_TENUE} jours de pratique sur 7. Série de jours : ${serie.jours}.` },
             sorobanNombre(tenues.semaines, `${tenues.semaines} semaine${tenues.semaines > 1 ? 's' : ''} tenue${tenues.semaines > 1 ? 's' : ''}`),
-            h('strong', {}, `${tenues.semaines} semaine${tenues.semaines > 1 ? 's' : ''}`), ` tenue${tenues.semaines > 1 ? 's' : ''} · cette semaine ${Math.min(tenues.cetteSemaine, 7)} / ${JOURS_SEMAINE_TENUE} jours${tenues.tenueCetteSemaine ? ' ✓' : ''}`),
+            h('strong', {}, `${tenues.semaines} semaine${tenues.semaines > 1 ? 's' : ''}`), ` tenue${tenues.semaines > 1 ? 's' : ''} · depuis lundi ${Math.min(tenues.cetteSemaine, 7)} / ${JOURS_SEMAINE_TENUE} jours${tenues.tenueCetteSemaine ? ' ✓' : ''}`),
           h('span', {}, h('strong', {}, `${Math.floor(minutes)} / `), choixObjectif, ' aujourd\'hui',
             h('span', { class: 'jauge mini', role: 'progressbar', 'aria-label': 'Temps de pratique aujourd\'hui', 'aria-valuetext': `${Math.floor(minutes)} minutes sur ${objectif}`, 'aria-valuemin': 0, 'aria-valuenow': Math.round(minutes), 'aria-valuemax': objectif },
               h('span', { style: `width:${Math.min(100, (100 * minutes) / objectif)}%` }))),

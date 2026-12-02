@@ -158,7 +158,11 @@ export function evaluer(hist = [], famille = 'addsub', { chiffres = null, seuils
   const essais = recents.length;
   const reussite = essais ? recents.filter((h) => h.ok).length / essais : 0;
   // Essais sans temps (feuilles mélangées : seule la justesse compte) : hors de la vitesse.
-  const temps = mediane(recents.filter((h) => h.ok && h.t != null).map((h) => h.t));
+  // 0.48 : trop peu de mesures récentes (un geste direct presque toujours mêlé à des amis plus durs,
+  // qui ne reçoit le temps que des colonnes de directs seuls) : les dernières mesures connues de tout
+  // l'historique. Avant, un geste direct à des milliers d'essais justes restait en bronze, faute de temps.
+  const chronoRecents = recents.filter((h) => h.ok && h.t != null);
+  const temps = mediane((chronoRecents.length >= MIN_ESSAIS ? chronoRecents : hist.filter((h) => h.ok && h.t != null).slice(-FENETRE)).map((h) => h.t));
   let index = essais < MIN_ESSAIS ? 0 : 1;
   if (essais >= MIN_ESSAIS) {
     for (let i = 2; i < NIVEAUX.length; i++) {
@@ -180,7 +184,14 @@ export function evaluer(hist = [], famille = 'addsub', { chiffres = null, seuils
 /** Ajoute un essai à un historique borné. */
 export function ajouterEssai(hist, ok, t) {
   hist.push({ ok: ok ? 1 : 0, t: t == null ? null : Math.round(t * 100) / 100 });
-  if (hist.length > FENETRE * 2) hist.splice(0, hist.length - FENETRE * 2);
+  // 0.48 : tant que les essais chronométrés ne remplissent pas la fenêtre, on retire d'abord le plus
+  // ancien essai SANS temps : les mesures d'un geste rarement chronométré ne sont pas chassées par
+  // ses essais en colonnes mêlées. Les FENETRE derniers essais (la justesse) restent intacts.
+  while (hist.length > FENETRE * 2) {
+    const chronos = hist.filter((h) => h.t != null).length;
+    const i = chronos <= FENETRE ? hist.findIndex((h) => h.t == null) : 0;
+    hist.splice(i >= 0 && i < hist.length - FENETRE ? i : 0, 1);
+  }
 }
 
 /**
@@ -190,13 +201,20 @@ export function ajouterEssai(hist, ok, t) {
  * @param {string[]} cibles
  * @param {(cle) => {essais:number, dette:number}|undefined} fiche
  */
+/**
+ * 0.48 : « dette » d'un geste pour le CIBLAGE (tirage, « à retravailler ») : ses erreurs avérées, plus
+ * la moitié de ses erreurs PROBABLES (colonne fausse sans erreur localisable : le geste le plus dur de
+ * la colonne est le suspect). Les médailles et la justesse ne lisent que les erreurs avérées.
+ */
+export const detteEffective = (f) => (f?.dette ?? 0) + 0.5 * (f?.probables ?? 0);
+
 export function poidsEquilibre(cibles, fiche, seuilDette = 2) {
   const essais = cibles.map((c) => fiche(c)?.essais ?? 0);
   const moyenne = essais.reduce((a, b) => a + b, 0) / cibles.length;
   const poids = {};
   cibles.forEach((c, i) => {
     const eq = Math.min(5, Math.max(0.2, ((moyenne + 5) / (essais[i] + 5)) ** 2));
-    poids[c] = eq * ((fiche(c)?.dette ?? 0) > seuilDette ? 2 : 1);
+    poids[c] = eq * (detteEffective(fiche(c)) > seuilDette ? 2 : 1);
   });
   return poids;
 }

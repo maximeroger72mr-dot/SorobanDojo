@@ -489,7 +489,7 @@ export default {
               // Le temps d'une feuille est une moyenne : il ne renseigne la vitesse d'un geste que si
               // la planche ne vise QUE ce geste. Sinon, seule la justesse compte.
               const t = c.cibles.length === 1 ? tempsParUnite(x.ex, dureeMoyenne, SURCOUT_FEUILLE_S) : null;
-              if (x.ex.motifs) await noterGestes(x.juste ? x.ex.motifs : [], loc?.motifs ?? [], t, { format: formatProbleme(x.ex) });
+              if (x.ex.motifs) await noterGestes(x.juste ? x.ex.motifs : [], loc?.motifs ?? [], t, { format: formatProbleme(x.ex), colonne: x.ex.motifs });
             }
             await enregistrerSession({ module: 'planches', mode: planche.speciale ? `genre:${r.genre}` : r.cible, reglages: r, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
           })();

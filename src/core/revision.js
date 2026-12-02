@@ -1,10 +1,11 @@
 /**
  * Révision espacée (système de Leitner).
  *
- * Chaque sous-palier validé devient une « carte » rangée dans une boîte de 1 à 5.
- * Boîte 1 : à revoir à J+1, boîte 2 : J+3, boîte 3 : J+7, boîte 4 : J+14, boîte 5 : J+30.
- * Test flash réussi : la carte monte d'une boîte. Réussi en boîte 5 (après 30 jours) : la leçon
- * est ACQUISE et sort des révisions (avant la 0.36, elle revenait tous les 30 jours sans fin).
+ * Chaque sous-palier validé devient une « carte » rangée dans une boîte de 1 à 6.
+ * Boîte 1 : à revoir à J+1, boîte 2 : J+3, boîte 3 : J+7, boîte 4 : J+14, boîte 5 : J+30, boîte 6 : J+90.
+ * Test flash réussi : la carte monte d'une boîte. Réussi en boîte 6 (après 90 jours) : la leçon
+ * est ACQUISE et sort des révisions (avant la 0.36, elle revenait tous les 30 jours sans fin ; avant
+ * la 0.41, elle sortait après 30 jours).
  * Test flash raté : la carte redescend d'UNE boîte (une inattention ne remet pas tout à zéro ;
  * des échecs répétés la ramènent quand même en boîte 1).
  *

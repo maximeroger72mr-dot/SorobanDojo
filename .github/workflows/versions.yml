@@ -25,6 +25,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # 0.48 : un identifiant non défini (fonction jamais importée) ou du code mort bloque la publication.
+      - run: npm run lint
       - run: npm test
       # 0.47 : batterie en masse et simulation de parcours (9 élèves, 45 jours de vraies séances), à part :
       # elles occupent le processeur, et faisaient dépasser leur délai aux tests de vitesse de « npm test ».

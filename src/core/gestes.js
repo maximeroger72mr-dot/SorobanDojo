@@ -49,7 +49,6 @@ export function nomRang(rang) {
   return NOMS_RANGS[rang] ?? `rang ${rang}`;
 }
 
-const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const boulesT = (n) => (n > 1 ? `${n} boules terrestres` : `${n} boule terrestre`);
 
 /**

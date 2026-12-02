@@ -23,12 +23,23 @@ const racine = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..
 const src = (f) => pathToFileURL(path.join(racine, 'src', f)).href;
 const MODULES = new Set(readdirSync(path.join(racine, 'src', 'modules')).map((f) => f.replace(/\.js$/, '')));
 
-/** Profils d'élève : justesse, vitesse (part du seuil de vitesse de la leçon), régularité, objectif. */
+/**
+ * Profils d'élève. 0.48 (audit 0.47) : erreurs et vitesse PAR FAMILLE de gestes, en valeur absolue,
+ * avec apprentissage (avant : une justesse et une vitesse relatives au seuil de la leçon, si bien que
+ * l'élève « lent » était lent partout de la même façon, et jamais bloqué par un geste).
+ *   erreur : multiplicateur des erreurs par geste ; vitesse : multiplicateur des temps par chiffre ;
+ *   regularite : part des jours pratiqués ; abandon : part des séances arrêtées à mi-chemin.
+ */
 export const PROFILS = {
-  rapide: { justesse: 0.97, vitesse: 0.75, regularite: 1, objectif: 30, abandon: 0, produitsDurs: [] },
-  lent: { justesse: 0.88, vitesse: 1.25, regularite: 0.9, objectif: 20, abandon: 0.05, produitsDurs: ['6x8', '7x8', '4x7'] },
-  irregulier: { justesse: 0.92, vitesse: 1.0, regularite: 0.5, objectif: 15, abandon: 0.3, produitsDurs: ['7x7', '6x7'] },
+  rapide: { erreur: 0.5, vitesse: 0.75, regularite: 1, objectif: 30, abandon: 0, produitsDurs: [] },
+  lent: { erreur: 0.8, vitesse: 1.45, regularite: 0.9, objectif: 20, abandon: 0.05, produitsDurs: ['6x8', '7x8', '4x7'] },
+  irregulier: { erreur: 1.4, vitesse: 1.0, regularite: 0.5, objectif: 15, abandon: 0.3, produitsDurs: ['7x7', '6x7'] },
 };
+/** Erreur par geste (probabilité de rater ce geste dans une colonne) et temps par chiffre, au départ. */
+const ERREUR0 = { direct: 0.004, petit: 0.02, grand: 0.025, mixte: 0.03, cascade: 0.035 };
+const TEMPS0 = { direct: 1.5, petit: 2.0, grand: 2.3, mixte: 2.6, cascade: 2.8 };
+const RANGS = ['direct', 'petit', 'grand', 'mixte', 'cascade'];
+const familleDe = (c) => (c.startsWith('cascade') ? 'cascade' : c.split(':')[1]);
 export const DEPARTS = ['debutant', 'intermediaire', 'avance'];
 
 /** Générateur pseudo-aléatoire à graine (mulberry32) : la simulation est reproductible. */
@@ -40,7 +51,8 @@ function rng(graine) {
 const INTERDITS = /\bundefined\b|\bNaN\b|\bnull\b|\[object /;
 
 export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 30, graine = 1, debut = '2026-12-07' } = {}) {
-  const P = PROFILS[profil];
+  const P = { ...PROFILS[profil] };
+  P.justesse = 1 - 0.06 * P.erreur; // révisions, examens
   const alea = rng(graine);
   Math.random = rng(graine * 7 + 3); // le code de l'application tire aussi : reproductible
   let maintenant = new Date(`${debut}T08:00:00`).getTime();
@@ -49,14 +61,19 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
   globalThis.localStorage = { m: new Map(), getItem(k) { return this.m.get(k) ?? null; }, setItem(k, v) { this.m.set(k, v); }, removeItem(k) { this.m.delete(k); } };
 
   const pr = await import(src('core/progression.js'));
-  const { SOUS_PALIERS, sousPalier, genererExercice, familleLecon } = await import(src('core/curriculum.js'));
+  const { SOUS_PALIERS, sousPalier, fluxEquilibre, familleLecon, TEST, objectifLecon } = await import(src('core/curriculum.js'));
+  const { phasesLecon, etatInitial, phaseCourante, apresColonne, autorisesPhase, gestesVises: gestesViseLecon, enduranceExigee } = await import(src('core/phases.js'));
+  const { localiserErreur } = await import(src('core/diagnostic.js'));
+  const { formatProbleme } = await import(src('core/mesures.js'));
+  const { NIVEAUX } = await import(src('core/maitrise.js'));
   const { PREREQUIS } = await import(src('core/parcours.js'));
-  const { verdictMiniTest, seuilVitesseLecon, valideeAvecDette } = await import(src('core/minitest.js'));
+  const { verdictMiniTest, seuilVitesseLecon, valideeAvecDette, testsDuJour, MINI_TESTS_PAR_JOUR } = await import(src('core/minitest.js'));
+  const { estValide } = await import(src('core/parcours.js'));
   const { unites } = await import(src('core/maitrise.js'));
   const { programmeDuJour, apresControle, produitsARetenir } = await import(src('core/memoTables.js'));
   const { cleProduit } = await import(src('core/tables.js'));
   const { cleSemaine, PREKYU } = await import(src('core/examen.js'));
-  const { prochainSousPalier } = await import(src('modules/lecons.js'));
+  const { prochainSousPalier, testOuvertLecon } = await import(src('modules/lecons.js'));
   const { plan, planSur } = await import(src('modules/seance.js'));
 
   await pr.chargerProgression();
@@ -79,45 +96,126 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
   const aujourdhui = () => new Date(maintenant).toISOString().slice(0, 10);
   const tirer = (p) => alea() < p;
 
-  // ---- faire un exercice de leçon : juste ou non, et son temps (part du seuil de vitesse)
-  const progres = () => Math.max(0.7, 1 - 0.004 * stats.jours); // l'élève progresse un peu chaque jour
-  async function faireLecon(sp, { test = null } = {}) {
-    if (!sp) return;
-    const e = pr.etatPalier(sp.id);
-    if (sp.type === 'theorie') { await pr.validerPalier(sp.id, false); await pr.enregistrerSession({ module: 'lecons', mode: 'quiz', reglages: { sousPalier: sp.id }, total: sp.quiz?.length ?? 1, justes: sp.quiz?.length ?? 1, dureeMs: 120000 }); return; }
-    if (sp.type === 'addsub' && !e.reconnu && !sp.mental) await pr.noterReconnu(sp.id);
+  // ---- l'élève : chaque famille de gestes s'apprend avec la pratique (colonnes qui la contiennent)
+  const pratique = Object.fromEntries(RANGS.map((f) => [f, 0]));
+  for (const [c, f] of Object.entries(d.motifs ?? {})) pratique[familleDe(c)] += f.essais ?? 0;
+  const erreurGeste = (f) => ERREUR0[f] * P.erreur * Math.max(0.35, Math.exp(-pratique[f] / 600));
+  const tempsFamille = (f) => TEMPS0[f] * P.vitesse * Math.max(0.5, 1 / (1 + pratique[f] / 2500));
+  const progres = () => Math.max(0.7, 1 - 0.004 * stats.jours); // autres exercices (×, ÷, lecture…)
+
+  /** Une réponse de l'élève : { juste, reponse, dureeMs, t } (t : secondes par chiffre). */
+  function repondre(sp, ex) {
+    let u = 1;
+    try { u = unites(ex) || 1; } catch { u = 1; }
+    if (ex.type === 'addsub' && ex.motifs && !ex.decimales && !ex.negatif) {
+      const ms = ex.motifs.length ? ex.motifs : ['+1:direct'];
+      const pire = ms.map(familleDe).reduce((a, b) => (RANGS.indexOf(b) > RANGS.indexOf(a) ? b : a), 'direct');
+      const lecture = 0.0015 * P.erreur * u;
+      const pFaux = 1 - ms.reduce((q, m) => q * (1 - erreurGeste(familleDe(m))), 1) * (1 - lecture);
+      const juste = alea() >= pFaux;
+      const t = tempsFamille(pire) * (0.85 + 0.3 * alea());
+      for (const f of new Set(ms.map(familleDe))) pratique[f] += 1;
+      let reponse = ex.resultat;
+      if (!juste) {
+        // Une erreur vraisemblable : boule céleste oubliée (±5), retenue ou emprunt oublié (±10), ou un
+        // chiffre mal lu (±1), sur une tige au hasard.
+        const fautif = familleDe(ms[Math.floor(alea() * ms.length)]);
+        const chiffres = Math.max(...ex.lignes.map((l) => String(l.n).length));
+        const k = Math.floor(alea() * chiffres);
+        const delta = (fautif === 'petit' ? 5 : fautif === 'direct' ? 1 : 10) * 10 ** k * (alea() < 0.5 ? 1 : -1);
+        reponse = ex.resultat + delta >= 0 ? ex.resultat + delta : ex.resultat - delta;
+      }
+      return { juste, reponse, dureeMs: (t * u + 1.5) * 1000, t };
+    }
+    // Les autres exercices (×, ÷, lecture, paires, anzan…) : justesse et allure relatives au seuil.
     const seuil = (() => { try { return seuilVitesseLecon(sp).seuil ?? 3; } catch { return 3; } })();
-    const exo = () => {
-      const ex = genererExercice(sp, {}, sp.type === 'addsub' ? { pieges: true } : undefined);
-      verifierExercice(sp, ex);
-      const juste = tirer(P.justesse);
-      const parUnite = seuil * P.vitesse * progres() * (0.85 + 0.3 * alea());
-      let u = 1;
-      try { u = unites(ex) || 1; } catch { u = 1; }
-      return { ex, juste, dureeMs: parUnite * u * 1000, t: parUnite };
+    const juste = alea() >= 0.06 * P.erreur * Math.max(0.35, Math.exp(-(pr.etatPalier(sp.id).reps ?? 0) / 400));
+    const t = seuil * P.vitesse * progres() * (0.85 + 0.3 * alea());
+    return { juste, reponse: juste ? ex.resultat : null, dureeMs: t * u * 1000, t };
+  }
+
+  /**
+   * Une leçon pendant `minutes` : comme l'écran (modules/lecons.js), colonne par colonne, phases
+   * comprises ; le mini-test dès que l'écran le propose (jauge pleine ou coupe-file, 2 par jour au plus).
+   * Rend le temps passé, en minutes.
+   */
+  async function faireLecon(sp, { minutes = 10, test = false } = {}) {
+    if (!sp) return 0;
+    const e0 = pr.etatPalier(sp.id);
+    if (sp.type === 'theorie') { await pr.validerPalier(sp.id, false); await pr.enregistrerSession({ module: 'lecons', mode: 'quiz', reglages: { sousPalier: sp.id }, total: sp.quiz?.length ?? 1, justes: sp.quiz?.length ?? 1, dureeMs: 120000 }); return 2; }
+    if (sp.type === 'addsub' && !e0.reconnu && !sp.mental) await pr.noterReconnu(sp.id);
+    const planPh = phasesLecon(sp);
+    let etatPh = planPh ? (e0.phase ?? etatInitial(planPh, false, { sansRampe: false })) : null;
+    const cascadesOk = estValide(d, 'p5-4');
+    const poids = () => (sp.type === 'anzan' ? pr.poidsAnzan(sp.cibles) : pr.poidsAdaptatifs(sp.type === 'addsub' ? sp.cibles : []));
+    const ctxPhase = () => {
+      if (!planPh) return {};
+      const ph = phaseCourante(planPh, etatPh);
+      return ph.format ? { format: { ...ph.format, autorises: autorisesPhase(sp, cascadesOk) } } : {};
     };
-    // Entraînement : 10 calculs.
-    const lot = Array.from({ length: 10 }, exo);
-    for (const r of lot) {
-      await pr.compterRepetition(sp.id, r.juste, r.t);
-      if (r.ex?.motifs?.length) await pr.noterGestes(r.juste ? r.ex.motifs : [], r.juste ? [] : [r.ex.motifs[0]], r.t, { format: `${r.ex.lignes?.length ?? 0}x${sp.chiffres ?? 1}` });
-      if (!r.juste && r.ex?.type === 'addsub') await pr.noterErreurColonne(r.ex);
+    const seuilArgent = (() => { try { return seuilVitesseLecon(sp).seuil ?? NIVEAUX[2].temps.addsub; } catch { return NIVEAUX[2].temps.addsub; } })();
+    let ms = 0;
+    let lot = { total: 0, justes: 0, dureeMs: 0 };
+    const enregistrerLot = async () => { if (lot.total) await pr.enregistrerSession({ module: 'lecons', mode: 'entrainement', reglages: { sousPalier: sp.id }, ...lot }); lot = { total: 0, justes: 0, dureeMs: 0 }; };
+    const testPossible = () => {
+      const e = pr.etatPalier(sp.id);
+      return !e.valide && (testOuvertLecon(sp, e) || e.coupeFile) && testsDuJour(d, sp.id, aujourdhui()) < MINI_TESTS_PAR_JOUR;
+    };
+    let flux = fluxEquilibre(sp, 10, poids);
+    let n = 0;
+    // Une leçon déjà validée (rattrapage, automatisation) se travaille aussi ; une leçon validée en
+    // route (mini-test réussi) rend la main à la séance, comme l'écran.
+    const dejaValide = !!e0.valide;
+    while (ms < minutes * 60000 && (dejaValide || !pr.etatPalier(sp.id).valide)) {
+      if (testPossible()) { await enregistrerLot(); ms += await miniTest(sp, poids); continue; }
+      if (n > 0 && n % 10 === 0) flux = fluxEquilibre(sp, 10, poids);
+      n += 1;
+      const ex0 = flux({ pieges: sp.type === 'addsub', ...ctxPhase() });
+      const ex = planPh ? { ...ex0, phase: phaseCourante(planPh, etatPh).id } : ex0;
+      verifierExercice(sp, ex);
+      const r = repondre(sp, ex);
+      ms += r.dureeMs;
+      lot.total += 1; lot.justes += r.juste ? 1 : 0; lot.dureeMs += r.dureeMs;
+      if (lot.total >= 10) await enregistrerLot();
+      const ref = !planPh || ex.phase === 'reference';
+      const loc = r.juste || r.reponse == null ? null : localiserErreur(ex, r.reponse);
+      if (ex.motifs) await pr.noterGestes(r.juste ? ex.motifs : [], loc?.motifs ?? [], r.t, { format: formatProbleme(ex), horsReference: !ref, colonne: r.reponse == null ? null : ex.motifs });
+      if (!r.juste && ex.type === 'addsub') await pr.noterErreurColonne(ex);
+      await pr.noterReponse(r.juste);
+      if (sp.type === 'anzan') { await pr.memoriserChaine(sp.id, Math.min(sp.lignes, (pr.etatPalier(sp.id).chaine ?? 2) + (r.juste && tirer(0.2) ? 1 : 0))); if (ex.gestesAnzan) await pr.noterGestesAnzan(ex.gestesAnzan, r.juste); }
+      if (planPh && ex.phase) {
+        const plusieursAmis = ex.phase === 'montee' || ex.phase === 'endurance';
+        const erreurVisee = !r.juste && (loc ? loc.motifs.some((m) => sp.cibles.includes(m)) : !plusieursAmis && gestesViseLecon(sp, ex) > 0);
+        const endu = ex.phase === 'endurance';
+        const gestes = gestesViseLecon(sp, ex);
+        const gestesPleins = (pr.etatPalier(sp.id).gestesVises ?? 0) + gestes >= objectifLecon(sp);
+        const enduFaite = (pr.etatPalier(sp.id).colonnesEnd ?? 0) + (endu ? 1 : 0) >= enduranceExigee(planPh);
+        etatPh = apresColonne(planPh, etatPh, { juste: r.juste, rapide: r.t <= seuilArgent, erreurVisee, jaugePleine: gestesPleins && enduFaite, versEndurance: gestesPleins && !enduFaite });
+        await pr.noterPhaseLecon(sp.id, { etat: etatPh, gestes, reference: ref, endurance: endu });
+        await pr.compterRepetition(sp.id, r.juste, ref ? r.t : undefined, formatProbleme(ex));
+      } else await pr.compterRepetition(sp.id, r.juste, r.t, ex.type === 'addsub' ? formatProbleme(ex) : null);
+      if (!['tenir', 'lire', 'complement'].includes(sp.type)) await pr.verifierCoupeFile(sp.id, planPh ? Infinity : sp.repetitions, familleLecon(sp));
+      if (test && !testPossible() && testsDuJour(d, sp.id, aujourdhui()) >= MINI_TESTS_PAR_JOUR) break;
     }
-    await pr.enregistrerSession({ module: 'lecons', mode: 'entrainement', reglages: { sousPalier: sp.id }, total: lot.length, justes: lot.filter((r) => r.juste).length, dureeMs: lot.reduce((t, r) => t + r.dureeMs, 0) });
-    if (sp.type === 'anzan') await pr.memoriserChaine(sp.id, Math.min(sp.lignes, (e.chaine ?? 2) + (tirer(0.5) ? 1 : 0)));
-    // Mini-test quand l'entraînement est fait (ou demandé).
-    const e2 = pr.etatPalier(sp.id);
-    if (!e2.valide && (test || e2.reps >= (sp.repetitions ?? 20))) {
-      const n = sp.testNombre ?? 15;
-      const res = Array.from({ length: n }, exo);
-      const bilan = { justes: res.filter((r) => r.juste).length, total: n, resultats: res.map((r) => ({ ex: r.ex, juste: r.juste, dureeMs: r.dureeMs })), dureeMs: sp.testSecondes ? n * 2500 : res.reduce((t, r) => t + r.dureeMs, 0) };
-      let v;
-      try { v = verdictMiniTest(sp, bilan); } catch (err) { signaler(aujourdhui(), 'verdict', `${sp.id} : ${err.message}`); return; }
-      await pr.enregistrerSession({ module: 'lecons', mode: 'test', reglages: { sousPalier: sp.id }, total: n, justes: bilan.justes, dureeMs: bilan.dureeMs });
-      if (v.reussi) await pr.validerPalier(sp.id, !sp.sansRevision);
-      else if (valideeAvecDette(pr.etatPalier(sp.id), v)) { await pr.validerAvecDette(sp.id, !sp.sansRevision); stats.dettes = (stats.dettes ?? 0) + 1; }
-      else await pr.noterEchecTest(sp.id, { temps: v.temps, seuil: v.seuil, lent: v.justesOk && !v.vitesseOk });
-    }
+    await enregistrerLot();
+    return ms / 60000;
+  }
+
+  /** Le mini-test, comme l'écran : série équilibrée, verdict, validation (ou dette), échec noté. */
+  async function miniTest(sp, poids) {
+    const n = sp.testNombre ?? TEST.exercices;
+    const flux = fluxEquilibre(sp, n, poids);
+    const res = Array.from({ length: n }, () => { const ex = flux(); verifierExercice(sp, ex); return { ex, ...repondre(sp, ex) }; });
+    const bilan = { justes: res.filter((r) => r.juste).length, total: n, resultats: res.map((r) => ({ ex: r.ex, juste: r.juste, dureeMs: r.dureeMs, reponse: r.reponse })), dureeMs: res.reduce((t, r) => t + r.dureeMs, 0) };
+    for (const r of res) if (r.ex.motifs) { const loc = r.juste ? null : localiserErreur(r.ex, r.reponse); await pr.noterGestes(r.juste ? r.ex.motifs : [], loc?.motifs ?? [], r.t, { format: formatProbleme(r.ex), colonne: r.ex.motifs }); }
+    let v;
+    try { v = verdictMiniTest(sp, bilan); } catch (err) { signaler(aujourdhui(), 'verdict', `${sp.id} : ${err.message}`); return bilan.dureeMs; }
+    await pr.enregistrerSession({ module: 'lecons', mode: 'test', reglages: { sousPalier: sp.id }, total: n, justes: bilan.justes, dureeMs: bilan.dureeMs });
+    stats.tests = (stats.tests ?? 0) + 1;
+    if (v.reussi) await pr.validerPalier(sp.id, !sp.sansRevision);
+    else if (valideeAvecDette(pr.etatPalier(sp.id), v)) { await pr.validerAvecDette(sp.id, !sp.sansRevision); stats.dettes = (stats.dettes ?? 0) + 1; }
+    else { stats.testsRates = (stats.testsRates ?? 0) + 1; await pr.noterEchecTest(sp.id, { temps: v.temps, seuil: v.seuil, lent: v.justesOk && !v.vitesseOk }); }
+    return bilan.dureeMs;
   }
 
   /** Un exercice doit être juste par construction : lignes, résultat, gestes permis. */
@@ -142,9 +240,10 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
     const session = (s) => pr.enregistrerSession({ total: 10, justes: 9, dureeMs: (it.minutes ?? 3) * 60000, reglages: {}, ...s });
     switch (mod) {
       case 'lecons': {
+        // Une leçon dure le temps prévu par le plan (une leçon coupée reprend au point suivant).
         const sp = sousPalier(p.sousPalier) ?? prochainSousPalier();
-        await faireLecon(sp, { test: p.onglet === 'test' });
-        break;
+        avancer(Math.max(1, Math.round(await faireLecon(sp, { minutes: it.minutes ?? 10, test: p.onglet === 'test' }))));
+        return;
       }
       case 'revisions': {
         const dues = pr.revisionsDues();

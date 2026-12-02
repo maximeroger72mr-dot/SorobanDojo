@@ -17,7 +17,6 @@ import { GRILLE_DOIGTE } from '../core/doigte.js';
 import { h, formaterDuree } from '../ui/dom.js';
 
 const dateFr = (x) => new Date(`${x}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-const nf = (x) => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
 /** Les données du bilan (fonction pure sur la progression, testable). */
 export function donneesBilan(d, date) {

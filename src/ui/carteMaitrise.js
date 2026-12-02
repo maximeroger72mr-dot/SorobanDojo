@@ -12,7 +12,6 @@ import { progression, evaluerMotif } from '../core/progression.js';
 import { motifsAppris, verificationVitesse } from '../core/parcours.js';
 import { COULEUR_NIVEAU, ENCRE_NIVEAU, montrerBulle, cacherBulle } from './graphiques.js';
 
-const MEDAILLE = { progres: 'bronze', debutant: 'argent', confirme: 'or', expert: 'platine' };
 import { h } from './dom.js';
 
 const LIGNES = [

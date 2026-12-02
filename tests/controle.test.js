@@ -84,9 +84,8 @@ function tauxRedondance(colonnes) {
 test('variété : aucune leçon de colonnes ne produit de lignes redondantes (+2 −2 +2 −2, +9 +9)', () => {
   for (const sp of SOUS_PALIERS.filter((s) => (s.type ?? 'addsub') === 'addsub' && !s.mental)) {
     const cols = Array.from({ length: 120 }, () => genererExercice(sp, {}));
-    // « Ajouter 1 à 4 » (3 lignes, additions seules, total ≤ 4) n'a parfois pas d'autre choix
-  // (mesuré : jusqu'à 7 % sur 120 colonnes, selon le tirage).
-    assert.ok(tauxRedondance(cols) <= (sp.id === 'p1-1' ? 0.09 : 0.01), `${sp.id} : ${(tauxRedondance(cols) * 100).toFixed(1)} % de lignes redondantes`);
+    // 0.48 : « Ajouter 1 à 4 » aussi (colonnes énumérées, voir colonnesDirectes.js).
+    assert.ok(tauxRedondance(cols) <= 0.01, `${sp.id} : ${(tauxRedondance(cols) * 100).toFixed(1)} % de lignes redondantes`);
   }
 });
 

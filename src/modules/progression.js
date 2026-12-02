@@ -8,7 +8,7 @@ import { h, formaterDuree, formaterPourcent, remplir } from '../ui/dom.js';
 import {
   statistiques, progression, aujourdhui, SEUIL_DIFFICULTE, evaluerMotif, evaluerPalier, reinitialiserGestes,
 } from '../core/progression.js';
-import { NIVEAUX, formaterTemps, formaterVitesse, formaterCadence, cpm } from '../core/maitrise.js';
+import { NIVEAUX, formaterVitesse, cpm, detteEffective } from '../core/maitrise.js';
 import { SOUS_PALIERS, familleLecon } from '../core/curriculum.js';
 import { TOUS_LES_MOTIFS, nomMotif, gesteMotif, exempleMotif } from '../core/motifs.js';
 import { minutesParJour, serieJours, semainesTenues, JOURS_SEMAINE_TENUE } from '../core/regularite.js';
@@ -232,14 +232,14 @@ export default {
 
     // Gestes : tableau détaillé (vue tableau de la carte de maîtrise)
     const motifs = Object.entries(d.motifs).map(([cle, f]) => ({ cle, f, ev: evaluerMotif(cle) }))
-      .sort((a, b) => a.ev.index - b.ev.index || b.f.dette - a.f.dette || b.f.essais - a.f.essais);
+      .sort((a, b) => a.ev.index - b.ev.index || detteEffective(b.f) - detteEffective(a.f) || b.f.essais - a.f.essais);
     if (motifs.length) {
       el.append(h('h2', {}, 'Gestes en détail'),
         h('p', { class: 'discret' }, `Seuils : ${NIVEAUX.filter((n) => n.reussite).map((n) => `${n.nom} ≥ ${Math.round(n.reussite * 100)} % de justes et ≥ ${cpm(n.temps.addsub)} CPM (≤ ${n.temps.addsub.toLocaleString('fr-FR')} s par chiffre)`).join(' ; ')}. Leçons après le 6e kyū : l'argent demande l'allure du grade préparé, l'or 20 % de mieux.`),
         h('table', {}, h('tr', {}, ['Geste', 'Essais', 'Erreurs avérées', 'Réussite récente', 'Cadence', 'Niveau', 'À faire'].map((x) => h('th', {}, x))), // 0.42.1 : plus d'en-tête vide
           motifs.map(({ cle, f, ev }) => h('tr', { class: 'cliquable', onclick: () => detailGeste(app, cle) }, h('td', {}, nomMotif(cle)), h('td', {}, f.essais), h('td', {}, f.erreurs),
             h('td', {}, ev.essais ? `${Math.round(ev.reussite * 100)} %` : '—'), h('td', {}, formaterVitesse(ev.temps)), h('td', {}, badgeNiveau(ev)),
-            h('td', { class: f.dette > SEUIL_DIFFICULTE ? 'a-retravailler' : 'discret' }, f.dette > SEUIL_DIFFICULTE ? 'à retravailler' : ev.manque.length && ev.prochain ? `→ ${ev.manque.join(', ')}` : '')))),
+            h('td', { class: detteEffective(f) > SEUIL_DIFFICULTE ? 'a-retravailler' : 'discret' }, detteEffective(f) > SEUIL_DIFFICULTE ? 'à retravailler' : ev.manque.length && ev.prochain ? `→ ${ev.manque.join(', ')}` : '')))),
         h('button', {
           class: 'btn', style: 'margin-top:12px',
           onclick: async () => { if (window.confirm('Remettre à zéro le diagnostic des gestes ? Les leçons, révisions et records sont conservés.')) { await reinitialiserGestes(); app.aller('progression'); } },

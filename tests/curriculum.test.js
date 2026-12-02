@@ -55,7 +55,10 @@ test('chaque sous-palier génère des exercices stricts ; ses démos sont valide
       if (sp.type === 'mul') { assert.equal(ex.a * ex.b, ex.resultat); continue; }
       if (sp.type === 'div') { assert.equal(ex.b * ex.resultat, ex.a); continue; }
       // Une ligne de plus est permise pour varier le résultat (anti-répétition).
-      assert.ok(ex.lignes.length === sp.lignes || ex.lignes.length === sp.lignes + 1, sp.id);
+      // 0.48 : les deux premières leçons (une tige) raccourcissent la colonne quand le geste tiré l'exige
+      // (+4 sur une tige vide : plus aucune addition possible ensuite).
+      if (sp.directsCourts) assert.ok(ex.lignes.length >= 2 && ex.lignes.length <= sp.lignes, sp.id);
+      else assert.ok(ex.lignes.length === sp.lignes || ex.lignes.length === sp.lignes + 1, sp.id);
       const lignes = motifsLignes(ex);
       for (const m of lignes) assert.ok(m.every((x) => sp.autorises.has(x)), `${sp.id} : ${m}`);
       if (sp.zeros) assert.ok(ex.lignes.slice(1).every((l) => String(l.n).slice(1).includes('0')), `${sp.id} zéros`);

@@ -10,25 +10,23 @@
  * Un sous-palier validé entre dans les révisions espacées (voir revisions.js).
  */
 
-import { phasesLecon, etatInitial, phaseCourante, apresColonne, autorisesPhase, gestesVises, objectifGestes, referenceMin, enduranceAvant, enduranceExigee } from '../core/phases.js';
+import { phasesLecon, etatInitial, phaseCourante, apresColonne, autorisesPhase, gestesVises, referenceMin, enduranceAvant, enduranceExigee } from '../core/phases.js';
 import { NIVEAUX } from '../core/maitrise.js';
 import { noterPhaseLecon, noterPrecision, noterEchecTest, memoriserAllureVoix } from '../core/progression.js';
 import { estValide, porteMulDiv, choisirPiste } from '../core/parcours.js';
 
-/** Objectif en gestes visés d'une leçon à phases (0.40). */
-const objectifLecon = (sp) => objectifGestes(sp, () => genererExercice(sp));
 /**
  * Le mini-test est-il ouvert ? Leçon à phases : jauge de gestes pleine ET 40 % des répétitions en
  * colonnes de référence (0.41 ; avant, 20 pour toutes les leçons).
  */
-function testOuvertLecon(sp, e) {
+export function testOuvertLecon(sp, e) {
   const plan = phasesLecon(sp);
   if (!plan) return (e.reps ?? 0) >= sp.repetitions;
   return (e.gestesVises ?? 0) >= objectifLecon(sp) && (e.colonnesRef ?? 0) >= referenceMin(sp) && (e.colonnesEnd ?? 0) >= enduranceExigee(plan);
 }
 import { etapesRattrapage } from '../core/multiplication.js';
 import { PONTS_ANZAN } from '../core/conseils.js';
-import { PALIERS, SOUS_PALIERS, sousPalier, TEST, genererExercice, fluxEquilibre, familleLecon, imageAnzan, imageChaine, chaineAnzan, dureePhoto, pisteDe } from '../core/curriculum.js';
+import { PALIERS, SOUS_PALIERS, sousPalier, TEST, genererExercice, fluxEquilibre, familleLecon, imageChaine, chaineAnzan, dureePhoto, pisteDe, objectifLecon } from '../core/curriculum.js';
 import { ouvrirExplication } from '../ui/explication.js';
 import { notifier } from '../ui/toast.js';
 import { nomMotif } from '../core/motifs.js';
@@ -66,7 +64,7 @@ import { creerFeuille } from '../ui/feuille.js';
 import { creerPlacement } from '../ui/placement.js';
 import { conseilsVitesse, GENERAUX, ANZAN } from '../core/conseils.js';
 import { PIEGES_LECON } from '../core/piegesCours.js';
-import { h, formaterDuree, formaterPourcent, remplir, raccourcis, formaterNombre } from '../ui/dom.js';
+import { h, formaterDuree, remplir, raccourcis, formaterNombre } from '../ui/dom.js';
 
 /** Leçon précédente sur la même piste (soroban ou anzan). */
 export const precedente = (sp) => SOUS_PALIERS.slice(0, sp.ordre).reverse().find((x) => pisteDe(x) === pisteDe(sp)) ?? null;
@@ -138,11 +136,11 @@ export function JALONS() {
 }
 
 /** Premier sous-palier du parcours soroban non validé et accessible (pour les suggestions). */
-export function prochainSousPalier() {
+export function prochainSousPalier(date = jourCourant()) {
   // 0.41 : deux pistes sur le soroban, colonnes et × ÷. Une leçon commencée se termine ; sinon on
   // alterne d'un jour à l'autre entre les deux pistes quand les deux ont une leçon ouverte.
   // 0.42 : la piste suit les manques du prochain grade (parcours.choisirPiste).
-  return choisirPiste(progression(), prochainDePiste('colonnes'), prochainDePiste('muldiv'), Math.floor(Date.parse(`${jourCourant()}T12:00`) / 86400000));
+  return choisirPiste(progression(), prochainDePiste('colonnes'), prochainDePiste('muldiv'), Math.floor(Date.parse(`${date}T12:00`) / 86400000));
 }
 /** Prochaine leçon ouverte d'une piste du soroban ('colonnes' ou 'muldiv'). */
 export function prochainDePiste(piste) {
@@ -845,7 +843,7 @@ export default {
                     await compter(r.juste, duree, endu ? undefined : t, r.ex);
                     const loc = r.juste || r.reponse === null ? null : localiserErreur(r.ex, r.reponse);
                     // Vitesse des gestes : seulement si la leçon ne vise qu'un geste (moyenne de feuille).
-                    if (r.ex.motifs) await noterGestes(r.juste ? r.ex.motifs : [], loc?.motifs ?? [], sp.cibles?.length === 1 && !endu ? t : null, { format: formatProbleme(r.ex), horsReference: endu });
+                    if (r.ex.motifs) await noterGestes(r.juste ? r.ex.motifs : [], loc?.motifs ?? [], sp.cibles?.length === 1 && !endu ? t : null, { format: formatProbleme(r.ex), horsReference: endu, colonne: r.reponse === null ? null : r.ex.motifs });
                     // 0.40.5-0.40.6 : chaque colonne entre dans la jauge (gestes visés, colonnes
                     // fausses comprises) ; au format du mini-test, elle compte comme colonne de
                     // référence, en endurance comme colonne d'endurance.

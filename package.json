@@ -1,11 +1,12 @@
 {
   "name": "soroban-apprendre",
-  "version": "0.47.0",
+  "version": "0.48.0",
   "description": "Apprendre le soroban (boulier japonais)",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
     "test": "node --test \"tests/**/*.test.js\"",
+    "lint": "eslint . --max-warnings 0",
     "dist:win": "electron-builder --win portable",
     "html": "node scripts/construire-html.mjs",
     "polices": "node scripts/polices.mjs",
@@ -24,6 +25,8 @@
     "electron": "^45.2.1",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
     "subset-font": "^2.9.0"
   },
   "productName": "Soroban",

@@ -39,7 +39,6 @@ export function demoDivision(a, b) {
 
 /** Texte de méthode pour un calcul avec décimaux (la démonstration se fait sur les entiers). */
 function methodeDecimale(ex) {
-  const [A, B] = ex.entiers;
   const [pa, pb] = ex.virgules;
   const signe = (x) => String(x).replace('-', '−');
   if (ex.type === 'mul') {

@@ -149,7 +149,7 @@ export function creerLievre(conteneur, o) {
     // (on l'a tenue, donc au moins aussi vite) ; une erreur n'accuse qu'un geste prouvé.
     const t = cadence / o.chiffres;
     if (o.sansNotation || !col.motifs) { /* surcharge, ou longueurs mêlées sans suivi des gestes */ } else if (juste) await noterGestes(col.motifs, [], t, { format: formatProbleme(col) });
-    else await noterGestes([], localiserErreur(col, rep)?.motifs ?? [], t, { format: formatProbleme(col) });
+    else await noterGestes([], localiserErreur(col, rep)?.motifs ?? [], t, { format: formatProbleme(col), colonne: col.motifs });
     k += 1;
     saisie.disabled = true;
     zone.querySelectorAll('tr').forEach((tr) => { tr.className = ''; });

@@ -477,7 +477,11 @@ export function placementDuJour(d, aujourdhuiDate, prochain) {
   const div = SOUS_PALIERS.find((s) => s.id === 'p7-0');
   const mul = SOUS_PALIERS.find((s) => s.id === 'p6-0');
   // Division dès qu'on a atteint ce cours, sinon multiplication.
-  const lecon = prochain && prochain.ordre >= div.ordre ? div : mul;
+  let lecon = prochain && prochain.ordre >= div.ordre ? div : mul;
+  // 0.48 : jamais le réflexe d'une leçon dont la porte × ÷ est fermée (l'audit 0.47 a vu le placement de
+  // la division proposé, et validé, avant le diagnostic des tables : la piste des colonnes avançait seule).
+  if (prochain && pisteDe(prochain) !== 'muldiv' && !d.paliers[lecon.id]?.valide && !porteMulDiv(d, lecon).ok) lecon = lecon === div && (d.paliers[mul.id]?.valide || porteMulDiv(d, mul).ok) ? mul : null;
+  if (!lecon) return null;
   // Maîtrisé en Expert : le réflexe est installé, on n'y revient plus (une erreur de placement
   // qui se répète le ramène par « Erreur qui se répète »).
   if (evaluer(d.paliers[lecon.id]?.hist ?? [], familleLecon(lecon)).index >= 4) return null;

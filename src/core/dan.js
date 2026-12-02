@@ -22,9 +22,9 @@ export const NIVEAUX_DAN = [
   n('jd1', '1er dan préparatoire', '準初段', 90, true), n('d1', '1er dan', '初段', 100),
   n('jd2', '2e dan préparatoire', '準二段', 110, true), n('d2', '2e dan', '二段', 120),
   n('jd3', '3e dan préparatoire', '準三段', 130, true), n('d3', '3e dan', '三段', 140),
-  n('jd4', '4e dan préparatoire', '準四段', 150, true), n('d4', '4e dan', '四段', 160),
-  n('jd5', '5e dan préparatoire', '準五段', 170, true), n('d5', '5e dan', '五段', 180),
-  n('jd6', '6e dan préparatoire', '準六段', 190, true), n('d6', '6e dan', '六段', 200),
+  // 0.48 : le Nisshō n'a de grades 準 que jusqu'au 3e dan (shuzan.jp/kentei/dani : « 三段までの段位に
+  // ついて、新たに準二段、準三段を設けています »). Les 準四段, 準五段 et 準六段 étaient inventés.
+  n('d4', '4e dan', '四段', 160), n('d5', '5e dan', '五段', 180), n('d6', '6e dan', '六段', 200),
   n('d7', '7e dan', '七段', 220), n('d8', '8e dan', '八段', 240), n('d9', '9e dan', '九段', 260), n('d10', '10e dan', '十段', 290),
 ];
 export const POINTS_EPREUVE_DAN = 300;
@@ -62,7 +62,9 @@ export function niveauAtteint(points) {
 
 export const CLE_DAN = 'dan-nissho';
 /** Meilleur niveau de dan obtenu (examen de dan d'entraînement), ou null. */
-export const meilleurDan = (d) => NIVEAUX_DAN.find((x) => x.id === d.records?.[CLE_DAN]?.niveau) ?? null;
+// 0.48 : un grade retiré déjà obtenu compte pour le dan plein juste en dessous (150 points : 三段).
+const ANCIENS_DAN = { jd4: 'd3', jd5: 'd4', jd6: 'd5' };
+export const meilleurDan = (d) => { const id = d.records?.[CLE_DAN]?.niveau; return NIVEAUX_DAN.find((x) => x.id === (ANCIENS_DAN[id] ?? id)) ?? null; };
 
 /** Prochain dan « plein » à viser (初段, 二段…) : celui qui suit le meilleur obtenu. */
 export function prochainDan(d) {

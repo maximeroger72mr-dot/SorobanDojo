@@ -1,10 +1,11 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.47.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.48.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Depuis la 0.47 : environ 320 tests, une simulation d'élèves (9 parcours) et deux robots
-des écrans.
+le tableau ci-dessous. Au 0.48 : 330 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
+été traité en 0.48 : voir la section de version.
 
 | Point de l'audit 0.21.3 | Statut au 0.47 |
 |---|---|
@@ -12,6 +13,7 @@ des écrans.
 | X-1 à X-7 (écarts de format) | Résolus (0.24 à 0.36). Le tableau 5.1 est historique. |
 | E-2 « opérandes sans zéro final (< 1 %) » | Abandonné en 0.36, à raison : les sujets modèles en ont 5 à 10 % (× : 2 facteurs sur 40 au 1er kyū, 4 sur 40 au 6e ; ÷ : quotients finissant par 0 au 6e). Le générateur (tirage uniforme) donne 5 à 10 %. `facteurExamen` et `serieMuldiv` n'existent pas, c'est voulu. |
 | Décimaux du 1er au 3e kyū | 0.47 : exactement la moitié des × et des ÷, 5 par groupe de 10, jamais aux deux premières places, au moins un opérande à virgule ; les divisions entières tombent juste (sujets modèles). |
+| Dan Nisshō | 0.48 : 準 seulement jusqu'au 3e dan (shuzan.jp/kentei/dani) ; 準四段 à 準六段 retirés. Le barème Zenkoren, fourni par l'élève, n'a pas pu être recoupé (site injoignable) : inchangé. |
 | D-4 « une planche se reconstruit à l'identique par sa graine » | Non tenu, par choix : le rejeu passe par la mémoire des 20 dernières planches (annexe C). `Math.random` reste utilisé dans `src/core` (93 appels) ; `avecGraine` le remplace le temps d'une génération. Pas de besoin de l'élève à ce jour. |
 | Notation globale de la section 1 | Historique (0.21.3). |
 
@@ -1851,6 +1853,71 @@ soustractions et des colonnes jusqu'à 4 000 ; en p3-1 à p3-3 : 10 à 15 %, auc
   Zenkoren, dan : nombres de problèmes, lignes, chiffres, justesse) ; décimaux conformes aux sujets modèles ;
   chaîne d'anzan, acharnement de mémoire, verdict du mini-test et dette de vitesse tirés des milliers de fois.
 
+## Version 0.48.0 : corrections de l'audit indépendant 0.47.0
+
+Audit sans orientation (prompt « zéro influence ») : moteur de gestes vérifié contre un simulateur de perles
+indépendant (4 millions d'opérations, aucune divergence), 300 000 problèmes d'examen, formats officiels
+conformes. Les défauts étaient dans le planificateur, le début du parcours, la mesure des faiblesses et la
+sauvegarde. Tous les points retenus sont corrigés :
+
+- **Contrôle à 90 jours** : `enregistrerControle` appelée sans être importée (`ReferenceError`, rien
+  d'enregistré, le contrôle revenait sans fin). Corrigé, vérifié dans Electron (10/10, carte notée). Garde-fou :
+  **ESLint** (`npm run lint`, `no-undef` et code mort, zéro avertissement) avant les tests en CI ; 25 restes de
+  code mort retirés ; le test de mémoire visuelle (`corsi.js`) s'arrête quand on quitte l'écran.
+- **Import « fusionner »** : ne fusionnait que 6 catégories (tables, mémoire des tables, drills, planches,
+  mesures, lièvre, volume… perdus). Désormais tout : absent ici, repris ; listes réunies sans doublon ;
+  dictionnaires, l'entrée la plus fournie ; réglages, séance et avis de l'appareil actuel.
+- **Médailles des gestes directs** : régression de la 0.46 (le temps d'une colonne n'allant qu'au geste le plus
+  dur, un direct presque toujours mêlé à des amis n'avait plus de temps : des milliers d'essais justes, et
+  pourtant le bronze). `ajouterEssai` retire d'abord les essais SANS temps tant que les mesures ne remplissent pas la
+  fenêtre ; `evaluer` prend les dernières mesures connues quand les récentes manquent ; `retimerDirects`
+  (une fois) remet les mesures des colonnes de directs seuls (`isole`).
+- **« Ajouter 1 à 4 » et « Retirer 1 à 4 »** : `vus` démarrait avec TOUS les directs, si bien que ces leçons
+  en cumul posaient la céleste et la pincée avant leur leçon (26 % et 56 % des colonnes) ; et +4 n'était
+  jamais posé en p1-1 (sur une tige, après +4, plus aucune addition n'est possible). Nouveau générateur
+  `colonnesDirectes.js` : toutes les suites possibles sur la tige des unités, le geste tiré d'abord (à parts
+  égales, poids adaptatifs), puis la colonne la plus longue qui le contient, hors formes récentes ; premier
+  nombre à une ou deux tiges. Mesuré : chaque geste visé dans 25 % des colonnes environ, aucun geste non enseigné.
+- **Erreurs probables** : une colonne fausse sans erreur localisable n'était notée nulle part (presque aucune
+  erreur par geste chez un élève qui ratait pourtant des colonnes : le ciblage par geste était aveugle). Le ou les gestes
+  les plus durs de la colonne reçoivent une erreur PROBABLE (partagée), effacée de 0,15 par colonne juste,
+  annulée si l'élève désigne la ligne ; un premier soupçon localisé en est une aussi. Elles comptent pour moitié
+  dans la dette du CIBLAGE (`detteEffective` : tirage deux fois plus, « à retravailler »), jamais dans la
+  justesse ni les médailles.
+- **Diagnostic des tables jamais en bonus** (`garder`) : porte de toute la piste × ÷, il partait dans « Pour
+  compléter » (budget, bloc trop court, séance courte) ; l'élève qui ne fait que l'essentiel finissait les
+  colonnes jusqu'au 1er kyū sans jamais ouvrir la multiplication. Et pas de réflexe de placement d'une leçon
+  dont la porte × ÷ est fermée quand la piste des colonnes est devant (`placementDuJour`).
+- **« Demain : … »** calculé comme le plan de demain (piste du jour suivant, portes) : avant, la leçon de la
+  piste du jour, quand le plan du lendemain proposait l'autre piste. « N révisions » devient « N leçons à réviser ».
+  Première leçon de la piste × ÷ : « Première leçon de la piste multiplication et division : elle vient de
+  s'ouvrir » (avant : « On commence le parcours »).
+- **Anzan** : jauge pleine, le point de la séance mène au mini-test (avant : l'entraînement seul, la jauge
+  dépassée plusieurs fois sans qu'aucun mini-test soit proposé).
+- **Grades de dan Nisshō** : 準四段, 準五段, 準六段 retirés (un ancien grade obtenu compte pour le dan plein
+  en dessous).
+- **Sauvegarde** : forme vérifiée au chargement (`reparer`) : une partie au mauvais type est remise à zéro, le
+  reste gardé, l'élève prévenu (avant : écran blanc) ; un fichier qui n'est pas une progression aussi. Les avis
+  (sauvegarde illisible mise de côté…) s'affichent sur l'écran d'accueil (avant : jamais). Copie du jour datée
+  en heure locale (`main.cjs`).
+- **Petites incohérences** : objectif de la jauge indépendant des colonnes déjà tirées (`objectifLecon` sur une
+  mémoire neuve : p3-4 donnait 218, 220 ou 223) ; « depuis lundi 2 / 5 jours » et « Bilan des 7 derniers jours »
+  (deux fenêtres, deux noms) ; en-têtes des révisions (6 boîtes, sortie à J+90).
+- **Simulateur fidèle** (`tests/outils/simulateur.mjs`) : les 6 remarques de l'audit. Erreurs et vitesse par
+  famille de gestes, en valeur absolue, avec apprentissage ; une colonne fausse donne une réponse vraisemblable
+  (±5, ±10, ±1 sur une tige), localisée ou non par le vrai diagnostic ; vraie porte du mini-test
+  (`testOuvertLecon`, coupe-file) et 2 mini-tests par jour ; phases réelles (`apresColonne`, `noterPhaseLecon`) ;
+  leçon menée pendant le temps prévu. Limites : mini-tests longs passés d'un bloc (pas en séries) ; les autres
+  modules enregistrent une séance type.
+  Campagne 0.48 (6 profils × 3 départs × 2 graines × 90 jours, 36 parcours) : aucune anomalie ; la piste × ÷
+  s'ouvre pour les débutants entre le jour 29 (rapide) et le jour 89 (10 min par jour) ; pas encore au jour 90 pour l'élève
+  qui pratique un jour sur deux (il en est aux petits amis). Reste ouvert (repli de l'élève
+  en échec répété, à concevoir) : un élève imprécis ou à 10 min par jour peut rester 40 à 60 séances sur
+  « 5 et 6 chiffres, 10 lignes » (p8-3), 30 à 60 mini-tests ratés.
+- **Non retenu** (choix de l'élève) : grade validé avec Nisshō ET Zenkoren ; « septante, huitante, nonante »
+  par défaut. Reportés : repli de l'élève en échec répété, allègement de l'écran d'exercice, générateur aléatoire
+  passé en paramètre, équivalences « ≈ kyū » des médailles mesurées sur des colonnes courtes.
+
 ## Annexe D (0.47) — Les seuils et leur statut
 
 SOURCÉ : règlement ou sujets modèles officiels (shuzan.jp). ÉLÈVE : choix de l'élève, après discussion.
@@ -1875,4 +1942,5 @@ CONCEPTION : choix de l'agent, sans source ; à recalibrer sur des données quan
 | Produit « à retenir » : 2 erreurs sur 6 ; retenu : 3 jours justes à froid | `MEMO` | CONCEPTION, à la demande de l'élève (0.45) |
 | Acharnement de mémoire : 1 nouveau par jour, 3 fragiles au plus, écarts 3 → 7, 5 réussites | `MEMO` | ÉLÈVE pour le principe (0.46), CONCEPTION pour les nombres |
 | Chaîne d'anzan : 6 calculs, 5 justes sur 6 dont 3 sans image, −1 après 2 erreurs sur 4 | `CHAINE` | ÉLÈVE pour le principe (0.46), CONCEPTION pour les nombres |
+| Erreur probable : le geste le plus dur d'une colonne fausse non localisée ; −0,15 par colonne juste ; moitié du poids d'une erreur avérée dans le ciblage | `DECROISSANCE_PROBABLE`, `detteEffective` | CONCEPTION (0.48) |
 | Pièges surpondérés en cours : +1,5 par piège (2 au plus), +2 au geste le moins vu | `generateur.js` | ÉLÈVE pour la liste (0.44), CONCEPTION pour les poids |

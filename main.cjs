@@ -28,7 +28,9 @@ function copieDuJour(f) {
   if (!fs.existsSync(f)) return;
   const dossier = path.join(path.dirname(f), 'sauvegardes');
   fs.mkdirSync(dossier, { recursive: true });
-  const jour = new Date().toISOString().slice(0, 10);
+  // 0.48 : date LOCALE (toISOString est en UTC : entre minuit et 1 h à Paris, la copie portait la veille).
+  const n = new Date();
+  const jour = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
   const copie = path.join(dossier, `progression-${jour}.json`);
   if (fs.existsSync(copie)) return;
   fs.copyFileSync(f, copie);

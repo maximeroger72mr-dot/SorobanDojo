@@ -20,7 +20,7 @@ import { formatRythme } from './rythmeStade.js';
 import { nomMotif } from './motifs.js';
 import { evaluer } from './maitrise.js';
 import { libellesModes, gesteTravaillable } from './colonneGeste.js';
-import { minutesPlanche, secondesParChiffre, formatsPlanche, colonnesPour, dureePlanche, CHIFFRES_GESTE_MAX } from './propositions.js';
+import { minutesPlanche, formatsPlanche, colonnesPour, dureePlanche, CHIFFRES_GESTE_MAX } from './propositions.js';
 import { chiffresAppris, ancrageDuJour, plateaux, SURCHARGE, estValide } from './parcours.js';
 
 const avant = (d, date) => d.sessions.filter((s) => s.date < date);

@@ -24,7 +24,7 @@
  */
 
 import { nouvelleCarte, reviser, estDue, ajouterJours, INTERVALLES, controleDu, apresControle } from './revision.js';
-import { evaluer, ajouterEssai, ajouterSemaine, poidsEquilibre, NIVEAUX, appliquerEchelle } from './maitrise.js';
+import { evaluer, ajouterEssai, ajouterSemaine, poidsEquilibre, NIVEAUX, appliquerEchelle, detteEffective } from './maitrise.js';
 import { ajouterMesures } from './mesures.js';
 import { correctionsDrills } from './drills.js';
 import { SYSTEMES } from './epreuves.js';
@@ -39,6 +39,8 @@ const VERSION = 2;
 const CLE_LOCALE = 'soroban-progression';
 /** Au-delà de ce seuil de « dette », un motif est considéré en difficulté. */
 export const SEUIL_DIFFICULTE = 2;
+/** 0.48 : une colonne juste efface 0,15 erreur probable du geste (une colonne sur sept ratée la maintient). */
+export const DECROISSANCE_PROBABLE = 0.15;
 
 const vide = () => ({
   version: VERSION, sessions: [], records: {}, motifs: {}, paliers: {}, reglages: { decouverte: false, objectifMinutes: 25, modeEspace: false }, avis: [],
@@ -123,8 +125,46 @@ function rattraperLecons(d) {
   return d;
 }
 
+/**
+ * 0.48 : forme attendue de chaque partie de la sauvegarde. Une partie au mauvais type (fichier modifié
+ * à la main, outil tiers) donnait un écran blanc (« sessions.filter is not a function ») : elle est
+ * remise à zéro, le reste est gardé, et l'élève est prévenu.
+ */
+const FORMES = {
+  sessions: 'liste', records: 'dico', motifs: 'dico', paliers: 'dico', reglages: 'dico', avis: 'liste', stats: 'dico', succes: 'dico',
+  tables: 'dico', memoTables: 'dico', drills: 'dico', erreursColonnes: 'liste', volume: 'dico', vitesseFamilles: 'dico', feuilles: 'liste',
+  rythmes: 'liste', planches: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste',
+};
+const estDico = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+export function reparer(lu) {
+  const abimes = [];
+  for (const [k, forme] of Object.entries(FORMES)) {
+    const v = lu[k];
+    if (v === undefined || v === null) continue;
+    if (forme === 'liste' ? !Array.isArray(v) : !estDico(v)) { abimes.push(k); delete lu[k]; }
+  }
+  if (typeof lu.version !== 'number') lu.version = VERSION;
+  if (Array.isArray(lu.sessions)) {
+    const n = lu.sessions.length;
+    lu.sessions = lu.sessions.filter((s) => estDico(s) && typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date));
+    if (lu.sessions.length < n) abimes.push(`${n - lu.sessions.length} séance${n - lu.sessions.length > 1 ? 's' : ''}`);
+  }
+  for (const k of ['motifs', 'paliers', 'records']) {
+    for (const [c, f] of Object.entries(lu[k] ?? {})) {
+      if (!estDico(f)) { delete lu[k][c]; abimes.push(c); continue; }
+      if (f.hist !== undefined && !Array.isArray(f.hist)) { f.hist = []; abimes.push(c); }
+    }
+  }
+  if (!estDico(lu.stats)) delete lu.stats;
+  if (abimes.length) {
+    const copie = versionNavigateur ? '' : ' Les copies des jours précédents restent dans le dossier « sauvegardes » de l\'application.';
+    lu.avis = [...(Array.isArray(lu.avis) ? lu.avis : []), `Une partie de votre sauvegarde était abîmée (${abimes.slice(0, 4).join(', ')}${abimes.length > 4 ? '…' : ''}) : elle a été remise à zéro, le reste est intact.${copie}`];
+  }
+  return lu;
+}
+
 /** Complète des données lues avec les champs par défaut. */
-const completer = (lu) => corrigerDirects(rattraperLecons({ ...vide(), ...lu, reglages: { ...vide().reglages, ...lu.reglages } }));
+const completer = (lu) => retimerDirects(corrigerDirects(rattraperLecons({ ...vide(), ...lu, reglages: { ...vide().reglages, ...lu.reglages } })));
 
 /**
  * 0.46 (une fois) : le temps des gestes directs était celui de toutes leurs colonnes, ralenties par
@@ -147,6 +187,27 @@ export function corrigerDirects(d) {
     delete f.semF;
   }
   d.correctifs = [...(d.correctifs ?? []), 'directs-0.46'];
+  return d;
+}
+
+/**
+ * 0.48 : depuis la 0.46, un geste direct mêlé à des amis n'a plus de temps ; ses mesures (colonnes de
+ * directs seuls, gardées dans f.isole) avaient été chassées de l'historique : bronze sur des milliers
+ * d'essais justes. On les remet sur les plus ANCIENS essais justes sans temps (la justesse récente ne
+ * change pas), une seule fois.
+ */
+export function retimerDirects(d) {
+  if ((d.correctifs ?? []).includes('directs-0.48')) return d;
+  for (const [cle, f] of Object.entries(d.motifs ?? {})) {
+    if (!cle.endsWith(':direct') || !f.hist?.length) continue;
+    const iso = [...(f.isole ?? [])];
+    if (f.hist.filter((h) => h.ok && h.t != null).length >= 8) continue;
+    for (const x of f.hist) {
+      if (!iso.length) break;
+      if (x.ok && x.t == null) x.t = iso.shift();
+    }
+  }
+  d.correctifs = [...(d.correctifs ?? []), 'directs-0.48'];
   return d;
 }
 
@@ -180,12 +241,17 @@ export async function chargerProgression() {
     donnees = vide();
     donnees.avis.push(`Votre sauvegarde était illisible (fichier abîmé). Elle a été mise de côté sans être effacée (${lu.illisible}) ; l'application repart de zéro. Si vous avez un export récent, importez-le dans Progression → Sauvegarde.`);
     lu = null;
-  } else if (lu && lu.version > VERSION) {
+  } else if (lu && !estDico(lu)) {
+    // 0.48 : un fichier lisible mais qui n'est pas une sauvegarde (un nombre, une liste…).
+    donnees = vide();
+    donnees.avis.push('Le fichier de sauvegarde ne contenait pas une progression : l\'application repart de zéro. Si vous avez un export récent, importez-le dans Progression → Sauvegarde.');
+    lu = null;
+  } else if (lu && typeof lu.version === 'number' && lu.version > VERSION) {
     // Sauvegarde faite par une version plus récente : surtout ne rien écraser.
     donnees = vide();
     changerEtat({ etat: 'lecture-seule', brut: lu });
     return donnees;
-  } else if (lu && lu.version < VERSION) {
+  } else if (lu && reparer(lu).version < VERSION) {
     donnees = completer(migrer(lu));
   } else if (lu) {
     donnees = completer(lu);
@@ -420,7 +486,14 @@ export function gestesAnzanFaibles(d, n = 3) {
   return mesures.filter((x) => x.taux >= Math.max(0.15, 1.5 * moyenne) && !x.cle.endsWith(':direct')).sort((a, b) => b.taux - a.taux).slice(0, n).map((x) => ({ ...x, moyenne }));
 }
 
-export async function noterGestes(reussis, rates, t, { confirme = false, format = null, horsReference = false } = {}) {
+/**
+ * @param {string[]} reussis  gestes d'une colonne juste
+ * @param {string[]} rates  gestes accusés par la localisation de l'erreur
+ * @param {object} [o]  colonne : tous les gestes d'une colonne FAUSSE (0.48 : sans erreur localisée,
+ *   le ou les gestes les plus durs reçoivent une erreur probable, partagée entre eux) ;
+ *   retirerProbables : erreurs probables de la même colonne à annuler (l'élève a désigné la ligne)
+ */
+export async function noterGestes(reussis, rates, t, { confirme = false, format = null, horsReference = false, colonne = null, retirerProbables = [] } = {}) {
   // Vitesse « isolée » : mesurée dans une colonne où le geste n'a pour voisins que des gestes de
   // sa famille (colonne de gestes directs seuls, ou colonne dont tous les amis sont de la même
   // famille). Sert à vérifier une vitesse incohérente (voir parcours.verificationVitesse).
@@ -442,6 +515,7 @@ export async function noterGestes(reussis, rates, t, { confirme = false, format 
     const tc = rang(c) < rangMax ? null : t;
     f.essais += 1;
     f.dette = Math.max(0, f.dette - 0.5);
+    if (f.probables) f.probables = Math.max(0, Math.round((f.probables - DECROISSANCE_PROBABLE) * 100) / 100);
     // 0.40 : hors du format de référence d'une leçon (phases), la colonne compte pour la justesse du
     // geste et pour sa mesure par format, mais son temps n'entre pas dans l'historique (médaille,
     // geste du bloc, cadence du lièvre).
@@ -459,6 +533,8 @@ export async function noterGestes(reussis, rates, t, { confirme = false, format 
     f.soupcons = (f.soupcons ?? []).filter((x) => x > limite);
     if (!confirme && !f.soupcons.length) {
       f.soupcons.push(aujourdhui());
+      // 0.48 : un premier soupçon est déjà une erreur probable (ciblage), avant d'être confirmé.
+      f.probables = (f.probables ?? 0) + 1;
       bilan.push({ cle: c, statut: 'soupcon' });
       continue;
     }
@@ -469,6 +545,22 @@ export async function noterGestes(reussis, rates, t, { confirme = false, format 
     ajouterEssai(f.hist, false, t);
     bilan.push({ cle: c, statut: 'confirme' });
   }
+  // 0.48 : colonne fausse dont l'erreur n'est pas localisable (le cas le plus courant) : avant, rien
+  // n'était noté, et les gestes affichaient 100 % de justesse chez un élève qui ratait pourtant des
+  // colonnes. Le suspect : le geste le plus dur de la colonne.
+  if (!reussis.length && !rates.length && colonne?.length) {
+    const r = Math.max(...colonne.map(rang));
+    const suspects = [...new Set(colonne.filter((c) => rang(c) === r))];
+    for (const c of suspects) {
+      const f = fiche(c);
+      f.probables = Math.round(((f.probables ?? 0) + 1 / suspects.length) * 100) / 100;
+      bilan.push({ cle: c, statut: 'probable', part: 1 / suspects.length });
+    }
+  }
+  for (const p of retirerProbables) {
+    const f = donnees.motifs[p.cle];
+    if (f?.probables) f.probables = Math.max(0, Math.round((f.probables - p.part) * 100) / 100);
+  }
   await sauver();
   return bilan;
 }
@@ -476,8 +568,8 @@ export async function noterGestes(reussis, rates, t, { confirme = false, format 
 /** Motifs actuellement en difficulté (erreurs avérées récentes), du plus problématique au moins. */
 export function motifsEnDifficulte() {
   return Object.entries(donnees.motifs)
-    .filter(([, f]) => f.dette > SEUIL_DIFFICULTE)
-    .sort(([, a], [, b]) => b.dette - a.dette)
+    .filter(([, f]) => detteEffective(f) > SEUIL_DIFFICULTE)
+    .sort(([, a], [, b]) => detteEffective(b) - detteEffective(a))
     .map(([cle, f]) => ({ cle, ...f }));
 }
 

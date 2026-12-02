@@ -30,11 +30,13 @@ export function testCorsi(conteneur, surFin) {
     cases.forEach((c) => { c.disabled = true; });
     message.textContent = `Suite de ${longueur} : regardez.`;
     await attendre(600);
+    if (fini) return;
     for (const k of suite) {
       cases[k].classList.add('allumee');
       await attendre(650);
       cases[k].classList.remove('allumee');
       await attendre(250);
+      if (fini) return;
     }
     message.textContent = 'À vous : touchez les cases dans le même ordre.';
     const reponse = [];
@@ -52,6 +54,7 @@ export function testCorsi(conteneur, surFin) {
     const ok = reponse.every((x, i) => x === suite[i]);
     if (ok) { empan = longueur; longueur += 1; echecs = 0; message.textContent = 'Juste.'; } else { echecs += 1; message.textContent = 'Pas tout à fait.'; }
     await attendre(700);
+    if (fini) return;
     if (echecs >= 2 || longueur > 9) {
       fini = true;
       cases.forEach((c) => { c.disabled = true; });

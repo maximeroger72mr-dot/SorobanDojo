@@ -31,8 +31,9 @@
  */
 
 import { D, famille, TOUS_LES_MOTIFS } from './motifs.js';
-import { genererColonne, genererColonneVariee, creerMemoire, avecCasLimites } from './generateur.js';
-import { phasesLecon } from './phases.js';
+import { genererColonneVariee, creerMemoire, avecCasLimites } from './generateur.js';
+import { genererColonneDirecte } from './colonnesDirectes.js';
+import { objectifGestes } from './phases.js';
 import { evaluer } from './maitrise.js';
 import {
   genererMultiplication, genererDivision, aideDivision, genererPlacement, genererPlacementDecimal,
@@ -96,10 +97,10 @@ export const PALIERS = [
   {
     id: 'p1', titre: 'Gestes directs',
     sousPaliers: [
-      { id: 'p1-1', titre: 'Ajouter 1 à 4', cibles: D('+', [1, 2, 3, 4], 'direct'), chiffres: 1, lignes: 3, ops: ['+'], repetitions: 20, cumul: true,
+      { id: 'p1-1', titre: 'Ajouter 1 à 4', cibles: D('+', [1, 2, 3, 4], 'direct'), chiffres: 1, lignes: 3, ops: ['+'], repetitions: 20, cumul: true, directsCourts: true,
         pourquoi: 'Ajouter, c\'est faire monter des boules terrestres contre la barre, avec le POUCE, placé sous les boules : un seul mouvement vers le haut. Condition : les boules nécessaires doivent être libres (en bas).',
         demos: [{ depart: 0, op: '+', n: 3 }, { depart: 1, op: '+', n: 3 }] },
-      { id: 'p1-2', titre: 'Retirer 1 à 4', cibles: D('-', [1, 2, 3, 4], 'direct'), chiffres: 1, lignes: 4, repetitions: 20, cumul: true,
+      { id: 'p1-2', titre: 'Retirer 1 à 4', cibles: D('-', [1, 2, 3, 4], 'direct'), chiffres: 1, lignes: 4, repetitions: 20, cumul: true, directsCourts: true,
         pourquoi: 'Retirer, c\'est éloigner des boules terrestres de la barre avec l\'INDEX, qui les pousse vers le bas. Pouce pour monter, index pour descendre : les deux doigts ne se gênent jamais.',
         demos: [{ depart: 4, op: '-', n: 3 }, { depart: 3, op: '-', n: 2 }] },
       { id: 'p1-3', titre: 'Le 5 et la pincée (6 à 9)', cibles: [...D('+', [5, 6, 7, 8, 9], 'direct'), ...D('-', [5, 6, 7, 8, 9], 'direct')], chiffres: 1, lignes: 4, repetitions: 20, cumul: true,
@@ -593,7 +594,9 @@ export const PALIERS = [
  */
 export const SOUS_PALIERS = (() => {
   const liste = [];
-  const vus = new Set(DIRECT);
+  // 0.48 : rien de vu au départ (avant : tous les gestes directs, si bien que « Ajouter 1 à 4 », en
+  // cumul, posait déjà la céleste et la pincée dans 26 % de ses colonnes, et « Retirer 1 à 4 » dans 56 %).
+  const vus = new Set();
   const vusApres = {}; // gestes vus à la fin de chaque leçon (pour l'anzan, qui suit avec retard)
   for (const palier of PALIERS) {
     for (const sp of palier.sousPaliers) {
@@ -658,6 +661,23 @@ export function familleLecon(sp) {
 // Une mémoire anti-répétition par leçon, pour toute la durée d'utilisation de l'application.
 const memoires = new Map();
 const memoireDe = (id) => { if (!memoires.has(id)) memoires.set(id, creerMemoire(6)); return memoires.get(id); };
+
+/**
+ * 0.48 : objectif en gestes visés d'une leçon à phases, calculé sur une mémoire anti-répétition
+ * NEUVE : avant, il dépendait des colonnes déjà tirées dans la session (p3-4 : 218, 220 ou 223).
+ */
+export function objectifLecon(sp) {
+  const avant = memoires.get(sp.id);
+  const avantMD = recentsMulDiv.get(sp.id);
+  memoires.delete(sp.id);
+  recentsMulDiv.delete(sp.id);
+  try {
+    return objectifGestes(sp, () => genererExercice(sp));
+  } finally {
+    if (avant) memoires.set(sp.id, avant); else memoires.delete(sp.id);
+    if (avantMD) recentsMulDiv.set(sp.id, avantMD); else recentsMulDiv.delete(sp.id);
+  }
+}
 
 /**
  * Produit de la table (1 × 1), à écrire sur deux chiffres. Les produits récents sont évités,
@@ -842,6 +862,8 @@ function genererExerciceBrut(sp, poids = {}, ctx = {}) {
   // Les sous-paliers « 2 et 3 chiffres » ALTERNENT les deux longueurs, une colonne sur deux (0.40 ;
   // avant : au hasard), au mini-test comme à l'entraînement.
   const m = memoireDe(sp.id);
+  // 0.48 : les deux premières leçons (une tige, ±1 à ±4) : colonnes énumérées (voir colonnesDirectes.js).
+  if (sp.directsCourts) return genererColonneDirecte(sp, m, poids, ctx.format?.lignes ?? sp.lignes);
   let chiffres = sp.chiffres === 2 && /2 et 3 chiffres/.test(sp.titre) ? ((m.alterne = !m.alterne) ? 3 : 2) : sp.chiffres;
   if (sp.chiffresMax) chiffres = entre(sp.chiffres, sp.chiffresMax);
   // Phase de la leçon (0.40, voir core/phases.js) : un autre format que la référence.

@@ -311,7 +311,6 @@ export function libelleGrade(d) {
   const valeur = moitie ? (g.obtenu ? `${g.obtenu.nom} (${g.obtenu.japonais}) · ${moitie}` : moitie)
     : g.obtenu ? `${g.obtenu.nom} (${g.obtenu.japonais})` : blanc ? `${blanc.nom} en examen blanc` : prep ? prep.nom : 'aucun pour l\'instant';
   let officiel;
-  const lequel = g.prochain ? ` (épreuve ${g.prochain.systeme === 'zenkoren' ? 'Zenkoren' : 'Nisshō'} ; le kyū demande les deux)` : '';
   if (!g.prochain) officiel = 'Tous les kyū officiels sont obtenus.';
   else if (g.pret) {
     // Les leçons sont validées à 70 % de la cadence ; l'épreuve, elle, demande la cadence entière.

@@ -258,7 +258,7 @@ export function creerMarathon(conteneur, o) {
       return;
     }
     const loc = localiserErreur(ex, rep);
-    await noterGestes([], loc?.motifs ?? [], t);
+    await noterGestes([], loc?.motifs ?? [], t, { colonne: tranche.motifs });
     valeur = tranche.resultat;
     retour.className = 'retour erreur';
     if (joker) {

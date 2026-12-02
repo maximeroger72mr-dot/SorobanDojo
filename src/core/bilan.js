@@ -5,7 +5,7 @@
 
 import { evaluer, NIVEAUX } from './maitrise.js';
 import { nomMotif } from './motifs.js';
-import { SOUS_PALIERS, familleLecon, evaluerLecon } from './curriculum.js';
+import { SOUS_PALIERS, evaluerLecon } from './curriculum.js';
 
 /** Instantané pris au début de la séance. */
 export function instantane(d, succes) {

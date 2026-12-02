@@ -154,8 +154,8 @@ test('0.38 lot 6 : 10e kyū express, feuille de la semaine au format, porte « o
 
 test('0.38 dan : barème Nisshō, sujet au format, palier tenu dans les trois épreuves', async () => {
   const { NIVEAUX_DAN, gradeDan, niveauAtteint, prochainDan, meilleurDan } = await import('../src/core/dan.js');
-  assert.equal(NIVEAUX_DAN.length, 16);
-  assert.deepEqual(NIVEAUX_DAN.map((x) => x.points), [90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 220, 240, 260, 290]);
+  assert.equal(NIVEAUX_DAN.length, 13);
+  assert.deepEqual(NIVEAUX_DAN.map((x) => x.points), [90, 100, 110, 120, 130, 140, 160, 180, 200, 220, 240, 260, 290]);
   avecGraine(12, () => {
     const s = genererSujet(gradeDan(NIVEAUX_DAN[1]));
     assert.deepEqual(s.sections.map((x) => [x.cle, x.problemes.length, x.minutes, x.points * x.problemes.length]), [['mul', 60, 10, 300], ['div', 60, 10, 300], ['mitori', 30, 10, 300]]);
@@ -176,6 +176,7 @@ test('0.38 dan : barème Nisshō, sujet au format, palier tenu dans les trois é
   assert.equal(prochainDan({ records: {} }).id, 'd1');
   const d = { records: { 'dan-nissho': { points: 3, niveau: 'jd2' } } };
   assert.equal(meilleurDan(d).id, 'jd2');
+  assert.equal(meilleurDan({ records: { 'dan-nissho': { points: 3, niveau: 'jd5' } } }).id, 'd4', '0.48 : grade retiré');
   assert.equal(prochainDan(d).id, 'd2');
 });
 

@@ -1,5 +1,5 @@
 /**
- * Révisions du jour (répétition espacée, boîtes de Leitner J+1, J+3, J+7, J+14, J+30).
+ * Révisions du jour (répétition espacée, boîtes de Leitner J+1, J+3, J+7, J+14, J+30, J+90).
  *
  * Liste les leçons dont la révision est arrivée à échéance. Chacune se révise par un test flash
  * de 10 calculs sur son soroban : 9 réussites font monter la leçon d'une boîte, sinon elle
@@ -16,6 +16,7 @@ import {
   noterEssaisLecon,
   revisionsDues, etatPalier, enregistrerRevision, enregistrerSession, poidsAdaptatifs,
   motifsEnDifficulte, aujourdhui, statsTables, memoTables, rouvrirPalier, absorbee, progression,
+  enregistrerControle,
 } from '../core/progression.js';
 import { produitsARetenir } from '../core/memoTables.js';
 import { produitsARetravailler } from '../core/tables.js';

@@ -18,7 +18,7 @@
 import { matiereEntretien, matieresEntretien, maintienPur, activiteMaintien, NOMS_MATIERES } from './entretien.js';
 import { SOUS_PALIERS, familleLecon, evaluerLecon, chiffresColonne, pisteDe } from './curriculum.js';
 import { evaluer, NIVEAUX, mediane, semDominante, reussiteExigee } from './maitrise.js';
-import { famillesApprises, planObjectif, gestesLents, defiSemaine, anzanAdapte, formatExamen, grade as gradeDe } from './parcours.js';
+import { famillesApprises, planObjectif, gestesLents, anzanAdapte, formatExamen, grade as gradeDe } from './parcours.js';
 import { nomMotif } from './motifs.js';
 import { examenDeLaSemaine, resultatSemaine, meilleurPrekyu } from './examen.js';
 import { GENERAUX, conseilsVitesse } from './conseils.js';
@@ -168,6 +168,7 @@ function ancrage(sp) {
 export function decisionDuJour(d, date, prochain) {
   const absence = joursAbsence(d, date);
   let derniere = derniereLecon(d);
+  const dejaCommence = !!derniere;
   if (prochain && (d.paliers[prochain.id]?.reps ?? 0) > 0) {
     return { type: 'lecon', titre: 'Leçon', detail: prochain.titre, raison: `Vous avez commencé « ${prochain.titre} » : on la continue.`, aller: ['lecons', { sousPalier: prochain.id }], minutes: 15, sp: prochain };
   }
@@ -226,7 +227,9 @@ export function decisionDuJour(d, date, prochain) {
     }
   }
   if (prochain) {
-    return { type: 'lecon', titre: 'Nouvelle leçon', detail: prochain.titre, raison: derniere ? `« ${derniere.titre} » est acquise : on avance.` : 'On commence le parcours.', aller: ['lecons', { sousPalier: prochain.id }], minutes: 15, sp: prochain };
+    return { type: 'lecon', titre: 'Nouvelle leçon', detail: prochain.titre, raison: derniere ? `« ${derniere.titre} » est acquise : on avance.`
+      // 0.48 : première leçon d'une piste quand l'autre est déjà commencée (la multiplication s'ouvre).
+      : dejaCommence ? `Première leçon de la piste ${pisteDe(prochain) === 'muldiv' ? 'multiplication et division' : 'des colonnes'} : elle vient de s'ouvrir.` : 'On commence le parcours.', aller: ['lecons', { sousPalier: prochain.id }], minutes: 15, sp: prochain };
   }
   // Parcours terminé (0.38) : l'entretien se fait AU FORMAT de l'examen (avant : un marathon de
   // 30 lignes à 1 chiffre, sans rapport avec le niveau atteint). Le bloc de vitesse du jour, les

@@ -1,18 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyserOperation } from '../src/core/generateur.js';
 import { famille } from '../src/core/motifs.js';
 import { plateau, ajouterSemaine, lundi } from '../src/core/maitrise.js';
 import { lireReponse } from '../src/core/nombres.js';
 import { SORTES } from '../src/core/quotidien.js';
 import { planObjectif, consolidationDuJour, prioriteDuJour } from '../src/core/parcours.js';
 import { genererNegatif } from '../src/core/curriculum.js';
-
-/** Motifs de chaque ligne (hors 1re, posée). */
-function motifsLignes(col) {
-  let v = col.lignes[0].n;
-  return col.lignes.slice(1).map((l) => { const a = analyserOperation(v, l.op, l.n, 12); v = a.resultat; return a.motifs; });
-}
 
 test('« −2 petit ami » / « parmi les petits amis » : rôles, pièges, variété de la planche', async (t) => {
   const { genererColonneGeste, creerMemoirePlanche, libellesModes } = await import('../src/core/colonneGeste.js');
