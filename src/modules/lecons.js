@@ -364,7 +364,7 @@ export default {
       const boutons = ongletsDef.map(([id, texte]) => h('button', { onclick: () => afficher(id) }, texte));
       const suivant = suivante(sp);
 
-      // 0.49 : mode concentration : dès le premier calcul (entraînement une par une, mini-test), l'en-tête
+      // 0.49 : mode concentration : dès la première réponse (entraînement une par une) ou au mini-test, l'en-tête
       // se replie en une ligne ; l'énoncé remonte en haut. Échap ou « Tout afficher » rouvre tout.
       resumeConcentration = h('span', { class: 'discret' });
       const barre = h('div', { class: 'barre-concentration' }, h('strong', {}, sp.titre), resumeConcentration,
@@ -792,7 +792,6 @@ export default {
               voix.erreursSuite = 0;
               majInfoVoix();
             }
-            concentration(true);
             courant = creerExercices(sp, zoneTravail, {
               voix: () => (voixPossible && reglagesUtilisateur().voixLecons && voix.spc ? { spc: voix.spc } : null),
               surVoix: ({ depasse }) => { if (depasse > 0.5 && !voix.limite) { voix.limite = true; majInfoVoix(); } },
@@ -809,6 +808,8 @@ export default {
               // volume d'entraînement, pas pour le niveau.
               surExercice: async (res, ex) => {
                 n += 1;
+                // 0.49 : à la première réponse, l'en-tête se replie (mode concentration).
+                if (n === 1) concentration(true);
                 if (!res.aide) await avancerRemediation(res.juste);
                 if (res.voix && voix.spc) {
                   voix.erreursSuite = res.juste ? 0 : voix.erreursSuite + 1;

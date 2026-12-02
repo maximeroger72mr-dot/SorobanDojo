@@ -1954,7 +1954,7 @@ sauvegarde. Tous les points retenus sont corrigés :
   3. mini-feuille de 5 colonnes à 90 % du temps, puis une relecture courte ; bilan : fautes détectées,
      manquées, bonnes réponses changées à tort, effet net de la relecture.
   Plus de lecture la fois suivante si les erreurs de lecture dominent ; niveau repris d'une séance à l'autre.
-- **Écran d'exercice allégé** : mode concentration (dès le premier calcul, l'en-tête se replie en une ligne :
+- **Écran d'exercice allégé** : mode concentration (dès la première réponse, l'en-tête se replie en une ligne :
   la leçon, l'entraînement en %, « Tout afficher » ou Échap) : l'énoncé commence à 118 px au lieu de 321 (1280 ×
   800) ; jauge en clair (un pourcentage, 100 % : mini-test ; le détail au survol) ; phases en mots simples
   (« colonnes plus longues », « 3 colonnes plus simples, avec le doigté ») ; chiffres plus gros en exercice
