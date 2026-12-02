@@ -38,6 +38,7 @@ import { evaluer } from './maitrise.js';
 import {
   genererMultiplication, genererDivision, aideDivision, genererPlacement, genererPlacementDecimal,
   genererColonneDecimale, genererMultiplicationDecimaleSimple, genererDivisionDecimaleExacte, genererDivisionDecimale, genererMultiplicationDecimale, genererMarche, avecZeroFinal } from './multiplication.js';
+import { alea } from './hasard.js';
 
 const DIRECT = famille('direct');
 const PETIT = famille('petit');
@@ -685,8 +686,8 @@ export function objectifLecon(sp) {
  */
 function produitTable(memoire) {
   for (;;) {
-    const a = Math.random() < 0.05 ? 0 : 1 + Math.floor(Math.random() * 9);
-    const b = 1 + Math.floor(Math.random() * 9);
+    const a = alea() < 0.05 ? 0 : 1 + Math.floor(alea() * 9);
+    const b = 1 + Math.floor(alea() * 9);
     const cle = `${a}x${b}`;
     if (memoire.signatures.includes(cle)) continue;
     memoire.signatures.push(cle);
@@ -701,10 +702,10 @@ function produitTable(memoire) {
  */
 export function genererNegatif(chiffres, lignes) {
   const k = 10 ** chiffres;
-  const nombre = () => 10 ** (chiffres - 1) + Math.floor(Math.random() * (k - 10 ** (chiffres - 1)));
+  const nombre = () => 10 ** (chiffres - 1) + Math.floor(alea() * (k - 10 ** (chiffres - 1)));
   for (;;) {
     const l = [{ op: '+', n: nombre() }];
-    for (let i = 1; i < lignes; i++) l.push({ op: Math.random() < 0.7 ? '-' : '+', n: nombre() });
+    for (let i = 1; i < lignes; i++) l.push({ op: alea() < 0.7 ? '-' : '+', n: nombre() });
     let v = 0;
     const sous = l.map((x) => (v = x.op === '+' ? v + x.n : v - x.n));
     const r = sous.at(-1);
@@ -724,7 +725,7 @@ export function genererNegatif(chiffres, lignes) {
 export function genererPhoto(chiffres, duree, memoire) {
   for (let essai = 0; ; essai++) {
     const min = chiffres === 1 ? 1 : 10 ** (chiffres - 1);
-    const n = min + Math.floor(Math.random() * (10 ** chiffres - min));
+    const n = min + Math.floor(alea() * (10 ** chiffres - min));
     if (essai < 50 && memoire?.resultats.includes(n)) continue;
     if (memoire) { memoire.resultats.push(n); if (memoire.resultats.length > memoire.taille) memoire.resultats.shift(); }
     return { type: 'photo', n, chiffres, resultat: n, flash: { duree, photo: true } };
@@ -739,16 +740,16 @@ const NOMS_TIGES = ['unités', 'dizaines', 'centaines'];
  * rang (mini-test), moitié-moitié.
  */
 export function genererLecture(rang, memoire) {
-  const pose = rang === undefined ? Math.random() < 0.5 : rang < 20 ? false : rang < 30 ? true : Math.random() < 1 / 3;
+  const pose = rang === undefined ? alea() < 0.5 : rang < 20 ? false : rang < 30 ? true : alea() < 1 / 3;
   for (let essai = 0; ; essai++) {
-    const chiffres = 1 + Math.floor(Math.random() * 3);
+    const chiffres = 1 + Math.floor(alea() * 3);
     const min = chiffres === 1 ? 0 : 10 ** (chiffres - 1);
-    const n = min + Math.floor(Math.random() * (10 ** chiffres - min));
+    const n = min + Math.floor(alea() * (10 ** chiffres - min));
     if (pose && n < 10) continue; // poser 1 chiffre : la question serait évidente
     if (essai < 50 && memoire?.resultats.includes(n)) continue;
     if (memoire) { memoire.resultats.push(n); if (memoire.resultats.length > memoire.taille) memoire.resultats.shift(); }
     if (!pose) return { type: 'lire', n, resultat: n };
-    const t = Math.floor(Math.random() * String(n).length);
+    const t = Math.floor(alea() * String(n).length);
     const chiffre = Number(String(n).at(-1 - t));
     return { type: 'poser', n, tige: t, nomTige: NOMS_TIGES[t], resultat: chiffre };
   }
@@ -757,7 +758,7 @@ export function genererLecture(rang, memoire) {
 /** Paire qui fait 5 ou 10 : « 3 et ? font 5 ». Jamais deux fois de suite le même nombre. */
 export function genererComplement(cible, memoire) {
   for (;;) {
-    const a = 1 + Math.floor(Math.random() * (cible - 1));
+    const a = 1 + Math.floor(alea() * (cible - 1));
     if (memoire && memoire.resultats.at(-1) === a) continue;
     memoire?.resultats.push(a);
     if (memoire && memoire.resultats.length > memoire.taille) memoire.resultats.shift();
@@ -794,21 +795,21 @@ export function genererExercice(sp, poids = {}, ctx = {}) {
 }
 
 function genererExerciceBrut(sp, poids = {}, ctx = {}) {
-  const alterner = (k) => (/et \d chiffres/.test(sp.titre) && Math.random() < 0.5 ? k + 1 : k);
-  const entre = (a, b) => (b && Math.random() < 0.5 ? b : a);
-  if (sp.type === 'placement' && sp.formes) { const [op, x, y] = sp.formes[Math.floor(Math.random() * sp.formes.length)]; return genererPlacement(op, 1, [x, y]); }
-  if (sp.type === 'placement') return sp.op === 'muldec' ? genererPlacementDecimal() : genererPlacement(sp.op, 1 + Math.floor(Math.random() * 3));
+  const alterner = (k) => (/et \d chiffres/.test(sp.titre) && alea() < 0.5 ? k + 1 : k);
+  const entre = (a, b) => (b && alea() < 0.5 ? b : a);
+  if (sp.type === 'placement' && sp.formes) { const [op, x, y] = sp.formes[Math.floor(alea() * sp.formes.length)]; return genererPlacement(op, 1, [x, y]); }
+  if (sp.type === 'placement') return sp.op === 'muldec' ? genererPlacementDecimal() : genererPlacement(sp.op, 1 + Math.floor(alea() * 3));
   if (sp.type === 'table') return produitTable(memoireDe(sp.id));
   if (sp.type === 'addsubdec') return genererColonneDecimale(5, 4, 2);
   if (sp.type === 'muldec') return genererMultiplicationDecimaleSimple(2, entre(1, 2));
   if (sp.type === 'divdec') return genererDivisionDecimaleExacte(entre(1, 2), 2);
   if (sp.type === 'divarrondi') return genererDivisionDecimale(entre(1, 2), 2, 3);
   // Arrondi à l'unité (montants) : une multiplication sur deux, une division sur deux.
-  if (sp.type === 'arrondiunite') return Math.random() < 0.5 ? genererMultiplicationDecimale(3, 2, 0) : genererDivisionDecimale(2, 3, 0);
+  if (sp.type === 'arrondiunite') return alea() < 0.5 ? genererMultiplicationDecimale(3, 2, 0) : genererDivisionDecimale(2, 3, 0);
   // Piste anzan : × et ÷ de tête (ex.mental : soroban rangé, pas de mode « mains sur le soroban »).
   if (sp.mental && (sp.type === 'mul' || sp.type === 'div')) {
     if (sp.formes) {
-      const [x, y] = sp.formes[Math.floor(Math.random() * sp.formes.length)];
+      const [x, y] = sp.formes[Math.floor(alea() * sp.formes.length)];
       return { ...(sp.type === 'mul' ? genererMultiplication(x, y) : genererDivision(x, y)), mental: true };
     }
     return { ...(sp.type === 'mul' ? genererMultiplication(sp.m, sp.n) : genererDivision(sp.nd, alterner(sp.nq))), mental: true };
@@ -817,7 +818,7 @@ function genererExerciceBrut(sp, poids = {}, ctx = {}) {
   if (sp.marche) return genererMarche(sp.marche);
   // Leçons à plusieurs découpages (`formes`) : chaque forme du sujet d'examen, tirée à égalité ;
   // `zerosFinaux` : part des problèmes dont un facteur (ou le diviseur, ou le quotient) finit par 0.
-  const forme = () => sp.formes[Math.floor(Math.random() * sp.formes.length)];
+  const forme = () => sp.formes[Math.floor(alea() * sp.formes.length)];
   if (sp.type === 'mul' && sp.formes) { const [m, n] = forme(); return avecZeroFinal(genererMultiplication(m, n), sp.zerosFinaux); }
   if (sp.type === 'mul') return sp.mMax ? genererMultiplication(entre(sp.m, sp.mMax), sp.n, sp.zeros) : genererMultiplication(alterner(sp.m), sp.n);
   if (sp.type === 'div') {
@@ -825,7 +826,7 @@ function genererExerciceBrut(sp, poids = {}, ctx = {}) {
     const tirer = () => (sp.formes ? avecZeroFinal(genererDivision(...forme()), sp.zerosFinaux) : genererDivision(sp.nd, alterner(sp.nq)));
     if (!sp.corrections) return tirer();
     // Leçon d'estimation : 2 fois sur 3, une division dont l'estimation demande une correction.
-    const voulue = Math.random() < 2 / 3;
+    const voulue = alea() < 2 / 3;
     for (let i = 0; i < 200; i++) {
       const ex = tirer();
       const corrige = aideDivision(ex.a, ex.b).etapes.some((e) => e.essais.length > 1);

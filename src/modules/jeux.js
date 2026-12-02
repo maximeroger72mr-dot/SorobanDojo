@@ -21,9 +21,10 @@ import { Soroban } from '../core/soroban.js';
 import { SorobanVue } from '../ui/sorobanVue.js';
 import { creerSerie, listeErreurs } from '../ui/serie.js';
 import { h, raccourcis, formaterDuree, formaterNombre, remplir } from '../ui/dom.js';
+import { alea } from '../core/hasard.js';
 
-const hasard = (l) => l[Math.floor(Math.random() * l.length)];
-const entier = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const hasard = (l) => l[Math.floor(alea() * l.length)];
+const entier = (a, b) => a + Math.floor(alea() * (b - a + 1));
 const NOMS_REGLES = { direct: 'Direct', petit: 'Petit ami', grand: 'Grand ami', mixte: 'Combiné' };
 
 export const JEUX = [
@@ -99,7 +100,7 @@ export default {
       function nouvelle() {
         for (let k = 0; k < 500; k++) {
           const v = entier(0, 19);
-          const op = Math.random() < 0.5 ? '+' : '-';
+          const op = alea() < 0.5 ? '+' : '-';
           const n = entier(1, 9);
           const a = analyserOperation(v, op, n, 3);
           if (!a || !a.motifs.length) continue;

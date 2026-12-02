@@ -12,6 +12,7 @@ import { creerFeuille } from '../ui/feuille.js';
 import { ouvrirExplication } from '../ui/explication.js';
 import { h, formaterDuree, formaterPourcent, remplir } from '../ui/dom.js';
 import { tempsParUnite, mediane, SURCOUT_FEUILLE_S } from '../core/maitrise.js';
+import { alea } from '../core/hasard.js';
 
 /** Temps médian par produit des réponses justes (mesure du bloc de vitesse, 0.38). */
 function tempsMedian(b, feuille) {
@@ -94,13 +95,13 @@ export default {
         return reserve.tirer();
       }
       // Divisions avec reste : en feuille seulement (deux cases : quotient et reste).
-      if (type === 'div' && reglages.mode === 'feuille' && Math.random() < reglages.partRestes) return genererDivisionReste(x, y);
-      if (Math.random() < reglages.partArrondis) {
-        const d = reglages.rang === 'unite' || (reglages.rang === 'deux' && Math.random() < 0.5) ? 0 : 3;
+      if (type === 'div' && reglages.mode === 'feuille' && alea() < reglages.partRestes) return genererDivisionReste(x, y);
+      if (alea() < reglages.partArrondis) {
+        const d = reglages.rang === 'unite' || (reglages.rang === 'deux' && alea() < 0.5) ? 0 : 3;
         return type === 'mul' ? genererMultiplicationDecimale(Math.max(2, x), Math.max(2, y), d) : genererDivisionDecimale(Math.max(2, x), Math.max(2, y), d);
       }
       // Un zéro intérieur demande au moins 3 chiffres (premier facteur, ou quotient).
-      const zeros = Math.random() < reglages.partZeros;
+      const zeros = alea() < reglages.partZeros;
       return type === 'mul' ? genererMultiplication(zeros ? Math.max(3, x) : x, y, zeros) : genererDivision(x, zeros ? Math.max(3, y) : y, zeros);
     };
 

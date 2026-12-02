@@ -24,6 +24,7 @@ import { questionDoigte } from '../ui/doigte.js';
 import { creerSerie, listeErreurs } from '../ui/serie.js';
 import { creerPlacement } from '../ui/placement.js';
 import { h, formaterDuree, remplir } from '../ui/dom.js';
+import { alea } from '../core/hasard.js';
 
 /** Premiers essais d'une série (juste, temps par unité), pour l'historique de la leçon. */
 function essaisLecon(resultats) {
@@ -127,7 +128,7 @@ export default {
           serie.detruire();
           serie = null;
           const message = await apresBilan(bilan);
-          const doigte = sp && Math.random() < 0.3 ? questionDoigte(app, sp) : null;
+          const doigte = sp && alea() < 0.3 ? questionDoigte(app, sp) : null;
           el.append(h('div', { class: 'carte bilan' },
             h('div', { class: 'grand' }, `${bilan.justes} / ${bilan.total}`),
             h('p', {}, `Temps : ${formaterDuree(bilan.dureeMs)} · ${formaterDuree(bilan.dureeMs / bilan.total)} par calcul`),
@@ -192,7 +193,7 @@ export default {
      */
     function melange(sps) {
       const ordre = Array.from({ length: calculsMelange(sps.length) }, (_, i) => sps[i % sps.length]);
-      for (let i = ordre.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ordre[i], ordre[j]] = [ordre[j], ordre[i]]; }
+      for (let i = ordre.length - 1; i > 0; i--) { const j = Math.floor(alea() * (i + 1)); [ordre[i], ordre[j]] = [ordre[j], ordre[i]]; }
       let k = 0;
       lancerSerie({
         titre: 'Révision mélangée',

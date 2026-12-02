@@ -1,8 +1,10 @@
 /** Générateurs aléatoires partagés par les exercices. */
 
+import { alea } from './hasard.js';
+
 /** Entier aléatoire entre min et max inclus. */
 export function entier(min, max) {
-  return min + Math.floor(Math.random() * (max - min + 1));
+  return min + Math.floor(alea() * (max - min + 1));
 }
 
 /**

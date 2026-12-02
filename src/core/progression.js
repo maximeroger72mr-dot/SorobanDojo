@@ -34,6 +34,7 @@ import { exporter, lireExport, fusionner } from './sauvegarde.js';
 import { VERSION_APPLI, comparerVersions } from './version.js';
 import { SOUS_PALIERS, PALIERS, chiffresColonne, evaluerLecon, familleLecon } from './curriculum.js';
 import { apresFeuilleMarche } from './marches.js';
+import { alea } from './hasard.js';
 
 const VERSION = 2;
 const CLE_LOCALE = 'soroban-progression';
@@ -133,7 +134,7 @@ function rattraperLecons(d) {
 const FORMES = {
   sessions: 'liste', records: 'dico', motifs: 'dico', paliers: 'dico', reglages: 'dico', avis: 'liste', stats: 'dico', succes: 'dico',
   tables: 'dico', memoTables: 'dico', drills: 'dico', erreursColonnes: 'liste', volume: 'dico', vitesseFamilles: 'dico', feuilles: 'liste',
-  rythmes: 'liste', planches: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste',
+  rythmes: 'liste', planches: 'liste', lecture: 'liste', verifications: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste',
 };
 const estDico = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 export function reparer(lu) {
@@ -716,7 +717,7 @@ export async function memoriserDureePhoto(id, s) {
 export const FLASH_RATES_MAX = 20;
 export const flashRates = () => donnees.flashRates ?? [];
 export async function noterFlashRate(q) {
-  donnees.flashRates = [...flashRates(), { id: `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`, date: aujourdhui(), ...q }].slice(-FLASH_RATES_MAX);
+  donnees.flashRates = [...flashRates(), { id: `${Date.now().toString(36)}${Math.floor(alea() * 1e4)}`, date: aujourdhui(), ...q }].slice(-FLASH_RATES_MAX);
   await sauver();
 }
 export async function retirerFlashRate(id) {
@@ -726,9 +727,12 @@ export async function retirerFlashRate(id) {
 }
 
 /** 0.42.1 : mini-test raté (voir parcours.leconBloquee). */
-export async function noterEchecTest(id, essai = null) {
+export async function noterEchecTest(id, essai = null, remediation = null) {
   const e = palier(id);
   e.echecsTest = (e.echecsTest ?? 0) + 1;
+  // 0.49 : échecs de JUSTESSE comptés à part (repli : remédiation, dette de justesse, core/remediation.js).
+  if (essai && essai.justesOk === false) e.echecsJustesse = (e.echecsJustesse ?? 0) + 1;
+  if (remediation) e.remediation = remediation;
   // 0.43 : les 5 derniers essais ratés (temps médian, seuil) pour montrer la tendance.
   if (essai) { e.essaisTest = [...(e.essaisTest ?? []), { date: aujourdhui(), temps: essai.temps ?? null, seuil: essai.seuil ?? null, lent: !!essai.lent }].slice(-5); }
   await sauver();
@@ -877,6 +881,40 @@ export async function validerAvecDette(id, avecRevision = true) {
   }
   e.fluidite = aujourdhui();
   e.detteVitesse = aujourdhui();
+  await sauver();
+}
+
+/** 0.49 : erreur de lecture du résultat (soroban juste, nombre tapé faux ; voir core/lectureResultat.js). */
+export async function noterErreurLecture(type, source = 'auto') {
+  const l = (donnees.lecture ??= []);
+  l.push({ date: aujourdhui(), type, source });
+  if (l.length > 200) l.splice(0, l.length - 200);
+  await sauver();
+}
+
+/** 0.49 : bilan d'une séance de vérification (見直し) : lecture, détection, relecture (les 60 dernières). */
+export async function noterVerification(v) {
+  const l = (donnees.verifications ??= []);
+  l.push(v);
+  if (l.length > 60) l.splice(0, l.length - 60);
+  await sauver();
+}
+
+/** 0.49 : remédiation en cours d'une leçon (voir core/remediation.js). */
+export async function noterRemediation(id, rem) {
+  palier(id).remediation = rem;
+  await sauver();
+}
+
+/** 0.49 : leçon de format validée avec une dette de JUSTESSE (rattrapage jusqu'à l'argent ensuite). */
+export async function validerAvecDetteJustesse(id, avecRevision = true) {
+  const e = palier(id);
+  if (!e.valide) {
+    e.valide = aujourdhui();
+    e.carte = avecRevision ? nouvelleCarte(aujourdhui()) : null;
+  }
+  e.detteJustesse = aujourdhui();
+  delete e.remediation;
   await sauver();
 }
 

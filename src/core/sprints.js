@@ -14,6 +14,7 @@
  */
 
 import { entier } from './aleatoire.js';
+import { alea } from './hasard.js';
 
 const fr = (n, o) => n.toLocaleString('fr-FR', o);
 
@@ -23,7 +24,7 @@ export function tirerReste(precedent = null) {
     const b = entier(2, 9);
     const q = entier(1, 9);
     // Un reste nul une fois sur six seulement : c'est le reste qu'on entraîne.
-    const r = Math.random() < 1 / 6 ? 0 : entier(1, b - 1);
+    const r = alea() < 1 / 6 ? 0 : entier(1, b - 1);
     const a = b * q + r;
     if (precedent && precedent.a === a && precedent.b === b) continue;
     return { a, b, q, r, texte: `${a} ÷ ${b}`, attendu: `${q}${r}`, correction: `${b} × ${q} = ${b * q}, reste ${r}` };
@@ -43,7 +44,7 @@ export function tirerComplement(chiffres, precedent = null) {
     const v = entier(k === 1 ? 1 : 10 ** (k - 1), 10 ** k - 1);
     // Un résultat finissant par 0 change la règle (le « 10 » se prend sur le dernier chiffre non nul) :
     // gardé, mais rare.
-    if (v % 10 === 0 && Math.random() < 0.8) continue;
+    if (v % 10 === 0 && alea() < 0.8) continue;
     if (precedent && precedent.v === v) continue;
     const affiche = 10 ** chiffres - v;
     return { chiffres, v, affiche, resultat: -v,
@@ -60,10 +61,10 @@ export const complementJuste = (q, reponse) => reponse !== null && Math.abs(repo
  */
 export function tirerArrondi(precedent = null) {
   for (;;) {
-    const rang = Math.random() < 0.5 ? 3 : 0;
+    const rang = alea() < 0.5 ? 3 : 0;
     const d = rang + entier(1, 2);
     let N = entier(10 ** d, 10 ** (d + entier(1, 3)) - 1);
-    if (Math.random() < 0.25) {
+    if (alea() < 0.25) {
       // Retenue : le chiffre du rang vaut 9, le suivant 5 ou plus.
       const coupe = 10 ** (d - rang);
       N = (Math.floor(N / coupe / 10) * 10 + 9) * coupe + entier(5, 9) * (coupe / 10) + (coupe >= 100 ? entier(0, 9) : 0);
@@ -88,7 +89,7 @@ export const arrondiJuste = (q, reponse) => reponse !== null && Math.round(repon
 export function tirerGrandNombre(chiffres, precedent = null) {
   for (;;) {
     let n = entier(10 ** (chiffres - 1), 10 ** chiffres - 1);
-    if (chiffres >= 4 && Math.random() < 1 / 3) {
+    if (chiffres >= 4 && alea() < 1 / 3) {
       const s = String(n).split('');
       s[entier(1, chiffres - 2)] = '0';
       n = Number(s.join(''));

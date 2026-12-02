@@ -31,6 +31,8 @@ import { nomMotif, diagnosticPincee, gesteMotif } from '../core/motifs.js';
 import { gesteTravaillable } from '../core/colonneGeste.js';
 import { ajouterJours, MELANGE_MAX, calculsMelange, ordreRevisions } from '../core/revision.js';
 import { prochainSousPalier, prochainAnzan, testOuvertLecon } from './lecons.js';
+import { JOURS_VERIFICATION } from '../core/minaoshi.js';
+import { lectureRecente } from '../core/lectureResultat.js';
 import { decisionDuJour, motDuProf, gestesLecon, derniereLecon, leconsSousArgent } from '../core/prof.js';
 import { exercicesBloc, jourVitesse, gesteDuJour, gesteExercice } from '../core/blocs.js';
 import { hakariActif, partieDuJour, calculsHakari, NOMS_PARTIES } from '../core/hakari.js';
@@ -160,6 +162,18 @@ export function plan(d, debut, seance0 = null) {
         : `${dues.length} leçon${dues.length > 1 ? 's' : ''} à revoir (10 calculs)`,
       pourquoi: 'Revoir une leçon juste avant de l\'oublier la fixe pour longtemps ; mélangées, il faut choisir le bon geste, comme en vrai.',
       aller: melangeables.length > 1 ? ['revisions', { melange: true }] : ['revisions'] });
+  }
+
+  // ---- 2 bis. 0.49 : Vérification (見直し), le mercredi et le samedi : lire vite et juste son soroban,
+  //         repérer un résultat faux sans refaire la colonne, relire une feuille sous le chrono.
+  const verifFaite = fait((s) => s.module === 'minaoshi');
+  if ((JOURS_VERIFICATION.includes(new Date(`${date}T12:00`).getDay()) && estValide(d, 'p1-4')) || verifFaite) {
+    const mv = Math.min(9, Math.max(4, Math.round(objectif * 0.35)));
+    const lect = lectureRecente(d.lecture ?? [], date).total;
+    essentiel.push({ titre: 'Vérification (見直し)', minutes: mv, verification: true, fait: verifFaite,
+      detail: verifFaite ? 'faite' : `lecture éclair du soroban, juste ou faux chronométré${mv >= 7 ? ', mini-feuille avec relecture' : ''}${lect >= 3 ? ` (${lect} erreurs de lecture ces 2 semaines : la lecture prend plus de place)` : ''}`,
+      pourquoi: 'En examen, on n\'a pas le temps de refaire une colonne : il faut lire juste son soroban et repérer vite un résultat suspect. Deux fois par semaine.',
+      aller: ['minaoshi', { minutes: mv }] });
   }
 
   // ---- 3. La leçon (ou l'examen blanc, du vendredi au dimanche). Une leçon passée en or ouvre la
@@ -607,7 +621,7 @@ export function plan(d, debut, seance0 = null) {
       } else reportes.push(it);
       continue;
     }
-    if (it.fait || i === 0 || anzanGarde || it.examen || it.garder || it.minutes <= reste) { garde.push(it); cumul += it.minutes; continue; } // un point fait garde son temps : il ne libère pas de place
+    if (it.fait || i === 0 || anzanGarde || it.examen || it.garder || it.verification || it.minutes <= reste) { garde.push(it); cumul += it.minutes; continue; } // un point fait garde son temps : il ne libère pas de place
     if (it.decision && reste >= 3) {
       garde.push({ ...it, minutes: reste, detail: `${it.detailCourt ?? it.detail} (${reste} min aujourd'hui, la suite demain si besoin)` });
       cumul += reste;
@@ -617,7 +631,7 @@ export function plan(d, debut, seance0 = null) {
   }
   // Les 5 blocs de la séance : chaque point appartient à l'un d'eux (dans cet ordre).
   for (const it of garde) {
-    it.blocSeance = it.titre === 'Échauffement' ? 'echauffement' : ['À revoir', 'Révision'].includes(it.titre) || it.rattrapage ? 'revision'
+    it.blocSeance = it.titre === 'Échauffement' ? 'echauffement' : ['À revoir', 'Révision'].includes(it.titre) || it.rattrapage || it.verification ? 'revision'
       : it.examen || it.garder || it.decision || (decision.type === 'automatiser' && exclus.includes(it.id)) ? 'lecon' : it === itemAnzan ? 'anzan' : 'volume';
   }
   // 0.47 : séance en cours : un point prévu au début qui n'est plus proposé (la leçon validée

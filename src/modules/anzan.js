@@ -31,6 +31,7 @@ import { GRADES_FLASH, QUESTIONS_GRADE_FLASH, JUSTES_GRADE_FLASH, JUSTES_PRESQUE
 import { nombreEnMots } from '../core/motsNombre.js';
 import { cadencer, afficherNombreFlash, masquerNombreFlash, decompteFlash, PROFILS_VITESSE, periodesProfil, dureeImage, ecranTropLent } from '../ui/cadence.js';
 import { h, raccourcis, formaterNombre, formaterPourcent, remplir } from '../ui/dom.js';
+import { alea } from '../core/hasard.js';
 
 /** Vitesse automatique : après chaque réponse, la durée par nombre change de ce facteur. */
 const PLUS_VITE = 0.95;
@@ -253,7 +254,7 @@ export default {
         mouches.forEach((m) => { m.vivante = false; m.anim?.cancel(); m.el.remove(); });
         mouches = [];
         if (!oui || !r.distractVisuel) return;
-        const hasard = (a, b) => a + Math.random() * (b - a);
+        const hasard = (a, b) => a + alea() * (b - a);
         mouches = ['rond', 'carre', 'triangle', 'rond', 'carre', 'rond', 'triangle'].map((forme) => {
           const m = { el: h('span', { class: `mouche mouche-${forme}` }), x: hasard(5, 95), y: hasard(5, 95), vivante: true, anim: null };
           eclats.append(m.el);
@@ -274,7 +275,7 @@ export default {
       const parasite = (n) => {
         if (!r.distractVoix) return;
         let x = n;
-        while (x === n) x = Math.floor(Math.random() * (10 ** r.chiffres - 1)) + 1;
+        while (x === n) x = Math.floor(alea() * (10 ** r.chiffres - 1)) + 1;
         taire();
         parler(nombreEnMots(x), { debit: Math.min(1.6, Math.max(0.9, 1.3 / r.duree)) });
       };

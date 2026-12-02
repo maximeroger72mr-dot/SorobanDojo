@@ -10,8 +10,10 @@
  * Exercices de type 'quotidien' : { texte: string[], resultat, decimales, astuce, unites }.
  */
 
-const entier = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-const hasard = (l) => l[Math.floor(Math.random() * l.length)];
+import { alea } from './hasard.js';
+
+const entier = (a, b) => a + Math.floor(alea() * (b - a + 1));
+const hasard = (l) => l[Math.floor(alea() * l.length)];
 const euros = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const chiffres = (c) => String(c).length;
 
@@ -33,7 +35,7 @@ const ARTICLES = [
 /** Ticket de caisse : 4 à 7 articles à additionner. */
 export function ticket() {
   const n = entier(4, 7);
-  const articles = [...ARTICLES].sort(() => Math.random() - 0.5).slice(0, n);
+  const articles = [...ARTICLES].sort(() => alea() - 0.5).slice(0, n);
   const cents = articles.map(([, min, max]) => prix(min, max));
   const total = cents.reduce((a, b) => a + b, 0);
   return {
@@ -46,7 +48,7 @@ export function ticket() {
 export function monnaie() {
   const total = prix(120, 9850);
   const billets = [500, 1000, 2000, 5000, 10000].filter((b) => b > total);
-  const paye = Math.random() < 0.75 ? billets[0] : billets[Math.min(1, billets.length - 1)];
+  const paye = alea() < 0.75 ? billets[0] : billets[Math.min(1, billets.length - 1)];
   const rendu = paye - total;
   const palier = Math.ceil(total / 100) * 100;
   const etapes = palier === total || palier === paye ? `de ${euros(total)} à ${euros(paye)} : ${euros(rendu)} €`
@@ -88,7 +90,7 @@ export function pourcentage() {
   // 40 et 60 %, TVA à 10 % et 5,5 %.
   if (sorte === 'tva') {
     const taux = hasard([20, 20, 10, 5.5]);
-    const ht = Math.random() < 0.5 ? entier(2, 60) * 5 : entier(120, 4800) / 10;
+    const ht = alea() < 0.5 ? entier(2, 60) * 5 : entier(120, 4800) / 10;
     const ttc = Math.round(ht * (100 + taux)) / 100;
     const tvaM = Math.round(ht * taux) / 100;
     return {
@@ -98,7 +100,7 @@ export function pourcentage() {
     };
   }
   const p = hasard([10, 20, 25, 50, 5, 15, 30, 75, 40, 60, 12.5]);
-  const x = Math.random() < 0.5 ? entier(1, 25) * 20 : p === 12.5 ? entier(2, 60) * 8 : entier(12, 480);
+  const x = alea() < 0.5 ? entier(1, 25) * 20 : p === 12.5 ? entier(2, 60) * 8 : entier(12, 480);
   const part = (x * p) / 100;
   if (sorte === 'remise') {
     return {

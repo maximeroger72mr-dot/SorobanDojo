@@ -36,6 +36,7 @@
 import { entier } from './aleatoire.js';
 import { facteur, genererMultiplicationDecimale, genererDivisionDecimale } from './multiplication.js';
 import { genererDenpyo } from './denpyo.js';
+import { alea } from './hasard.js';
 
 /** Problèmes mêlant additions et soustractions dans les sujets modèles : 3, 5, 7 et 9. */
 export const MIXTES = [2, 4, 6, 8];
@@ -267,7 +268,7 @@ export function arrondiDuProbleme(f, i) {
  * sont des entiers au résultat exact. Les facteurs peuvent finir par 0, comme à l'examen.
  */
 export const PART_DECIMAUX = 0.6;
-const enDecimaux = (arrondi) => arrondi !== null && Math.random() < (arrondi === 0 ? PART_DECIMAUX : 0.5);
+const enDecimaux = (arrondi) => arrondi !== null && alea() < (arrondi === 0 ? PART_DECIMAUX : 0.5);
 /** 0.47 : un problème « à décimaux » a au moins un opérande à virgule (sujets modèles : jamais deux entiers arrondis). */
 const aVirgule = (gen) => { let p = gen(); for (let k = 0; k < 30 && !(p.virgules ?? []).some((v) => v > 0); k++) p = gen(); return p; };
 
@@ -296,7 +297,7 @@ export function genererMulGrade(f, arrondi = null, decimal = null) {
 export function genererDivGrade(f, arrondi = null, decimal = null) {
   const [x, y] = decouper(f.total, f.court);
   // diviseur et quotient : forme imposée par le grade, sinon l'un ou l'autre sens
-  let [nd, nq] = f.formes ? f.formes[entier(0, f.formes.length - 1)] : Math.random() < 0.5 ? [x, y] : [y, x];
+  let [nd, nq] = f.formes ? f.formes[entier(0, f.formes.length - 1)] : alea() < 0.5 ? [x, y] : [y, x];
   if (f.maxDiviseur && nd > f.maxDiviseur) [nd, nq] = [nq, nd];
   // 0.38 : le diviseur garde la longueur du sujet (avant : plafonné à 4 chiffres, faux aux 2e et 1er kyū).
   if (decimal ?? enDecimaux(arrondi)) return aVirgule(() => genererDivisionDecimale(nd, nq, arrondi ?? 3));

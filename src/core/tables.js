@@ -9,6 +9,7 @@
  */
 
 import { entier } from './aleatoire.js';
+import { alea } from './hasard.js';
 
 const melanger = (t) => {
   const r = [...t];
@@ -42,7 +43,7 @@ export function serieTables(liste, exclus = new Set()) {
       if (n < 10 && vus.has(cle)) continue; // 7 × 8 et 8 × 7 : une seule fois
       if (exclus.has(cle)) continue; // 0.45 : à retenir d'abord (sans chrono)
       vus.add(cle);
-      t.push(Math.random() < 0.5 ? exercice(n, i) : exercice(i, n));
+      t.push(alea() < 0.5 ? exercice(n, i) : exercice(i, n));
     }
   }
   return melanger(t);
@@ -50,7 +51,7 @@ export function serieTables(liste, exclus = new Set()) {
 
 /** Table d'un nombre (N × 1 à N × 9) dans le désordre. */
 export function serieTable(n) {
-  return melanger(Array.from({ length: 9 }, (_, i) => (Math.random() < 0.5 ? exercice(n, i + 1) : exercice(i + 1, n))));
+  return melanger(Array.from({ length: 9 }, (_, i) => (alea() < 0.5 ? exercice(n, i + 1) : exercice(i + 1, n))));
 }
 
 /** Seuil du diagnostic : un produit plus lent que 2,5 s (ou raté récemment) est à retravailler. */
@@ -106,10 +107,10 @@ export function produitLent(stats, precedent, exclus = new Set()) {
   if (!candidats.length) return produitLent(stats, precedent); // tout est à retenir : on ne filtre plus
   for (;;) {
     const total = candidats.reduce((s, c) => s + c.poids, 0);
-    let x = Math.random() * total;
+    let x = alea() * total;
     const c = candidats.find((k) => (x -= k.poids) < 0) ?? candidats.at(-1);
     if (cleProduit(c.a, c.b) === precedent && candidats.length > 1) continue;
-    return Math.random() < 0.5 ? exercice(c.a, c.b) : exercice(c.b, c.a);
+    return alea() < 0.5 ? exercice(c.a, c.b) : exercice(c.b, c.a);
   }
 }
 
@@ -122,7 +123,7 @@ export const ACHARNEMENT = { produits: 4, lent: 2, rapide: 1.5, suite: 3, retour
 /** Criblage : les 36 produits de base (2 × 2 à 9 × 9, chacun une fois), dans le désordre. */
 export function serieCriblage(exclus = new Set()) {
   const t = [];
-  for (let a = 2; a <= 9; a++) for (let b = a; b <= 9; b++) if (!exclus.has(cleProduit(a, b))) t.push(Math.random() < 0.5 ? exercice(a, b) : exercice(b, a));
+  for (let a = 2; a <= 9; a++) for (let b = a; b <= 9; b++) if (!exclus.has(cleProduit(a, b))) t.push(alea() < 0.5 ? exercice(a, b) : exercice(b, a));
   return melanger(t);
 }
 
@@ -166,7 +167,7 @@ export function creerAcharnement(produits, regles = ACHARNEMENT) {
       if (!file.length) file = melanger(Object.keys(suites).filter((c) => suites[c] < regles.suite));
       courant = file.shift();
       const [a, b] = courant.split('x').map(Number);
-      return Math.random() < 0.5 ? exercice(a, b) : exercice(b, a);
+      return alea() < 0.5 ? exercice(a, b) : exercice(b, a);
     },
     repondre(juste, t) {
       questions += 1;

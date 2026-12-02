@@ -64,6 +64,8 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
   const { SOUS_PALIERS, sousPalier, fluxEquilibre, familleLecon, TEST, objectifLecon } = await import(src('core/curriculum.js'));
   const { phasesLecon, etatInitial, phaseCourante, apresColonne, autorisesPhase, gestesVises: gestesViseLecon, enduranceExigee } = await import(src('core/phases.js'));
   const { localiserErreur } = await import(src('core/diagnostic.js'));
+  const rem = await import(src('core/remediation.js'));
+  const { chiffresColonne } = await import(src('core/curriculum.js'));
   const { formatProbleme } = await import(src('core/mesures.js'));
   const { NIVEAUX } = await import(src('core/maitrise.js'));
   const { PREREQUIS } = await import(src('core/parcours.js'));
@@ -147,8 +149,10 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
     const planPh = phasesLecon(sp);
     let etatPh = planPh ? (e0.phase ?? etatInitial(planPh, false, { sansRampe: false })) : null;
     const cascadesOk = estValide(d, 'p5-4');
-    const poids = () => (sp.type === 'anzan' ? pr.poidsAnzan(sp.cibles) : pr.poidsAdaptatifs(sp.type === 'addsub' ? sp.cibles : []));
+    const poids = () => (sp.type === 'anzan' ? pr.poidsAnzan(sp.cibles) : rem.poidsRemediation(pr.etatPalier(sp.id).remediation, pr.poidsAdaptatifs(sp.type === 'addsub' ? sp.cibles : [])));
     const ctxPhase = () => {
+      const fr = rem.formatRemediation(pr.etatPalier(sp.id).remediation);
+      if (fr) return { format: { chiffres: sp.chiffres, ...(sp.chiffresMax ? { chiffresMax: sp.chiffresMax } : {}), lignes: fr.lignes, ...(sp.autorises ? { autorises: autorisesPhase(sp, cascadesOk) } : {}) }, horsFormat: true };
       if (!planPh) return {};
       const ph = phaseCourante(planPh, etatPh);
       return ph.format ? { format: { ...ph.format, autorises: autorisesPhase(sp, cascadesOk) } } : {};
@@ -170,14 +174,16 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
       if (testPossible()) { await enregistrerLot(); ms += await miniTest(sp, poids); continue; }
       if (n > 0 && n % 10 === 0) flux = fluxEquilibre(sp, 10, poids);
       n += 1;
-      const ex0 = flux({ pieges: sp.type === 'addsub', ...ctxPhase() });
-      const ex = planPh ? { ...ex0, phase: phaseCourante(planPh, etatPh).id } : ex0;
+      const ctx = ctxPhase();
+      const ex0 = flux({ pieges: sp.type === 'addsub', ...ctx });
+      const ex = ctx.horsFormat ? { ...ex0, phase: planPh ? 'remediation' : ex0.phase, horsFormat: true } : planPh ? { ...ex0, phase: phaseCourante(planPh, etatPh).id } : ex0;
       verifierExercice(sp, ex);
       const r = repondre(sp, ex);
       ms += r.dureeMs;
       lot.total += 1; lot.justes += r.juste ? 1 : 0; lot.dureeMs += r.dureeMs;
       if (lot.total >= 10) await enregistrerLot();
-      const ref = !planPh || ex.phase === 'reference';
+      const ref = !ex.horsFormat && (!planPh || ex.phase === 'reference');
+      if (rem.remediationEnCours(pr.etatPalier(sp.id))) { await pr.noterRemediation(sp.id, rem.apresColonneRemediation(pr.etatPalier(sp.id).remediation, r.juste, sp)); stats.colonnesRemediation = (stats.colonnesRemediation ?? 0) + 1; }
       const loc = r.juste || r.reponse == null ? null : localiserErreur(ex, r.reponse);
       if (ex.motifs) await pr.noterGestes(r.juste ? ex.motifs : [], loc?.motifs ?? [], r.t, { format: formatProbleme(ex), horsReference: !ref, colonne: r.reponse == null ? null : ex.motifs });
       if (!r.juste && ex.type === 'addsub') await pr.noterErreurColonne(ex);
@@ -193,7 +199,7 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
         etatPh = apresColonne(planPh, etatPh, { juste: r.juste, rapide: r.t <= seuilArgent, erreurVisee, jaugePleine: gestesPleins && enduFaite, versEndurance: gestesPleins && !enduFaite });
         await pr.noterPhaseLecon(sp.id, { etat: etatPh, gestes, reference: ref, endurance: endu });
         await pr.compterRepetition(sp.id, r.juste, ref ? r.t : undefined, formatProbleme(ex));
-      } else await pr.compterRepetition(sp.id, r.juste, r.t, ex.type === 'addsub' ? formatProbleme(ex) : null);
+      } else await pr.compterRepetition(sp.id, r.juste, ref ? r.t : undefined, ex.type === 'addsub' ? formatProbleme(ex) : null);
       if (!['tenir', 'lire', 'complement'].includes(sp.type)) await pr.verifierCoupeFile(sp.id, planPh ? Infinity : sp.repetitions, familleLecon(sp));
       if (test && !testPossible() && testsDuJour(d, sp.id, aujourdhui()) >= MINI_TESTS_PAR_JOUR) break;
     }
@@ -214,7 +220,16 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
     stats.tests = (stats.tests ?? 0) + 1;
     if (v.reussi) await pr.validerPalier(sp.id, !sp.sansRevision);
     else if (valideeAvecDette(pr.etatPalier(sp.id), v)) { await pr.validerAvecDette(sp.id, !sp.sansRevision); stats.dettes = (stats.dettes ?? 0) + 1; }
-    else { stats.testsRates = (stats.testsRates ?? 0) + 1; await pr.noterEchecTest(sp.id, { temps: v.temps, seuil: v.seuil, lent: v.justesOk && !v.vitesseOk }); }
+    else if (rem.valideeAvecDetteJustesse(sp, pr.etatPalier(sp.id), v)) { await pr.validerAvecDetteJustesse(sp.id, !sp.sansRevision); stats.dettesJustesse = (stats.dettesJustesse ?? 0) + 1; }
+    else {
+      stats.testsRates = (stats.testsRates ?? 0) + 1;
+      let r = null;
+      if (!v.justesOk && (pr.etatPalier(sp.id).echecsJustesse ?? 0) + 1 >= rem.ECHECS_AVANT_REMEDIATION) {
+        r = rem.debutRemediation(rem.diagnostiquer(sp, bilan.resultats, { seuil: v.seuil, chiffres: chiffresColonne(sp) }), sp, aujourdhui(), chiffresColonne(sp));
+        stats.remediations = { ...(stats.remediations ?? {}), [r.type]: ((stats.remediations ?? {})[r.type] ?? 0) + 1 };
+      }
+      await pr.noterEchecTest(sp.id, { temps: v.temps, seuil: v.seuil, lent: v.justesOk && !v.vitesseOk, justesOk: v.justesOk }, r);
+    }
     return bilan.dureeMs;
   }
 
@@ -281,6 +296,11 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
       case 'verification': await session({ module: 'verification', mode: p.geste ?? `famille:${p.famille}` }); break;
       case 'defis': await session({ module: 'defis', mode: p.semaine ? 'semaine' : 'echelle', reglages: {} }); break;
       case 'dictee': await session({ module: 'dictee', mode: 'yomiage' }); break;
+      case 'minaoshi': {
+        await session({ module: 'minaoshi', mode: 'seance', reglages: { minutes: p.minutes } });
+        await pr.noterVerification({ date: aujourdhui(), lecture: { justes: 8, total: 10, erreurs: {}, niveau: { duree: 900, chiffres: 6, suite: 0 } }, detection: { justes: 9, total: 12, secondes: 8 }, relecture: null });
+        break;
+      }
       case 'examen': {
         const reussi = tirer(P.justesse);
         await session({ module: 'examen', mode: 'socle', reglages: { format: 'socle' } });

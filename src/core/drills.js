@@ -21,6 +21,7 @@
 
 import { occurrencesColonne } from './generateur.js';
 import { POIDS_GESTE } from './charge.js';
+import { alea } from './hasard.js';
 
 const repeter = (n, fois, op = '+') => Array.from({ length: fois }, () => ({ op, n }));
 const somme = (ops) => ops.reduce((v, o) => (o.op === '+' ? v + o.n : v - o.n), 0);
@@ -44,7 +45,7 @@ export function drillRepetition(n, fois, allerRetour) {
  * chaque tige travaille et qu'aucune ne répète le geste de sa voisine (450 laisse une tige au
  * repos, 444 fait trois fois le même mouvement). 1 à 9 chiffres.
  */
-export function nombreDistinct(chiffres, hasard = Math.random) {
+export function nombreDistinct(chiffres, hasard = alea) {
   const dispo = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   let n = 0;
   for (let i = 0; i < Math.min(9, Math.max(1, chiffres)); i++) n = n * 10 + dispo.splice(Math.floor(hasard() * dispo.length), 1)[0];
@@ -62,7 +63,7 @@ export function nombreDistinct(chiffres, hasard = Math.random) {
  * @param {{ chiffres: number, varie: boolean, etapes: number, forme?: 'aller'|'retour'|'descente', retour?: boolean, nombre?: number|null }} o
  * @param {() => number} [hasard]  source de hasard (tests)
  */
-export function drillPerso({ chiffres = 3, varie = false, etapes = 9, forme = null, retour = true, nombre = null }, hasard = Math.random) {
+export function drillPerso({ chiffres = 3, varie = false, etapes = 9, forme = null, retour = true, nombre = null }, hasard = alea) {
   forme ??= retour ? 'retour' : 'aller';
   const longueurTiree = () => (chiffres > 0 ? chiffres : 3 + Math.floor(hasard() * 7));
   const tirer = () => {

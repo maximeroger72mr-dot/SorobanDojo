@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.48.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.49.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.48 : 330 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.49 : 339 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -14,7 +14,7 @@ d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un secon
 | E-2 « opérandes sans zéro final (< 1 %) » | Abandonné en 0.36, à raison : les sujets modèles en ont 5 à 10 % (× : 2 facteurs sur 40 au 1er kyū, 4 sur 40 au 6e ; ÷ : quotients finissant par 0 au 6e). Le générateur (tirage uniforme) donne 5 à 10 %. `facteurExamen` et `serieMuldiv` n'existent pas, c'est voulu. |
 | Décimaux du 1er au 3e kyū | 0.47 : exactement la moitié des × et des ÷, 5 par groupe de 10, jamais aux deux premières places, au moins un opérande à virgule ; les divisions entières tombent juste (sujets modèles). |
 | Dan Nisshō | 0.48 : 準 seulement jusqu'au 3e dan (shuzan.jp/kentei/dani) ; 準四段 à 準六段 retirés. Le barème Zenkoren, fourni par l'élève, n'a pas pu être recoupé (site injoignable) : inchangé. |
-| D-4 « une planche se reconstruit à l'identique par sa graine » | Non tenu, par choix : le rejeu passe par la mémoire des 20 dernières planches (annexe C). `Math.random` reste utilisé dans `src/core` (93 appels) ; `avecGraine` le remplace le temps d'une génération. Pas de besoin de l'élève à ce jour. |
+| D-4 « une planche se reconstruit à l'identique par sa graine » | 0.49 : tout le hasard passe par `hasard.alea` (aucun `Math.random` ailleurs, un test le vérifie) ; `avecGraine` ne remplace plus `Math.random` pour tout le programme. Les sorties à graine fixe de 196 générateurs sont restées identiques au bit près. Le rejeu d'une planche par sa graine reste possible, pas encore proposé à l'élève. |
 | Notation globale de la section 1 | Historique (0.21.3). |
 
 Conventions de ce document :
@@ -1918,6 +1918,50 @@ sauvegarde. Tous les points retenus sont corrigés :
   par défaut. Reportés : repli de l'élève en échec répété, allègement de l'écran d'exercice, générateur aléatoire
   passé en paramètre, équivalences « ≈ kyū » des médailles mesurées sur des colonnes courtes.
 
+## Version 0.49.0 : repli de l'élève en échec, écran d'exercice allégé, vérification (見直し)
+
+- **Repli de l'élève en échec de JUSTESSE** (`core/remediation.js`). L'échec de vitesse avait sa dette (0.47) ;
+  l'échec de justesse ne changeait rien (mêmes colonnes, même test). Désormais :
+  - au 2e échec de justesse (puis à chaque échec), **diagnostic** du mini-test raté : un geste dans la moitié
+    au moins des colonnes fausses (localisé, ou le plus dur de la colonne) → « geste » ; réponses rapides (85 %
+    du seuil au plus) → « précision » ; colonnes de 15 chiffres et plus → « longueur » ; sinon « précision » ;
+  - **remédiation** avant le mini-test suivant, d'environ 5 minutes (le nombre de colonnes suit leur longueur :
+    20 colonnes courtes, 5 colonnes de 10 lignes à 6 chiffres) et plafonnée à 3 fois cette durée : geste six
+    fois plus fréquent ; colonnes raccourcies de 2 lignes qui regagnent une ligne toutes les 3 justes de suite ;
+    colonnes justes d'affilée en relisant (10 courtes, 3 longues). Colonnes hors format : ni médaille, ni
+    colonne de référence. Le mini-test attend la fin de la remédiation ;
+  - **dette de justesse** (choix de l'élève : 85 %) pour les leçons de FORMAT seulement (aucun geste nouveau :
+    révision générale, endurance, colonnes longues, × ÷ au format d'examen) : au 5e échec de justesse, si les 30
+    dernières colonnes d'entraînement sont justes à 85 %, la leçon est validée et revient en rattrapage jusqu'à
+    l'argent. Au mini-test, 85 % vaut déjà la réussite (13 sur 15 = 87 %) : c'est donc l'entraînement qui compte.
+  - Simulation ciblée (6 profils en difficulté × 2 graines × 90 jours) : 20 à 50 % de mini-tests ratés en moins
+    (un test ne se repasse plus aussitôt), aucune anomalie ; mais la durée des blocages ne baisse pas (elle
+    s'allonge pour les élèves moyens sur « 5 et 6 chiffres, 10 lignes »), et aucune dette de justesse : l'élève
+    simulé ne progresse que par le volume (le simulateur ne sait pas représenter l'effet d'un travail ciblé), et
+    il plafonne vers 70 % de colonnes justes à ce format, où les passages se faisaient surtout « à la chance ».
+    À recalibrer sur des données réelles.
+- **Erreurs de lecture du résultat** (`core/lectureResultat.js`) : deux chiffres voisins inversés, un zéro sauté
+  ou ajouté : aucun geste ne l'explique ; la colonne n'accuse aucun geste et l'erreur compte comme erreur de
+  lecture. Touche « Mon soroban était juste » (L) après une colonne fausse (entraînement, mini-test, révision) :
+  erreur de lecture, erreurs probables de la colonne annulées.
+- **Vérification (見直し)**, le mercredi et le samedi, 4 à 9 minutes (`modules/minaoshi.js`, `core/minaoshi.js`) :
+  le but n'est pas de refaire ses erreurs mais de les DÉTECTER vite en examen :
+  1. lecture éclair : un soroban de 5 à 10 chiffres affiché moins d'une seconde ; pièges de lecture dosés (5 et
+     0, zéros internes, 4 et 9, chiffres répétés) ; affichage qui raccourcit, un chiffre de plus après 3 justes
+     de suite ; chaque erreur classée (céleste, zéro, inversion, longueur) avec la technique de lecture ;
+  2. juste ou faux chronométré (contrôles des unités et de l'ordre de grandeur) : 12 s par colonne au départ,
+     une de moins à chaque bonne réponse (4 au plus court) ;
+  3. mini-feuille de 5 colonnes à 90 % du temps, puis une relecture courte ; bilan : fautes détectées,
+     manquées, bonnes réponses changées à tort, effet net de la relecture.
+  Plus de lecture la fois suivante si les erreurs de lecture dominent ; niveau repris d'une séance à l'autre.
+- **Écran d'exercice allégé** : mode concentration (dès le premier calcul, l'en-tête se replie en une ligne :
+  la leçon, l'entraînement en %, « Tout afficher » ou Échap) : l'énoncé commence à 118 px au lieu de 321 (1280 ×
+  800) ; jauge en clair (un pourcentage, 100 % : mini-test ; le détail au survol) ; phases en mots simples
+  (« colonnes plus longues », « 3 colonnes plus simples, avec le doigté ») ; chiffres plus gros en exercice
+  (2,6 rem, 2,1 rem pour les colonnes longues, quel que soit le thème) ; correction à côté de l'énoncé sur écran
+  large.
+- **Hasard en un seul point d'entrée** (`hasard.alea`), voir le tableau en tête.
+
 ## Annexe D (0.47) — Les seuils et leur statut
 
 SOURCÉ : règlement ou sujets modèles officiels (shuzan.jp). ÉLÈVE : choix de l'élève, après discussion.
@@ -1943,4 +1987,7 @@ CONCEPTION : choix de l'agent, sans source ; à recalibrer sur des données quan
 | Acharnement de mémoire : 1 nouveau par jour, 3 fragiles au plus, écarts 3 → 7, 5 réussites | `MEMO` | ÉLÈVE pour le principe (0.46), CONCEPTION pour les nombres |
 | Chaîne d'anzan : 6 calculs, 5 justes sur 6 dont 3 sans image, −1 après 2 erreurs sur 4 | `CHAINE` | ÉLÈVE pour le principe (0.46), CONCEPTION pour les nombres |
 | Erreur probable : le geste le plus dur d'une colonne fausse non localisée ; −0,15 par colonne juste ; moitié du poids d'une erreur avérée dans le ciblage | `DECROISSANCE_PROBABLE`, `detteEffective` | CONCEPTION (0.48) |
+| Repli : remédiation au 2e échec de justesse ; ~5 min (5 à 20 colonnes), plafond ×3 ; geste ×6 ; −2 lignes, +1 toutes les 3 justes ; 10 (ou 3) justes d'affilée | `remediation.js` | CONCEPTION (0.49) |
+| Dette de justesse : leçons de format, 5e échec de justesse, 85 % sur 30 colonnes d'entraînement | `remediation.js` | ÉLÈVE pour les 85 % (0.49), CONCEPTION pour le reste |
+| Vérification : mercredi et samedi ; lecture 1,2 s au départ, ×0,88 / ×1,2 ; détection 12 s, −1 / +2 ; feuille à 90 % du temps (2,2 s par chiffre) | `minaoshi.js` | ÉLÈVE pour la fréquence (0.49), CONCEPTION pour les nombres |
 | Pièges surpondérés en cours : +1,5 par piège (2 au plus), +2 au geste le moins vu | `generateur.js` | ÉLÈVE pour la liste (0.44), CONCEPTION pour les poids |

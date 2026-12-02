@@ -14,6 +14,7 @@
  */
 
 import { entier } from './aleatoire.js';
+import { alea } from './hasard.js';
 
 export const cleProduit = (a, b) => `${Math.min(a, b)}x${Math.max(a, b)}`;
 const facteurs = (cle) => cle.split('x').map(Number);
@@ -244,7 +245,7 @@ function melanger(t) {
 /** Une question : le produit dans un sens ou dans l'autre (7 × 8 ou 8 × 7). */
 export function question(cle) {
   const [a, b] = facteurs(cle);
-  const [x, y] = Math.random() < 0.5 ? [a, b] : [b, a];
+  const [x, y] = alea() < 0.5 ? [a, b] : [b, a];
   return { cle, a: x, b: y, resultat: a * b };
 }
 

@@ -20,9 +20,10 @@ import { Soroban, etatDepuisChiffre } from './soroban.js';
 import { calculerGestes, regleAjout, regleRetrait, ErreurCalcul } from './gestes.js';
 import { analyserMotif } from './motifs.js';
 import { entier } from './aleatoire.js';
+import { alea } from './hasard.js';
 
-const hasard = (liste) => liste[Math.floor(Math.random() * liste.length)];
-const melangerListe = (l) => { const x = [...l]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+const hasard = (liste) => liste[Math.floor(alea() * liste.length)];
+const melangerListe = (l) => { const x = [...l]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(alea() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
 const ZERO_A_NEUF = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 export class ErreurGeneration extends Error {}
@@ -58,7 +59,7 @@ export function cleDe(op, c, d) {
 /** Tirage pondéré d'une clé. Poids absent = 1. */
 export function tirerPondere(cles, poids = {}) {
   const total = cles.reduce((s, c) => s + (poids[c] ?? 1), 0);
-  let x = Math.random() * total;
+  let x = alea() * total;
   for (const c of cles) {
     x -= poids[c] ?? 1;
     if (x < 0) return c;
@@ -140,7 +141,7 @@ function essayerCible(cible, chiffres, autorises, cibles, zeros = false) {
     // Seul un emprunt sur la tige la plus à gauche exige un chiffre de plus au départ.
     // Une dizaine au départ, même à 1 chiffre : les gestes restent ceux des unités, mais les
     // colonnes et les résultats varient beaucoup plus (sinon on « reconnaît » les réponses).
-    const tete = (op === '-' && (empruntEnTete || dCible === null)) || (chiffres === 1 && Math.random() < 0.75) ? entier(1, 9) : 0;
+    const tete = (op === '-' && (empruntEnTete || dCible === null)) || (chiffres === 1 && alea() < 0.75) ? entier(1, 9) : 0;
     const depart = Number(`${tete}${chiffresDepart.join('')}`);
     if (depart < departMin) continue;
     const n = Number(chiffresN.join(''));
@@ -150,7 +151,7 @@ function essayerCible(cible, chiffres, autorises, cibles, zeros = false) {
     const a = analyserOperation(depart, op, n, nbTiges);
     if (!a || !respecte(a.motifs, autorises) || !a.motifs.includes(cible)) continue;
     valides += 1;
-    const ex = { depart, op, n, resultat: a.resultat, motifs: a.motifs, score: compter(a.motifs, cibles) + Math.random() * 0.9 };
+    const ex = { depart, op, n, resultat: a.resultat, motifs: a.motifs, score: compter(a.motifs, cibles) + alea() * 0.9 };
     if (!meilleur || ex.score > meilleur.score) meilleur = ex;
   }
   return meilleur;
@@ -424,7 +425,7 @@ export function genererTerme(valeur, { chiffres, autorises = null, cibles = null
     const rond = !zeros && n >= 10 && n % 10 === 0 ? 5 : 0;
     // 0.44 : cours : une ligne qui contient des pièges (au plus 2 comptés) passe légèrement devant.
     const piege = casLimites ? BONUS_PIEGE * Math.min(2, piegesLigne(valeur, op, n, a.motifs)) : 0;
-    const score = (cibles ? (viser ? 1 : 0.3) * scoreEquilibre(a, cibles, poids, chiffres) : 0) + scoreVariete(op, n, precedents, !viser || !cibles) - rond + piege + Math.random() * 3;
+    const score = (cibles ? (viser ? 1 : 0.3) * scoreEquilibre(a, cibles, poids, chiffres) : 0) + scoreVariete(op, n, precedents, !viser || !cibles) - rond + piege + alea() * 3;
     if (!meilleur || score > meilleur.score) meilleur = { op, n, resultat: a.resultat, motifs: a.motifs, score };
   }
   if (!meilleur && identique) return identique;
@@ -450,7 +451,7 @@ export const DIZAINES = [10, 20, 30, 40];
  * deux fois plus que les autres.
  */
 export function planInverses(lignes, partInverse = PART_INVERSE) {
-  const nb = Math.floor(partInverse * (lignes - 1) + Math.random());
+  const nb = Math.floor(partInverse * (lignes - 1) + alea());
   const places = [];
   for (const p of melangerListe([...Array(Math.max(0, lignes - 2)).keys()].map((k) => k + 2))) {
     if (places.length < nb && !places.includes(p - 1) && !places.includes(p + 1)) places.push(p);
@@ -556,7 +557,7 @@ function colonneSimple({ chiffres, lignes, autorises = null, cibles, poids = {},
   const posAmi = ligneAmi && !partAmis && lignes >= 4 ? entier(2, lignes - 1) : null;
   const debutAmis = premierLibre ? 1 : 2;
   let amisRestants = ligneAmi && partAmis && lignes >= 4
-    ? Math.min(lignes - debutAmis, Math.round((partAmis[0] + Math.random() * (partAmis[1] - partAmis[0])) * (lignes - 1))) : 0;
+    ? Math.min(lignes - debutAmis, Math.round((partAmis[0] + alea() * (partAmis[1] - partAmis[0])) * (lignes - 1))) : 0;
   // 0.40.12 : les lignes d'autres amis ont des PLACES réservées, tirées au hasard (comme les lignes
   // inverses) : on n'y vise pas le geste visé. Avant, le geste visé passait toujours devant, et à
   // 2 chiffres il occupait 60 à 70 % des lignes de p3-1 et p4-1. Une ligne sans geste visé ailleurs
@@ -566,7 +567,7 @@ function colonneSimple({ chiffres, lignes, autorises = null, cibles, poids = {},
   const reporterAmi = (p) => {
     placesAmi.delete(p);
     const libres = [...Array(Math.max(0, lignes - p - 1)).keys()].map((k) => k + p + 1).filter((x) => !placesAmi.has(x));
-    if (libres.length) placesAmi.add(libres[Math.floor(Math.random() * libres.length)]);
+    if (libres.length) placesAmi.add(libres[Math.floor(alea() * libres.length)]);
   };
   const consommerAmi = (p) => {
     amisRestants -= 1;
@@ -577,7 +578,7 @@ function colonneSimple({ chiffres, lignes, autorises = null, cibles, poids = {},
   const reporter = (p) => {
     placesInverses.delete(p);
     const plus = [...Array(Math.max(0, lignes - p - 1)).keys()].map((k) => k + p + 1).filter((x) => !placesInverses.has(x) && !placesInverses.has(x - 1) && !placesInverses.has(x + 1));
-    if (plus.length) placesInverses.add(plus[Math.floor(Math.random() * plus.length)]);
+    if (plus.length) placesInverses.add(plus[Math.floor(alea() * plus.length)]);
   };
   let liste;
   let motifs;
@@ -606,7 +607,7 @@ function colonneSimple({ chiffres, lignes, autorises = null, cibles, poids = {},
     for (let k = 0; k < 40; k++) {
       const v = entier(min, 10 ** departChiffres - 1);
       if (chiffresIdentiques(v)) continue;
-      const score = ouvertures(v, cibles.filter((c) => ops.includes(analyserMotif(c).op)), chiffres) + Math.random();
+      const score = ouvertures(v, cibles.filter((c) => ops.includes(analyserMotif(c).op)), chiffres) + alea();
       if (!choix || score > choix.score) choix = { v, score };
     }
     valeur = choix.v;
@@ -621,7 +622,7 @@ function colonneSimple({ chiffres, lignes, autorises = null, cibles, poids = {},
     for (let k = 0; k < 40; k++) {
       const v = entier(10 ** (chiffres - 1), 10 ** chiffres - 1);
       if ((zeros && !aUnZero(v)) || chiffresIdentiques(v)) continue;
-      const score = ouvertures(v, cibles.filter((c) => ops.includes(analyserMotif(c).op)), chiffres) + Math.random();
+      const score = ouvertures(v, cibles.filter((c) => ops.includes(analyserMotif(c).op)), chiffres) + alea();
       if (!choix || score > choix.score) choix = { v, score };
     }
     valeur = choix?.v ?? entier(10 ** (chiffres - 1), 10 ** chiffres - 1);
@@ -638,13 +639,13 @@ function colonneSimple({ chiffres, lignes, autorises = null, cibles, poids = {},
     const u = 10 ** chiffres;
     // 0.40.16 : colonne courte de soustraction à 2 chiffres et plus (référence, mini-test) : départ de la
     // longueur des lignes, haut, avec une tige de plus une fois sur deux (comme le départ visé).
-    const soustraction = () => (lignes >= 8 || chiffres === 1 ? entier(3 * u, 9 * u) : entier(u / 2, u - 1) + (Math.random() < 0.5 ? entier(1, 9) * u : 0));
+    const soustraction = () => (lignes >= 8 || chiffres === 1 ? entier(3 * u, 9 * u) : entier(u / 2, u - 1) + (alea() < 0.5 ? entier(1, 9) * u : 0));
     // 0.40.17 : leçon des cascades (sens mêlés) : trois fois sur quatre, une tige de plus au départ ; sans
     // elle, l'emprunt en cascade (100 − 1) était rarement possible (p5-4 : 309 cascades en addition
     // pour 45 en soustraction).
-    const tete = !sens && cibles.includes('cascade-') && Math.random() < 0.75 ? entier(1, 9) * u : 0;
+    const tete = !sens && cibles.includes('cascade-') && alea() < 0.75 ? entier(1, 9) * u : 0;
     // (la tige sous la tête à 0 une fois sur deux : 105 − 7 emprunte en cascade)
-    const corps = () => (tete && Math.random() < 0.5 ? entier(1, 9) : entier(u / 10, u - 1));
+    const corps = () => (tete && alea() < 0.5 ? entier(1, 9) : entier(u / 10, u - 1));
     do valeur = sens === '-' ? soustraction() : chiffres === 1 ? entier(1, sens === '+' ? 40 : 60) : corps() + tete; while (chiffresIdentiques(valeur));
     liste = [{ op: '+', n: valeur }];
     motifs = [];
@@ -694,8 +695,8 @@ function colonneSimple({ chiffres, lignes, autorises = null, cibles, poids = {},
     // 0.40.17 : 1re ligne d'une colonne à départ posé (libre, long, examen) : libre quatre fois sur dix.
     // Le geste visé y était possible presque toujours : il occupait la ligne 1 dans 75 à 95 % des
     // colonnes de référence (p3-1, p3-4, p4-1, p4-4). minVises (genererColonne) garde le compte de gestes.
-    const libre1 = liste.length === 1 && !premierCourt && lignes >= 4 && Math.random() < 0.4;
-    const libre = libre1 || (cibles.length >= 3 && liste.length > 2 && equilibre && Math.random() < 0.25);
+    const libre1 = liste.length === 1 && !premierCourt && lignes >= 4 && alea() < 0.4;
+    const libre = libre1 || (cibles.length >= 3 && liste.length > 2 && equilibre && alea() < 0.25);
     let t = null;
     const faites = liste.slice(1).filter((l) => l.op === inverse).length;
     // Ligne de dizaines (−10 à −40 dans une leçon d'addition, +10 à +40 en soustraction), à sa
@@ -823,7 +824,7 @@ export function ligneDizainesDeblocage(v, precedents, { chiffres, cibles, autori
     }
   }
   if (!candidats.length) return null;
-  let x = Math.random() * candidats.reduce((s, t) => s + t.poids, 0);
+  let x = alea() * candidats.reduce((s, t) => s + t.poids, 0);
   for (const t of candidats) { x -= t.poids; if (x <= 0) return t; }
   return candidats.at(-1);
 }

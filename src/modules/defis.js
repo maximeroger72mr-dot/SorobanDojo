@@ -25,6 +25,7 @@ import { creerFeuille } from '../ui/feuille.js';
 import { fantomeMaitre, medaille } from '../ui/course.js';
 import { rangee, badgeClassement } from '../ui/perles.js';
 import { h, formaterDuree, remplir } from '../ui/dom.js';
+import { alea } from '../core/hasard.js';
 
 const memoire = creerMemoire(8);
 const PENALITE_MS = 5000;
@@ -64,7 +65,7 @@ const TYPES = {
   kyuColonnes: { titre: 'Colonnes au format du kyū visé', generer: () => { const f = formatExamen(progression()); return colonneKyu(f.chiffres, f.lignes); } },
   kyuMul: { titre: 'Multiplications au format du kyū visé', generer: () => operationKyu('mul') },
   kyuDiv: { titre: 'Divisions au format du kyū visé', generer: () => operationKyu('div') },
-  mix: { titre: 'Mélange (colonnes, multiplications, divisions)', generer: () => [() => colonne(2), () => genererMultiplication(2, 1), () => genererDivision(1, 2)][Math.floor(Math.random() * 3)]() },
+  mix: { titre: 'Mélange (colonnes, multiplications, divisions)', generer: () => [() => colonne(2), () => genererMultiplication(2, 1), () => genererDivision(1, 2)][Math.floor(alea() * 3)]() },
 };
 
 /**

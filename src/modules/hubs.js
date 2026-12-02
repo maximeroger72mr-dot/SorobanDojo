@@ -46,6 +46,8 @@ export const CARTES = {
     { groupe: 'Additions et soustractions', ecran: 'rythme', params: () => ({ voir: 'lievre' }), prerequis: 'colonnes', titre: 'Lièvre', description: 'Pour la vitesse : un rythme imposé qui accélère ; l\'œil lit la ligne suivante pendant que la main travaille.' },
     { groupe: 'Additions et soustractions', ecran: 'drills', params: () => ({ section: 'gestes' }), titre: 'Drills de gestes', description: 'Pour la vitesse : les suites classiques, d\'une seule tige au 123 456 789 × 9, médailles bronze à platine.',
       info: () => { const x = drillEchauffement(progression()); return x ? { texte: `À valider : ${x.titre}` } : null; } },
+    { groupe: 'Additions et soustractions', ecran: 'minaoshi', prerequis: 'colonnes', titre: 'Vérification (見直し)', description: 'Pour l\'examen : lire vite et juste son soroban, repérer un résultat faux sans refaire la colonne, relire une feuille sous le chrono.',
+      info: () => { const v = progression().verifications?.at(-1); return v ? { texte: `Dernière : ${v.date.split('-').reverse().slice(0, 2).join('/')}` } : null; } },
     { groupe: 'Additions et soustractions', ecran: 'dictee', prerequis: 'dictee', titre: 'Dictée (yomiage)', description: 'Pour l\'oreille : les nombres sont lus à voix haute, vous calculez sur votre soroban.' },
     { groupe: 'Multiplications et divisions', ecran: 'drills', params: () => ({ section: 'tables' }), titre: 'Tables (九九)', description: 'Pour la vitesse : les 81 produits, vos produits les plus lents, vos tables mélangées ; puis l\'estimation du quotient.',
       info: () => { const r = progression().records['tables-81']; return r ? { texte: `81 produits : record ${Math.round(r.dureeMs / 1000)} s` } : null; } },

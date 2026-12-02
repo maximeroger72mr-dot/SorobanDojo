@@ -75,7 +75,7 @@ export function genererMultiplication(m, n, zeros = false) {
   let a = facteurNet(m);
   let b = facteurNet(n);
   if (zeros) {
-    if (m >= 2 && (n < 2 || Math.random() < 0.6)) a = facteurAvecZero(m);
+    if (m >= 2 && (n < 2 || alea() < 0.6)) a = facteurAvecZero(m);
     else b = facteurAvecZero(n);
   }
   return { type: 'mul', a, b, resultat: a * b };
@@ -87,17 +87,17 @@ export function genererMultiplication(m, n, zeros = false) {
  * terminé par 0. Réservé aux leçons qui suivent celles sur les zéros (p8-4, p8-6).
  */
 export function avecZeroFinal(ex, p = 0) {
-  if (!p || Math.random() >= p) return ex;
+  if (!p || alea() >= p) return ex;
   const finir = (x) => { const k = String(x).length; return k < 2 ? x : facteurNet(k - 1) * 10; };
   if (ex.type === 'mul') {
     const cotes = [ex.a, ex.b].map((x, i) => [x, i]).filter(([x]) => String(x).length >= 2);
     if (!cotes.length) return ex;
-    const [x, i] = cotes[Math.floor(Math.random() * cotes.length)];
+    const [x, i] = cotes[Math.floor(alea() * cotes.length)];
     const a = i === 0 ? finir(x) : ex.a;
     const b = i === 1 ? finir(x) : ex.b;
     return { ...ex, a, b, resultat: a * b };
   }
-  const b = String(ex.b).length >= 2 && Math.random() < 0.5 ? finir(ex.b) : ex.b;
+  const b = String(ex.b).length >= 2 && alea() < 0.5 ? finir(ex.b) : ex.b;
   const q = b === ex.b && String(ex.resultat).length >= 2 ? finir(ex.resultat) : ex.resultat;
   return { ...ex, a: b * q, b, resultat: q };
 }
@@ -478,6 +478,7 @@ export function appliquerMacros(depart, macros) {
 // ------------------------------------------------------------------ nombres décimaux (3e kyū et plus)
 
 import { diviserArrondi } from './nombres.js';
+import { alea } from './hasard.js';
 
 /**
  * Multiplication de décimaux : m et n chiffres significatifs, virgule placée au hasard
@@ -585,7 +586,7 @@ export function genererColonneDecimale(lignes = 5, chiffresMax = 4, decimales = 
       const k = entier(2, chiffresMax);
       const brut = facteur(k);
       const echelle = brut * 10 ** (D - d);
-      const op = i > 0 && Math.random() < 0.3 && total > echelle ? '-' : '+';
+      const op = i > 0 && alea() < 0.3 && total > echelle ? '-' : '+';
       total += op === '+' ? echelle : -echelle;
       liste.push({ op, n: brut / 10 ** d, echelle });
     }

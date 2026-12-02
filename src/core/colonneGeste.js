@@ -19,11 +19,12 @@
 
 import { analyserOperation, colonneValide, ErreurGeneration, horsDelai, DIZAINES, PART_INVERSE, chiffresIdentiques, cleDe } from './generateur.js';
 import { analyserMotif, famille } from './motifs.js';
+import { alea } from './hasard.js';
 
 const DIRECTS = new Set(famille('direct'));
 const NOMS_FAMILLES = { petit: 'petits amis', grand: 'grands amis', mixte: 'combinaisons' };
-const hasard = (l) => l[Math.floor(Math.random() * l.length)];
-const entier = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const hasard = (l) => l[Math.floor(alea() * l.length)];
+const entier = (a, b) => a + Math.floor(alea() * (b - a + 1));
 const melanger = (l) => { const r = [...l]; for (let i = r.length - 1; i > 0; i--) { const j = entier(0, i); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 
 /** Libellés des deux façons, pour un geste : « −2 petit ami », « −2 parmi les petits amis ». */
@@ -55,10 +56,10 @@ function candidats(chiffres, op, d) {
   }
   for (let k = 0; k < 50; k++) {
     let n = entier(min, max);
-    if (d !== undefined && Math.random() < 0.8) {
+    if (d !== undefined && alea() < 0.8) {
       // Le chiffre du geste sur une ou plusieurs tiges (−2, −20, −22, −12…).
       const t = String(n).split('');
-      for (let i = 0; i < t.length; i++) if (Math.random() < 0.5 || i === t.length - 1 - entier(0, t.length - 1)) t[i] = String(d);
+      for (let i = 0; i < t.length; i++) if (alea() < 0.5 || i === t.length - 1 - entier(0, t.length - 1)) t[i] = String(d);
       if (t[0] === '0') t[0] = String(d || 1);
       n = Number(t.join(''));
     }
@@ -66,7 +67,7 @@ function candidats(chiffres, op, d) {
     if (chiffresIdentiques(n)) continue;
     // 0.40.16 : nombres ronds (+20, −40) : 18 à 33 % des lignes à 2 chiffres (contre 6 à 13 % dans les
     // leçons) ; trois sur quatre écartés, sauf quand le chiffre du geste est lui-même 0.
-    if (n % 10 === 0 && d !== 0 && Math.random() < 0.75) continue;
+    if (n % 10 === 0 && d !== 0 && alea() < 0.75) continue;
     res.push({ op: hasard(ops), n });
   }
   return res;
@@ -133,7 +134,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       // fréquent avec ±1 grand ami) forçait un 0 : 22 à 32 % de lignes rondes à 2 chiffres. Ligne directe :
       // l'autre sens, trois fois sur quatre ; geste : sur la tige des unités, de préférence.
       const unites = cs[chiffres - 1];
-      if (role === 'D' && !directsTige(op, unites, true).length && directsTige(op === '+' ? '-' : '+', unites, true).length && Math.random() < 0.75) op = op === '+' ? '-' : '+';
+      if (role === 'D' && !directsTige(op, unites, true).length && directsTige(op === '+' ? '-' : '+', unites, true).length && alea() < 0.75) op = op === '+' ? '-' : '+';
       let central = null; // [tige, chiffre]
       if (role !== 'D') {
         let vise = (c) => c === cible;
@@ -142,7 +143,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
         if (role === 'F') { const f = hasard(famillesF); op = f.op; dV = f.d; vise = (c) => c === `${f.op}${f.d}:${f.regle}`; }
         const tiges = cs.map((c, i) => i).filter((i) => (i > 0 || dV > 0) && vise(cleDe(op, cs[i], dV)));
         if (!tiges.length) { if (role === 'F') continue; break; }
-        const bloquee = tiges.includes(chiffres - 1) && !directsTige(op, unites, false).length && Math.random() < 0.85;
+        const bloquee = tiges.includes(chiffres - 1) && !directsTige(op, unites, false).length && alea() < 0.85;
         central = [bloquee ? chiffres - 1 : hasard(tiges), dV];
       }
       // Le geste vient à la ligne suivante : une ligne sur deux amène une tige sur un chiffre où il sera
@@ -166,16 +167,16 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
         if (central && i === central[0]) { t.push(central[1]); continue; }
         if (i === oriente) { t.push(dOriente); continue; }
         // Le geste sur une seconde tige (−22, −12), parfois.
-        if (role === 'G' && Math.random() < 0.3 && cleDe(op, cs[i], dG) === cible) { t.push(dG); continue; }
+        if (role === 'G' && alea() < 0.3 && cleDe(op, cs[i], dG) === cible) { t.push(dG); continue; }
         // 0 sur une tige : moins souvent (nombres ronds, 305…).
         const sans0 = directsTige(op, cs[i], role === 'D');
         if (!sans0.length && i === 0) break;
-        t.push(sans0.length && Math.random() < 0.8 ? hasard(sans0) : i === 0 ? hasard(sans0) : Math.random() < 1 / (sans0.length + 1) ? 0 : hasard(sans0));
+        t.push(sans0.length && alea() < 0.8 ? hasard(sans0) : i === 0 ? hasard(sans0) : alea() < 1 / (sans0.length + 1) ? 0 : hasard(sans0));
       }
       if (t.length < chiffres) continue;
       const n = Number(t.join(''));
       if (n < 10 ** (chiffres - 1) || chiffresIdentiques(n)) continue;
-      if (n % 10 === 0 && dG !== 0 && Math.random() < 0.75) continue;
+      if (n % 10 === 0 && dG !== 0 && alea() < 0.75) continue;
       const cle = `${op}${n}`;
       if (vus.has(cle)) continue;
       vus.add(cle);
@@ -205,13 +206,13 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       const r = melanger([...Array(nG).fill('G'), ...Array(nP).fill('P'), ...Array(nF).fill('F'), ...Array(nD).fill('D')]);
       // 0.40.17 : une colonne qui finit par le geste finit presque toujours sur le même chiffre des unités
       // (+1 grand ami : toujours 0) : à partir de 6 lignes, une fin sur une autre ligne est préférée.
-      if (r.every((x, i) => !(x === 'G' && r[i - 1] === 'G')) && !(lignes >= 6 && r.at(-1) === 'G' && k < 25 && Math.random() < 0.7)) roles = r;
+      if (r.every((x, i) => !(x === 'G' && r[i - 1] === 'G')) && !(lignes >= 6 && r.at(-1) === 'G' && k < 25 && alea() < 0.7)) roles = r;
     }
     if (!roles) return null;
     // 0.40.7 : à 1 chiffre, une ligne directe (au hasard) devient, si possible, une ligne de dizaines.
     const iZ = chiffres === 1 && avecDizaine ? roles.map((r, i) => (r === 'D' ? i : -1)).filter((i) => i > 0) : [];
     const posZ = iZ.length ? iZ[entier(0, iZ.length - 1)] : -1;
-    const quotaInverse = Math.floor(PART_INVERSE * (lignes - 1) + Math.random());
+    const quotaInverse = Math.floor(PART_INVERSE * (lignes - 1) + alea());
 
     const convient = (role, a) => {
       const ms = a.motifs;
@@ -263,8 +264,8 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       // 0.40.8 : planche de soustraction à 2 chiffres et plus : toujours une tige de plus en tête, et
       // haute (5 à 9) ; sinon le total s'épuisait vite et il fallait le remonter par des additions
       // (−9 grand ami à 2 chiffres : 36 à 45 % d'additions).
-      const tete = opG === '-' && chiffres >= 2 ? entier(5, 9) * 10 ** chiffres : Math.random() < 0.5 ? entier(1, 9) * 10 ** chiffres : 0;
-      const v = chiffres === 1 ? (Math.random() < 0.75 ? entier(1, 9) * 10 : 0) + entier(0, 9) : entier(10 ** (chiffres - 1), 10 ** chiffres - 1) + tete;
+      const tete = opG === '-' && chiffres >= 2 ? entier(5, 9) * 10 ** chiffres : alea() < 0.5 ? entier(1, 9) * 10 ** chiffres : 0;
+      const v = chiffres === 1 ? (alea() < 0.75 ? entier(1, 9) * 10 : 0) + entier(0, 9) : entier(10 ** (chiffres - 1), 10 ** chiffres - 1) + tete;
       // 0.40.16 : premier nombre jamais deux fois sur la planche, sauf aux derniers niveaux (forme
       // répétable) : à 1 chiffre, +1 petit ami n'a que 10 départs possibles (4, 14 … 94).
       // 0.40.17 : même aux derniers niveaux, un premier nombre neuf d'abord (le total « 5 » revenait 4 fois).
@@ -325,7 +326,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       let choisi = null;
       const restants = cands.map((c, j) => [c, poids[j]]);
       for (let k = 0; k < (chiffres === 1 ? 18 : 10) && !choisi && restants.length; k++) {
-        let x = Math.random() * restants.reduce((s, [, w]) => s + w, 0);
+        let x = alea() * restants.reduce((s, [, w]) => s + w, 0);
         let j = restants.findIndex(([, w]) => (x -= w) < 0);
         if (j < 0) j = restants.length - 1;
         const [[c]] = restants.splice(j, 1);
@@ -356,7 +357,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
   // 0.40.17 : une colonne de la planche a dû descendre au niveau k : les suivantes partent de ce niveau
   // (les niveaux plus stricts sont retentés une fois sur trois). Avant, chaque colonne reprenait tous
   // les niveaux impossibles (sans piège, formes épuisées) : 40 à 120 ms par colonne pour rien.
-  const depuis = Math.random() < 0.3 ? 0 : (memoire.niveau ?? 0);
+  const depuis = alea() < 0.3 ? 0 : (memoire.niveau ?? 0);
   for (const [idx, [avecPiege, avecFamille, repetMax, essais, avecDizaine]] of niveaux.entries()) {
     if (idx < depuis) continue;
     let dejaVues = 0;

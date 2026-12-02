@@ -8,6 +8,8 @@
  * est faux, il l'est d'une façon que ces contrôles détectent.
  */
 
+import { alea as aleaCommun } from './hasard.js';
+
 const signe = (l) => (l.op === '-' ? -1 : 1);
 
 /** Chiffre des unités que doit avoir le résultat d'une colonne. */
@@ -40,7 +42,7 @@ export function passeControles(lignes, propose) {
  * premier chiffre décalé (une retenue perdue sur la tige la plus haute).
  * @returns {{ propose: number, juste: boolean, defaut: null|'unites'|'ligne'|'grandeur' }}
  */
-export function proposerResultat(lignes, resultat, alea = Math.random) {
+export function proposerResultat(lignes, resultat, alea = aleaCommun) {
   if (alea() < 0.5) return { propose: resultat, juste: true, defaut: null };
   const choix = [];
   const oubliables = lignes.slice(1).filter((l) => Math.abs(l.n) % 10 !== 0);

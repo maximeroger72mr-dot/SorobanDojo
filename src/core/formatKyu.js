@@ -6,7 +6,7 @@
 
 import { formatExamen } from './parcours.js';
 import { systemeChoisi, genererSujet } from './epreuves.js';
-import { semaineISO } from './hasard.js';
+import { semaineISO, alea } from './hasard.js';
 
 /**
  * Le grade dont on reprend les × ou les ÷ : le grade visé, ou le premier d'après qui a cette
@@ -26,7 +26,7 @@ export function gradeOperation(d, type) {
 export function reserveKyu(g, type) {
   let pile = [];
   return () => {
-    if (!pile.length) pile = genererSujet(g).sections.filter((x) => x.cle === type).flatMap((x) => x.problemes).sort(() => Math.random() - 0.5);
+    if (!pile.length) pile = genererSujet(g).sections.filter((x) => x.cle === type).flatMap((x) => x.problemes).sort(() => alea() - 0.5);
     return pile.pop();
   };
 }

@@ -25,6 +25,7 @@ import { famille } from '../core/motifs.js';
 
 const DIRECTS = new Set(famille('direct'));
 import { h, raccourcis, formaterDuree, formaterNombre, remplir } from './dom.js';
+import { alea } from '../core/hasard.js';
 
 export const TRANCHE = 5;
 /** 0.40 : sous-total toutes les 5 lignes par défaut, toutes les 10 aux stades avancés (o.tranche). */
@@ -47,7 +48,7 @@ export function creerMarathon(conteneur, o) {
   const c = o.contraintes;
   const T = o.tranche ?? TRANCHE;
   // 0.40 : longueurs mêlées (dan) et zéros internes (6e kyū et plus).
-  const ch = () => (o.chiffresMax > o.chiffres ? o.chiffres + Math.floor(Math.random() * (o.chiffresMax - o.chiffres + 1)) : o.chiffres);
+  const ch = () => (o.chiffresMax > o.chiffres ? o.chiffres + Math.floor(alea() * (o.chiffresMax - o.chiffres + 1)) : o.chiffres);
   const tiges = (v) => Math.max(String(Math.abs(v)).length, o.chiffresMax ?? o.chiffres) + 2;
   const extra = (v) => ({ nbTiges: tiges(v), zeros: !!o.zeros });
   const memoire = creerMemoire(6);

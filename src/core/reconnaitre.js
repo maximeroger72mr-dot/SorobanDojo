@@ -10,6 +10,7 @@
 
 import { analyserOperation } from './generateur.js';
 import { analyserMotif, famille } from './motifs.js';
+import { alea } from './hasard.js';
 
 export const QUESTIONS_RECONNAITRE = 10;
 export const MIN_RECONNAITRE = 9;
@@ -38,9 +39,9 @@ export function questionsReconnaitre(sp, appris, nombre = QUESTIONS_RECONNAITRE)
   const vus = new Set();
   const tirer = (voulus) => {
     for (let k = 0; k < 2000; k++) {
-      const v = Math.floor(Math.random() * 20);
-      const op = Math.random() < 0.5 ? '+' : '-';
-      const n = 1 + Math.floor(Math.random() * 9);
+      const v = Math.floor(alea() * 20);
+      const op = alea() < 0.5 ? '+' : '-';
+      const n = 1 + Math.floor(alea() * 9);
       const a = analyserOperation(v, op, n, 3);
       if (!a || !a.motifs.length || !voulus.includes(a.motifs[0]) || vus.has(`${v}${op}${n}`)) continue;
       vus.add(`${v}${op}${n}`);
@@ -54,6 +55,6 @@ export function questionsReconnaitre(sp, appris, nombre = QUESTIONS_RECONNAITRE)
     if (q) questions.push(q);
   }
   // Mélangées : on ne doit pas pouvoir deviner à l'ordre.
-  questions.sort(() => Math.random() - 0.5);
+  questions.sort(() => alea() - 0.5);
   return { choix, questions };
 }

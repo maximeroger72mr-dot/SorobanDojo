@@ -14,8 +14,9 @@
  */
 
 import { analyserOperation } from './generateur.js';
+import { alea } from './hasard.js';
 
-const hasard = (xs) => xs[Math.floor(Math.random() * xs.length)];
+const hasard = (xs) => xs[Math.floor(alea() * xs.length)];
 
 /** Toutes les suites d'opérations (1 à `ops` lignes) sur une tige de valeur u, gestes permis seulement. */
 function suites(autorises, opsPermises, maxOps) {
@@ -64,7 +65,7 @@ export function genererColonneDirecte(sp, memoire, poids = {}, lignes = sp.ligne
   // Le geste à travailler : le moins vu récemment, pondéré par les poids adaptatifs.
   const cibles = sp.cibles.filter((c) => toutes.some((s) => s.lignes.some((l) => l.motifs.includes(c))));
   const w = cibles.map((c) => (poids[c] ?? 1) / (1 + memoire.gestes.filter((g) => g === c).length));
-  let x = Math.random() * w.reduce((a, b) => a + b, 0);
+  let x = alea() * w.reduce((a, b) => a + b, 0);
   let cible = cibles.at(-1);
   for (let i = 0; i < cibles.length; i++) { x -= w[i]; if (x <= 0) { cible = cibles[i]; break; } }
   // La colonne : la plus longue qui contient ce geste, hors des formes vues récemment.
@@ -81,7 +82,7 @@ export function genererColonneDirecte(sp, memoire, poids = {}, lignes = sp.ligne
   memoire.gestes.push(cible);
   if (memoire.gestes.length > 2 * sp.cibles.length) memoire.gestes.shift();
   // Le premier nombre : la tige des unités, et une fois sur deux une dizaine devant (jamais 0 seul).
-  const dizaine = s.u === 0 || Math.random() < 0.5 ? 1 + Math.floor(Math.random() * 9) : 0;
+  const dizaine = s.u === 0 || alea() < 0.5 ? 1 + Math.floor(alea() * 9) : 0;
   const pose = dizaine * 10 + s.u;
   return {
     type: 'addsub',

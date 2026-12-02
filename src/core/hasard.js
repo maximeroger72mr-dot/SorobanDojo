@@ -15,14 +15,23 @@ export function mulberry32(graine) {
   };
 }
 
-/** Exécute fn() avec Math.random remplacé par un générateur à graine fixe. */
+/**
+ * 0.49 : point d'entrée UNIQUE du hasard de l'application. Hors graine, c'est Math.random (lu à chaque
+ * tirage : les simulations qui le remplacent restent reproductibles) ; dans avecGraine, la suite à
+ * graine fixe. Avant, avecGraine remplaçait Math.random pour TOUT le programme pendant le tirage : un
+ * tirage interrompu (attente, son) aurait fait piocher d'autres exercices dans la suite à graine.
+ */
+let source = null;
+export const alea = () => (source ? source() : Math.random());
+
+/** Exécute fn() avec le hasard de l'application tiré d'une graine fixe (mêmes suites qu'avant la 0.49). */
 export function avecGraine(graine, fn) {
-  const original = Math.random;
-  Math.random = mulberry32(graine);
+  const avant = source;
+  source = mulberry32(graine);
   try {
     return fn();
   } finally {
-    Math.random = original;
+    source = avant;
   }
 }
 

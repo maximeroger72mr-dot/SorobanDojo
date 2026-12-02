@@ -7,6 +7,7 @@
  */
 
 import { h, remplir } from './dom.js';
+import { alea } from '../core/hasard.js';
 
 const attendre = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -26,7 +27,7 @@ export function testCorsi(conteneur, surFin) {
 
   async function manche() {
     const suite = [];
-    while (suite.length < longueur) { const k = Math.floor(Math.random() * 9); if (suite.at(-1) !== k) suite.push(k); }
+    while (suite.length < longueur) { const k = Math.floor(alea() * 9); if (suite.at(-1) !== k) suite.push(k); }
     cases.forEach((c) => { c.disabled = true; });
     message.textContent = `Suite de ${longueur} : regardez.`;
     await attendre(600);

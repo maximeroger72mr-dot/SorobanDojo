@@ -8,6 +8,7 @@
 
 import { entier } from './aleatoire.js';
 import { estimerChiffre } from './multiplication.js';
+import { alea } from './hasard.js';
 
 export const COUPLES_SPRINT = 20;
 /** Médailles : secondes par couple (score = temps + 3 s par erreur). */
@@ -25,7 +26,7 @@ export function genererEstimation(recents = []) {
     const b = entier(11, 99);
     const q = entier(1, 9);
     // Reste : souvent non nul ; parfois proche du diviseur (le cas piège où l'arrondi déçoit).
-    const r = Math.random() < 0.15 ? 0 : entier(Math.random() < 0.3 ? Math.max(0, b - 6) : 0, b - 1);
+    const r = alea() < 0.15 ? 0 : entier(alea() < 0.3 ? Math.max(0, b - 6) : 0, b - 1);
     const a = q * b + r;
     if (k < 30 && recents.some((x) => x.a === a && x.b === b)) continue;
     return { a, b, q };

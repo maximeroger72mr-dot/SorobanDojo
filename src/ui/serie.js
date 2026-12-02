@@ -26,7 +26,8 @@ import { lireReponse, egal } from '../core/nombres.js';
 import { aideDivision } from '../core/multiplication.js';
 import { Soroban } from '../core/soroban.js';
 import { SorobanVue } from './sorobanVue.js';
-import { motifsEnDifficulte, noterGestes, noterReponse, reglagesUtilisateur, modifierReglages, noterErreurColonne, noterErreurOperation, signalerLenteur, noterVolume, noterRythme, MESSAGE_RYTHME } from '../core/progression.js';
+import { motifsEnDifficulte, noterGestes, noterReponse, reglagesUtilisateur, modifierReglages, noterErreurColonne, noterErreurOperation, signalerLenteur, noterVolume, noterRythme, MESSAGE_RYTHME, noterErreurLecture } from '../core/progression.js';
+import { erreurLecture, NOMS_LECTURE } from '../core/lectureResultat.js';
 import { scoreRythme } from '../core/regularite.js';
 import { notifier } from './toast.js';
 import { rendreEnonce, formaterValeur as valeur } from './enonce.js';
@@ -129,9 +130,10 @@ export function creerSerie(conteneur, o) {
       opts.defi ? null : h('details', { class: 'options-serie' }, h('summary', {}, 'Options'), h('div', { class: 'options-contenu' }, choixDoigte, choixMasque)),
       fantome, chrono, compteur),
     course?.el ?? null,
-    h('div', { class: 'disposition-enonce' }, zoneEnonce, chronoExo),
-    ligneSaisie,
-    zoneAide, retour, zoneDiag);
+    // 0.49 : la correction s'affiche À CÔTÉ de l'énoncé sur un écran large (sous l'énoncé sinon) :
+    // l'œil compare la colonne et la correction sans descendre sous le pli.
+    h('div', { class: 'disposition-enonce' }, h('div', { class: 'colonne-enonce' }, zoneEnonce, ligneSaisie), h('div', { class: 'cote-enonce' }, chronoExo, retour)),
+    zoneAide, zoneDiag);
   conteneur.append(racine);
   saisie.addEventListener('input', () => {
     if (phase === 'question' && dureeCalcul === null && saisie.value.trim()) {
@@ -147,6 +149,8 @@ export function creerSerie(conteneur, o) {
   let sousTotauxVisibles = false;
   let attribue = false;
   let probablesColonne = []; // 0.48 : erreurs probables de la colonne, annulées si l'élève désigne la ligne
+  let lectureSignalee = false; // 0.49 : erreur de lecture déjà notée pour cette colonne
+  let zoneLectureCourante = null;
   let dureeCalcul = null;   // temps jusqu'à la première touche
   let aideUtilisee = false;
   let aide = null;          // { etapes, index } pour « Je suis bloqué »
@@ -502,8 +506,12 @@ export function creerSerie(conteneur, o) {
     }
     // Gestes : une réussite crédite chaque geste de l'exercice ; une erreur n'accuse un geste que
     // si le résultat le prouve (sinon l'élève peut désigner la ligne lui-même).
-    const localisation = juste ? null : localiserErreur(ex, reponse);
-    const bilanGestes = ex.motifs && !aideUtilisee ? await noterGestes(juste ? ex.motifs : [], localisation?.motifs ?? [], ex.voix ? null : t, { format: formatProbleme(ex), horsReference: !!ex.voix || !!opts.horsReference?.(ex), colonne: ex.motifs }) : [];
+    // 0.49 : un écart qu'aucun geste n'explique (chiffres inversés, zéro sauté) : erreur de LECTURE.
+    const lecture = juste || ex.type !== 'addsub' || ex.decimales ? null : erreurLecture(ex.resultat, reponse);
+    if (lecture) await noterErreurLecture(lecture, 'auto');
+    const localisation = juste || lecture ? null : localiserErreur(ex, reponse);
+    const bilanGestes = ex.motifs && !aideUtilisee ? await noterGestes(juste ? ex.motifs : [], localisation?.motifs ?? [], ex.voix ? null : t, { format: formatProbleme(ex), horsReference: !!ex.voix || !!opts.horsReference?.(ex), colonne: lecture ? null : ex.motifs }) : [];
+    lectureSignalee = !!lecture;
     await noterReponse(juste);
     await opts.surExercice?.({ juste, reponse, dureeMs, t: ex.voix ? null : t, aide: aideUtilisee, ...(ex.voix ? { voix: true } : {}) }, ex, i);
     majDiag();
@@ -525,9 +533,11 @@ export function creerSerie(conteneur, o) {
       // Mini-test, révision : l'erreur reste affichée jusqu'à Entrée, le temps de regarder son
       // soroban (les explications détaillées restent pour la fin, comme à un examen).
       retour.className = 'retour erreur';
+      probablesColonne = bilanGestes.filter((g) => g.statut === 'probable');
+      zoneLectureCourante = h('span', {});
       remplir(retour, h('div', {}, h('span', { class: 'grand-signe' }, '✗'), ` Faux : le résultat est `, h('strong', {}, attenduTexte(ex)),
-        '. Regardez votre soroban : où a-t-il divergé ? Vous reverrez ce calcul à la fin.'),
-        h('div', { class: 'ligne', style: 'margin-top:8px' }, h('button', { class: 'btn principal', onclick: () => valider() }, 'Suivant ', h('kbd', {}, 'Entrée'))));
+        lecture ? `. Erreur de lecture probable (${NOMS_LECTURE[lecture]}) : relisez le soroban par groupes de 3 tiges avant de taper.` : '. Regardez votre soroban : où a-t-il divergé ? Vous reverrez ce calcul à la fin.'),
+        h('div', { class: 'ligne', style: 'margin-top:8px' }, boutonLecture(), zoneLectureCourante, h('button', { class: 'btn principal', onclick: () => valider() }, 'Suivant ', h('kbd', {}, 'Entrée'))));
       phase = 'corrige';
       attribue = true;
       return;
@@ -546,7 +556,10 @@ export function creerSerie(conteneur, o) {
     const causes = diagnostiquer(ex, reponse);
     const zoneLocalisation = h('div', { class: 'localisation' });
     zoneLocalisationCourante = zoneLocalisation;
-    if (localisation) {
+    zoneLectureCourante = zoneLocalisation;
+    if (lecture) {
+      remplir(zoneLocalisation, h('strong', {}, 'Erreur de lecture probable : '), `${NOMS_LECTURE[lecture]}. Aucun geste n'est en cause. Relisez le soroban par groupes de 3 tiges (les points des unités), et comptez les chiffres avant de taper.`);
+    } else if (localisation) {
       remplir(zoneLocalisation, h('strong', {}, 'Erreur probable : '),
         `ligne ${localisation.ligne + 1}, ${localisation.raison} (${localisation.motifs.map(nomMotif).join(', ')}). C'est une déduction à partir de l'écart. `,
         attribue ? 'Deuxième fois en 10 jours : ce geste est noté à retravailler.'
@@ -567,7 +580,24 @@ export function creerSerie(conteneur, o) {
       h('div', { class: 'ligne', style: 'margin-top:8px' },
         ex.type === 'addsub' ? h('button', { class: 'btn', onclick: () => basculerSousTotaux() }, 'Sous-totaux ', h('kbd', {}, 'S')) : null,
         explicable(ex) ? h('button', { class: 'btn', onclick: () => ouvrirExplication(ex) }, 'Expliquer ', h('kbd', {}, 'E')) : null,
+        boutonLecture(),
         h('button', { class: 'btn principal', onclick: () => valider() }, 'Suivant ', h('kbd', {}, 'Entrée'))));
+  }
+
+  /** 0.49 : « Mon soroban était juste » : le résultat a été mal lu ou mal tapé ; aucun geste n'est accusé. */
+  function boutonLecture() {
+    if (ex.type !== 'addsub' && ex.type !== 'mul' && ex.type !== 'div') return null;
+    return h('button', { class: 'btn', title: 'Le soroban montrait le bon résultat : vous l\'avez mal lu, ou mal tapé.', onclick: () => signalerLecture() }, 'Mon soroban était juste ', h('kbd', {}, 'L'));
+  }
+  async function signalerLecture() {
+    if (phase !== 'corrige' || lectureSignalee) return false;
+    lectureSignalee = true;
+    attribue = true;
+    await noterErreurLecture('eleve', 'eleve');
+    if (probablesColonne.length) await noterGestes([], [], null, { retirerProbables: probablesColonne });
+    probablesColonne = [];
+    if (zoneLectureCourante) remplir(zoneLectureCourante, h('strong', {}, 'Noté : erreur de lecture. '), 'Aucun geste n\'est accusé. Relisez par groupes de 3 tiges, et comptez les chiffres avant de taper.');
+    return true;
   }
 
   /**
@@ -655,6 +685,8 @@ export function creerSerie(conteneur, o) {
     n: () => (phase === 'auto' ? autoEvaluer(false) : false),
     N: () => (phase === 'auto' ? autoEvaluer(false) : false),
     E: () => (phase === 'corrige' && explicable(ex) ? ouvrirExplication(ex) : false),
+    l: () => signalerLecture(),
+    L: () => signalerLecture(),
   });
 
   majDiag();

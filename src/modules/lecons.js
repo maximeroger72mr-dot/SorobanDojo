@@ -20,19 +20,22 @@ import { estValide, porteMulDiv, choisirPiste } from '../core/parcours.js';
  * colonnes de référence (0.41 ; avant, 20 pour toutes les leçons).
  */
 export function testOuvertLecon(sp, e) {
+  // 0.49 : remédiation en cours (2e échec de justesse et suivants) : le mini-test attend qu'elle soit faite.
+  if (remediationEnCours(e)) return false;
   const plan = phasesLecon(sp);
   if (!plan) return (e.reps ?? 0) >= sp.repetitions;
   return (e.gestesVises ?? 0) >= objectifLecon(sp) && (e.colonnesRef ?? 0) >= referenceMin(sp) && (e.colonnesEnd ?? 0) >= enduranceExigee(plan);
 }
 import { etapesRattrapage } from '../core/multiplication.js';
 import { PONTS_ANZAN } from '../core/conseils.js';
-import { PALIERS, SOUS_PALIERS, sousPalier, TEST, genererExercice, fluxEquilibre, familleLecon, imageChaine, chaineAnzan, dureePhoto, pisteDe, objectifLecon } from '../core/curriculum.js';
+import { PALIERS, SOUS_PALIERS, sousPalier, TEST, genererExercice, fluxEquilibre, familleLecon, imageChaine, chaineAnzan, dureePhoto, pisteDe, objectifLecon, chiffresColonne } from '../core/curriculum.js';
+import { diagnostiquer, debutRemediation, apresColonneRemediation, formatRemediation, poidsRemediation, remediationEnCours, valideeAvecDetteJustesse, texteRemediation, ECHECS_AVANT_REMEDIATION } from '../core/remediation.js';
 import { ouvrirExplication } from '../ui/explication.js';
 import { notifier } from '../ui/toast.js';
 import { nomMotif } from '../core/motifs.js';
 import {
   etatPalier, compterRepetition, validerPalier, validerAvecDette, poidsAdaptatifs, poidsAnzan, enregistrerSession,
-  reglagesUtilisateur, modifierReglages, evaluerPalier, noterGestes, noterGestesAnzan, verifierCoupeFile, memoriserChaine, memoriserDureePhoto,
+  reglagesUtilisateur, modifierReglages, evaluerPalier, noterGestes, noterRemediation, validerAvecDetteJustesse, noterGestesAnzan, verifierCoupeFile, memoriserChaine, memoriserDureePhoto,
   noterReconnu, progression, noterReponse, statsTables, noterSerieTest, effacerSeriesTest, preparerSeriesTest, aujourdhui as jourCourant,
 } from '../core/progression.js';
 import { diagnosticTablesFait, produitsARetravailler } from '../core/tables.js';
@@ -65,6 +68,7 @@ import { creerPlacement } from '../ui/placement.js';
 import { conseilsVitesse, GENERAUX, ANZAN } from '../core/conseils.js';
 import { PIEGES_LECON } from '../core/piegesCours.js';
 import { h, formaterDuree, remplir, raccourcis, formaterNombre } from '../ui/dom.js';
+import { alea } from '../core/hasard.js';
 
 /** Leçon précédente sur la même piste (soroban ou anzan). */
 export const precedente = (sp) => SOUS_PALIERS.slice(0, sp.ordre).reverse().find((x) => pisteDe(x) === pisteDe(sp)) ?? null;
@@ -173,7 +177,7 @@ function encadreVitesse(sp) {
   if (!conseils.length) return null;
   return h('div', { class: 'carte vitesse' }, h('strong', {}, sp.mental ? 'Pour bien visualiser' : 'Pour aller plus vite'), h('ul', {}, conseils.map((c) => h('li', {}, c))));
 }
-const poidsDe = (sp) => (sp.type === 'anzan' ? poidsAnzan(sp.cibles) : poidsAdaptatifs(sp.type === 'addsub' ? sp.cibles : []));
+const poidsDe = (sp) => (sp.type === 'anzan' ? poidsAnzan(sp.cibles) : poidsRemediation(etatPalier(sp.id).remediation, poidsAdaptatifs(sp.type === 'addsub' ? sp.cibles : [])));
 
 const libelleDemo = (sp, d) => (d.rattrapage ? `rattraper un quotient trop grand (${d.a} ÷ ${d.b})` : sp.type === 'mul' || sp.type === 'table' ? `${d.a} × ${d.b}` : sp.type === 'div' ? `${d.a} ÷ ${d.b}` : `${d.depart} ${d.op === '+' ? '+' : '−'} ${d.n}`);
 
@@ -183,7 +187,12 @@ export default {
   monter(el, app, params = {}) {
     let nettoyerVue = null;
     let piste = null;
-    const changer = (f) => { nettoyerVue?.(); remplir(el); el.closest('main').scrollTop = 0; nettoyerVue = f() ?? null; };
+    // 0.49 : mode concentration (voir vueSousPalier) : une classe sur <body>, retirée en quittant l'écran.
+    let resumeConcentration = h('span', {});
+    const concentration = (on) => document.body.classList.toggle('concentration', !!on);
+    const echap = (ev) => { if (ev.key === 'Escape' && document.body.classList.contains('concentration')) { ev.stopPropagation(); concentration(false); } };
+    document.addEventListener('keydown', echap, true);
+    const changer = (f) => { nettoyerVue?.(); concentration(false); remplir(el); el.closest('main').scrollTop = 0; nettoyerVue = f() ?? null; };
 
     // ---------------------------------------------------------------- carte du parcours
     let vueListe = (() => { try { return localStorage.getItem('soroban-vue-lecons') ?? 'grade'; } catch { return 'grade'; } })();
@@ -303,7 +312,7 @@ export default {
     // 0.41 : la leçon est enregistrée dès « Tout est juste » (avant : seulement au clic sur « Continuer »,
     // un autre bouton du menu la perdait) ; « Continuer » ne fait plus que naviguer.
     function quiz(sp, enregistrer, surReussite) {
-      const melange = (xs) => xs.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+      const melange = (xs) => xs.map((x) => [alea(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
       const questions = sp.quiz.map((q, i) => ({ ...q, i, ordre: melange(q.choix.map((c, k) => k)) }));
       const retour = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });
       const blocs = questions.map((q) => {
@@ -355,16 +364,24 @@ export default {
       const boutons = ongletsDef.map(([id, texte]) => h('button', { onclick: () => afficher(id) }, texte));
       const suivant = suivante(sp);
 
+      // 0.49 : mode concentration : dès le premier calcul (entraînement une par une, mini-test), l'en-tête
+      // se replie en une ligne ; l'énoncé remonte en haut. Échap ou « Tout afficher » rouvre tout.
+      resumeConcentration = h('span', { class: 'discret' });
+      const barre = h('div', { class: 'barre-concentration' }, h('strong', {}, sp.titre), resumeConcentration,
+        h('button', { class: 'lien', onclick: () => concentration(false) }, 'Tout afficher ', h('kbd', {}, 'Échap')));
       el.append(
-        h('button', { class: 'lien', onclick: () => changer(carte) }, '← Toutes les leçons'),
-        h('div', { class: 'discret' }, sp.palier.titre),
-        h('h1', {}, sp.titre),
-        h('div', { class: 'segments', style: 'margin:8px 0 16px' }, boutons),
+        h('div', { class: 'entete-lecon' },
+          h('button', { class: 'lien', onclick: () => changer(carte) }, '← Toutes les leçons'),
+          h('div', { class: 'discret' }, sp.palier.titre),
+          h('h1', {}, sp.titre),
+          h('div', { class: 'segments', style: 'margin:8px 0 16px' }, boutons)),
+        barre,
         zone);
 
       function afficher(id) {
         nettoyerOnglet?.();
         nettoyerOnglet = null;
+        concentration(false);
         remplir(zone);
         boutons.forEach((b, i) => b.classList.toggle('actif', ongletsDef[i][0] === id));
         nettoyerOnglet = { comprendre, reconnaitre, entrainement, test: miniTest }[id]();
@@ -615,7 +632,7 @@ export default {
           }, t)));
         const conseil = h('p', { class: 'conseil-vitesse' });
         const tous = sp.mental ? conseilsVitesse(sp) : [...conseilsVitesse(sp), ...GENERAUX];
-        const majConseil = () => { conseil.textContent = `${sp.mental ? 'Pour bien visualiser' : 'Pour aller plus vite'} : ${tous[Math.floor(Math.random() * tous.length)]}`; };
+        const majConseil = () => { conseil.textContent = `${sp.mental ? 'Pour bien visualiser' : 'Pour aller plus vite'} : ${tous[Math.floor(alea() * tous.length)]}`; };
         majConseil();
         // 0.44 : lecture à voix haute des colonnes (読上算), les yeux sur le soroban : allure un peu
         // devant l'élève, qui monte tant qu'il suit (core/voixLecon.js). Une par une seulement.
@@ -631,7 +648,7 @@ export default {
         };
         const caseVoix = voixPossible ? h('label', { title: 'L\'application lit chaque colonne à voix haute : gardez les yeux sur le soroban. La colonne reste affichée, la ligne lue surlignée : un coup d\'œil suffit si vous perdez le fil. La lecture part un peu plus vite que votre allure, et accélère tant que vous suivez. Ces colonnes comptent pour la justesse et le volume, pas pour la vitesse mesurée.' },
           h('input', { type: 'checkbox', checked: !!reglagesUtilisateur().voixLecons, onchange: async (e) => { await modifierReglages({ voixLecons: e.target.checked }); if (mode === 'une') lancer(); } }), ' Lire à voix haute', infoVoix) : null;
-        zone.append(bandeau, ['anzan', 'photo', 'tenir', 'placement', 'table', 'lire', 'complement'].includes(sp.type) ? '' : h('div', { class: 'ligne', style: 'margin-bottom:12px' }, choixMode, caseVoix), zonePont, zoneTravail, ['lire', 'complement'].includes(sp.type) ? '' : conseil);
+        zone.append(bandeau, ['anzan', 'photo', 'tenir', 'placement', 'table', 'lire', 'complement'].includes(sp.type) ? '' : h('div', { class: 'ligne choix-entrainement', style: 'margin-bottom:12px' }, choixMode, caseVoix), zonePont, zoneTravail, ['lire', 'complement'].includes(sp.type) ? '' : conseil);
 
         const chaine = chaineAnzan(sp, etatPalier(sp.id).chaine, reglagesUtilisateur().empanVisuel ?? null, { sansImage: !!reglagesUtilisateur().anzanSansImage });
         // Anzan : chaîne du moment, et image d'aide selon les réussites dans la leçon.
@@ -667,20 +684,42 @@ export default {
           const e0 = etatPalier(sp.id);
           if (e0) e0.longueurEndu = endu.lignes;
         };
+        // 0.49 : remédiation « longueur » : colonnes raccourcies (hors format de référence : ni médaille ni
+        // colonne de référence), qui regagnent une ligne toutes les 3 justes de suite.
+        const ctxRemediation = () => {
+          const fr = endu ? null : formatRemediation(etatPalier(sp.id).remediation);
+          return fr ? { format: { chiffres: sp.chiffres, ...(sp.chiffresMax ? { chiffresMax: sp.chiffresMax } : {}), lignes: fr.lignes, ...(sp.autorises ? { autorises: autorisesPhase(sp, cascadesOk) } : {}) } } : null;
+        };
+        const marquerRemediation = (ex) => (ctxRemediation() ? { ...ex, phase: planPh ? 'remediation' : ex.phase, horsFormat: true } : ex);
+        const zoneRemediation = h('div', {});
+        const majRemediation = (fini = false) => remplir(zoneRemediation, fini
+          ? h('div', { class: 'carte avis' }, h('strong', {}, 'Remédiation faite. '), 'Le mini-test est de nouveau ouvert.')
+          : texteRemediation(etatPalier(sp.id).remediation, nomMotif, sp) && !etatPalier(sp.id).valide ? h('div', { class: 'carte avis' }, h('strong', {}, 'Remédiation. '), texteRemediation(etatPalier(sp.id).remediation, nomMotif, sp)) : null);
+        const avancerRemediation = async (juste) => {
+          const e1 = etatPalier(sp.id);
+          if (!remediationEnCours(e1)) return;
+          const apres = apresColonneRemediation(e1.remediation, juste, sp);
+          await noterRemediation(sp.id, apres);
+          majRemediation(apres.fini);
+          if (apres.fini) majBandeau();
+        };
         const ctxPhase = () => {
+          const rem = ctxRemediation();
+          if (rem) return rem;
           if (endu) return { format: { chiffres: sp.chiffres, ...(sp.chiffresMax ? { chiffresMax: sp.chiffresMax } : {}), lignes: endu.lignes } };
           if (!planPh) return {};
           const ph = phaseCourante(planPh, etatPh);
           return ph.format ? { format: { ...ph.format, autorises: autorisesPhase(sp, cascadesOk) } } : {};
         };
         const zonePhase = h('div', { class: 'discret phase-lecon' });
-        const decrire = (ph) => (ph.filet ? `filet : 3 colonnes plus simples (${ph.format ? `${ph.format.lignes} lignes` : 'format de la leçon'}), doigté affiché` : ph.format ? `${ph.titre.toLowerCase()} : ${ph.format.chiffresMax ? `${ph.format.chiffres} à ${ph.format.chiffresMax} chiffres` : `${ph.format.chiffres} chiffre${ph.format.chiffres > 1 ? 's' : ''}`}, ${ph.format.lignesMax ? `${ph.format.lignes} à ${ph.format.lignesMax}` : ph.format.lignes} lignes` : `référence : le format du mini-test (${sp.chiffres} chiffre${sp.chiffres > 1 ? 's' : ''}, ${sp.lignes} lignes), celui qui compte pour la médaille`);
+        const NOMS_PHASES = { montee: 'colonnes plus longues', endurance: 'colonnes d\'endurance', six: 'colonnes de 6 lignes', huit: 'colonnes de 8 lignes' };
+        const decrire = (ph) => (ph.filet ? `3 colonnes plus simples (${ph.format ? `${ph.format.lignes} lignes` : 'format de la leçon'}), avec le doigté, après des erreurs` : ph.format ? `${NOMS_PHASES[ph.id] ?? ph.titre.toLowerCase()} : ${ph.format.chiffresMax ? `${ph.format.chiffres} à ${ph.format.chiffresMax} chiffres` : `${ph.format.chiffres} chiffre${ph.format.chiffres > 1 ? 's' : ''}`}, ${ph.format.lignesMax ? `${ph.format.lignes} à ${ph.format.lignesMax}` : ph.format.lignes} lignes` : `le format du mini-test (${sp.chiffres} chiffre${sp.chiffres > 1 ? 's' : ''}, ${sp.lignes} lignes), celui qui compte pour la médaille`);
         const majPhase = (message = null) => {
           if (!planPh) return;
           const ph = phaseCourante(planPh, etatPh);
           const debut = planPh.genre === 'amis' && ph.reference && etatPh.debut && etatPh.n === 0 && !etatPalier(sp.id).valide;
           const montee1 = planPh.ordre.find((x) => x.id === 'montee')?.format?.chiffres === 1;
-          remplir(zonePhase, message ? h('strong', {}, `${message} `) : null, `Phase : ${decrire(ph)}.`,
+          remplir(zonePhase, message ? h('strong', {}, `${message} `) : null, `En ce moment : ${decrire(ph)}.`,
             debut ? h('button', { class: 'lien', style: 'margin-left:8px', onclick: async () => { etatPh = etatInitial(planPh, true); await noterPhaseLecon(sp.id, { etat: etatPh }); majPhase(montee1 ? 'Vous commencez aux colonnes longues.' : 'Vous commencez à 2 chiffres.'); } }, montee1 ? 'Je connais déjà : commencer aux colonnes longues' : 'Je connais déjà : commencer à 2 chiffres') : null);
         };
         const majBandeau = () => {
@@ -688,15 +727,20 @@ export default {
           // 0.40 : le bouton du mini-test a sa place fixe, en tête ; les textes qui changent ont une
           // largeur stable (avant, il sautait d'une ligne à l'autre à chaque exercice).
           const pret = testOuvertLecon(sp, et);
-          const btnTest = (pret || et.coupeFile) && !et.valide ? h('button', { class: 'btn principal', onclick: () => afficher('test') }, et.coupeFile && !pret ? 'Coupe-file : passer le mini-test →' : 'Passer le mini-test →') : null;
+          const btnTest = (pret || (et.coupeFile && !remediationEnCours(et))) && !et.valide ? h('button', { class: 'btn principal', onclick: () => afficher('test') }, et.coupeFile && !pret ? 'Accès direct : passer le mini-test →' : 'Passer le mini-test →') : null;
           const obj = planPh ? objectifLecon(sp) : sp.repetitions;
           const fait = planPh ? et.gestesVises ?? 0 : et.reps;
+          // 0.49 : la jauge en clair : un pourcentage (100 % : le mini-test s'ouvre), le détail au survol.
+          const parts = planPh ? [[fait, obj], [et.colonnesRef ?? 0, referenceMin(sp)], ...(enduranceExigee(planPh) ? [[et.colonnesEnd ?? 0, enduranceExigee(planPh)]] : [])] : [[fait, obj]];
+          const pct = Math.round((100 * parts.reduce((t, [a, b]) => t + Math.min(1, a / Math.max(1, b)), 0)) / parts.length);
+          const detail = planPh ? `${Math.min(fait, obj)} / ${obj} gestes de la leçon · ${Math.min(et.colonnesRef ?? 0, referenceMin(sp))} / ${referenceMin(sp)} colonnes au format du mini-test${enduranceExigee(planPh) ? ` · ${Math.min(et.colonnesEnd ?? 0, enduranceExigee(planPh))} / ${enduranceExigee(planPh)} colonnes longues` : ''}` : `${Math.min(fait, obj)} / ${obj} exercices`;
+          resumeConcentration.textContent = et.valide ? 'leçon validée' : `entraînement ${pct} %${pret ? ' · mini-test ouvert' : ''}`;
           // 0.41 : la ligne du bouton est réservée dès le début (avant, elle était masquée tant
           // qu'il n'y avait pas de bouton, et tout l'exercice descendait d'une ligne à son arrivée).
           remplir(bandeau, ...[
             et.valide ? null : h('div', { class: 'bandeau-action' }, btnTest ?? h('span', { class: 'discret' }, 'Le mini-test s\'ouvrira ici.')),
-            h('div', { class: 'jauge' }, h('div', { style: `width:${Math.min(100, (100 * fait) / obj)}%` })),
-            h('span', {}, planPh ? `Entraînement : ${Math.min(fait, obj)} / ${obj} gestes visés · ${Math.min(et.colonnesRef ?? 0, referenceMin(sp))} / ${referenceMin(sp)} colonnes de référence${enduranceExigee(planPh) ? ` · ${Math.min(et.colonnesEnd ?? 0, enduranceExigee(planPh))} / ${enduranceExigee(planPh)} en endurance` : ''}` : `Entraînement : ${Math.min(fait, obj)} / ${obj}`),
+            h('div', { class: 'jauge', title: detail }, h('div', { style: `width:${pct}%` })),
+            h('span', { title: detail }, `Entraînement : ${pct} %`, h('span', { class: 'discret' }, et.valide ? '' : pret ? ' · le mini-test est ouvert' : ' · le mini-test s\'ouvre à 100 %')),
             badgeNiveau(evaluerPalier(sp.id, famille(sp))),
             h('span', { class: 'discret bandeau-texte' }, texteEvaluation(evaluerPalier(sp.id, famille(sp)), famille(sp))),
             sp.type === 'anzan' ? h('span', { class: 'discret' }, `· chaîne de ${chaine.lignes} nombres · ${reglagesUtilisateur().anzanSansImage ? 'sans image d\'aide' : imageChaine(sp, chaine.justesLongueur).nom}`) : null,
@@ -705,6 +749,8 @@ export default {
         };
         majBandeau();
         bandeau.after(zonePhase);
+        zonePhase.after(zoneRemediation);
+        majRemediation();
         majPhase();
         let lot = { total: 0, justes: 0, dureeMs: 0 };
         const enregistrerLot = () => {
@@ -746,22 +792,24 @@ export default {
               voix.erreursSuite = 0;
               majInfoVoix();
             }
+            concentration(true);
             courant = creerExercices(sp, zoneTravail, {
               voix: () => (voixPossible && reglagesUtilisateur().voixLecons && voix.spc ? { spc: voix.spc } : null),
               surVoix: ({ depasse }) => { if (depasse > 0.5 && !voix.limite) { voix.limite = true; majInfoVoix(); } },
               generer: () => {
                 const ex = suivant({ ...ctxExercice(), ...ctxPhase() });
-                return planPh ? { ...ex, phase: phaseCourante(planPh, etatPh).id } : ex;
+                return marquerRemediation(planPh ? { ...ex, phase: phaseCourante(planPh, etatPh).id } : ex);
               },
               filtreDiagnostic: sp.autorises,
               evaluation: () => evaluerPalier(sp.id, famille(sp)),
               doigteMasque: () => evaluerPalier(sp.id, famille(sp)).index >= 2,
               doigteForce: (ex) => ex?.phase === 'filet',
-              horsReference: (ex) => !!ex?.phase && ex.phase !== 'reference',
+              horsReference: (ex) => (!!ex?.phase && ex.phase !== 'reference') || !!ex?.horsFormat,
               // Aide « Je suis bloqué » ou réponse auto-évaluée (mode Espace) : compte pour le
               // volume d'entraînement, pas pour le niveau.
               surExercice: async (res, ex) => {
                 n += 1;
+                if (!res.aide) await avancerRemediation(res.juste);
                 if (res.voix && voix.spc) {
                   voix.erreursSuite = res.juste ? 0 : voix.erreursSuite + 1;
                   const apres = allureApres(voix.spc, res.juste && !res.aide, { habituelle: habituelle(), or: orLecon, erreursSuite: voix.erreursSuite });
@@ -808,7 +856,7 @@ export default {
                   majPhase(apres.id !== avant.id ? (apres.filet ? `${etatPh.causeFilet === 'fautes' ? 'Trois colonnes fausses de suite' : 'Deux erreurs de suite sur le geste visé'} : trois colonnes plus simples, avec le doigté.` : `Nouvelle phase : ${apres.titre.toLowerCase()}.`) : null);
                   return compter(res.juste && !res.aide, res.dureeMs, ref && !res.aide && !res.autoEvalue ? res.t : undefined, ex);
                 }
-                return compter(res.juste && !res.aide, res.dureeMs, res.aide || res.autoEvalue ? undefined : res.t, ex);
+                return compter(res.juste && !res.aide, res.dureeMs, res.aide || res.autoEvalue || ex?.horsFormat ? undefined : res.t, ex);
               },
             });
           } else {
@@ -820,7 +868,7 @@ export default {
             // 0.40.16 : tirées comme en « Une par une » (série équilibrée : chaque geste visé y passe ;
             // avant, −1 grand ami pouvait manquer à toute une feuille de p4-4).
             const fluxRef = fluxEquilibre(sp, 10 - nEndu, () => poidsDe(sp));
-            const refs = Array.from({ length: 10 - nEndu }, () => fluxRef({ pieges: sp.type === 'addsub' }));
+            const refs = Array.from({ length: 10 - nEndu }, () => marquerRemediation(fluxRef({ pieges: sp.type === 'addsub', ...(ctxRemediation() ?? {}) })));
             const endus = Array.from({ length: nEndu }, () => ({ ...genererExercice(sp, poidsDe(sp), { pieges: sp.type === 'addsub', format: { ...fEndu, autorises: autorisesPhase(sp, cascadesOk) } }), phase: 'endurance' }));
             const libF = (f) => `${f.chiffres} chiffre${f.chiffres > 1 ? 's' : ''}, ${f.lignes} lignes`;
             // 0.40.5 : rien ne compte avant « Corriger » ; le dire, pour qu'une feuille abandonnée ne
@@ -840,14 +888,15 @@ export default {
                     const duree = (b.dureeMs * unites(r.ex)) / total;
                     const t = tempsParUnite(r.ex, duree, SURCOUT_FEUILLE_S);
                     // Hors format du mini-test : la colonne compte pour la justesse et le volume, pas pour la médaille.
-                    await compter(r.juste, duree, endu ? undefined : t, r.ex);
+                    await compter(r.juste, duree, endu || r.ex.horsFormat ? undefined : t, r.ex);
+                    if (r.reponse !== null) await avancerRemediation(r.juste);
                     const loc = r.juste || r.reponse === null ? null : localiserErreur(r.ex, r.reponse);
                     // Vitesse des gestes : seulement si la leçon ne vise qu'un geste (moyenne de feuille).
                     if (r.ex.motifs) await noterGestes(r.juste ? r.ex.motifs : [], loc?.motifs ?? [], sp.cibles?.length === 1 && !endu ? t : null, { format: formatProbleme(r.ex), horsReference: endu, colonne: r.reponse === null ? null : r.ex.motifs });
                     // 0.40.5-0.40.6 : chaque colonne entre dans la jauge (gestes visés, colonnes
                     // fausses comprises) ; au format du mini-test, elle compte comme colonne de
                     // référence, en endurance comme colonne d'endurance.
-                    if (planPh) await noterPhaseLecon(sp.id, { etat: etatPh, gestes: gestesVises(sp, r.ex), reference: !endu, endurance: endu });
+                    if (planPh) await noterPhaseLecon(sp.id, { etat: etatPh, gestes: gestesVises(sp, r.ex), reference: !endu && !r.ex.horsFormat, endurance: endu });
                   }
                   majBandeau();
                 })();
@@ -887,6 +936,12 @@ export default {
       }
       function miniTest() {
         const et = etatPalier(sp.id);
+        if (remediationEnCours(et)) {
+          zone.append(h('div', { class: 'carte' },
+            h('p', {}, h('strong', {}, 'Avant le prochain mini-test. '), texteRemediation(et.remediation, nomMotif, sp)),
+            h('button', { class: 'btn principal', onclick: () => afficher('entrainement') }, 'Continuer l\'entraînement')));
+          return null;
+        }
         if (!testOuvertLecon(sp, et) && !et.coupeFile) {
           zone.append(h('div', { class: 'carte' },
             h('p', {}, phasesLecon(sp) ? `Le mini-test s'ouvre une fois la jauge pleine (${objectifLecon(sp)} gestes visés ; vous en êtes à ${et.gestesVises ?? 0}) et après ${referenceMin(sp)} colonnes au format du mini-test (${et.colonnesRef ?? 0} faites)${enduranceExigee(phasesLecon(sp)) ? `, dont ${enduranceExigee(phasesLecon(sp))} en endurance (${et.colonnesEnd ?? 0} faites)` : ''}.`
@@ -945,6 +1000,7 @@ export default {
             let k = 0;
             exerciceSuivant = () => morceau[k++ % morceau.length];
           } else exerciceSuivant = fluxEquilibre(sp, taille, () => poidsDe(sp));
+          concentration(true);
           serie = creerExercices(sp, zone, {
             generer: () => exerciceSuivant(),
             nombre: taille,
@@ -982,24 +1038,37 @@ export default {
               const verdict = verdictMiniTest(sp, bilan);
               // 0.47 : 3e échec pour la seule vitesse : validée avec une dette de vitesse, la suite s'ouvre.
               const dette = valideeAvecDette(etatPalier(sp.id), verdict);
-              const reussi = verdict.reussi || dette;
+              // 0.49 : leçon de format, 5e échec de justesse, 85 % de justes à l'entraînement : dette de justesse.
+              const detteJ = !dette && valideeAvecDetteJustesse(sp, etatPalier(sp.id), verdict);
+              const reussi = verdict.reussi || dette || detteJ;
+              let remediation = null;
               if (dette) await validerAvecDette(sp.id, !sp.sansRevision);
+              else if (detteJ) await validerAvecDetteJustesse(sp.id, !sp.sansRevision);
               else if (reussi) await validerPalier(sp.id, !sp.sansRevision);
-              else await noterEchecTest(sp.id, { temps: verdict.temps, seuil: verdict.seuil, lent: verdict.justesOk && !verdict.vitesseOk });
+              else {
+                // 0.49 : 2e échec de justesse et suivants : diagnostic, puis remédiation avant le mini-test suivant.
+                if (!verdict.justesOk && (etatPalier(sp.id).echecsJustesse ?? 0) + 1 >= ECHECS_AVANT_REMEDIATION) {
+                  remediation = debutRemediation(diagnostiquer(sp, bilan.resultats, { seuil: verdict.seuil, chiffres: chiffresColonne(sp) }), sp, jourCourant(), chiffresColonne(sp));
+                }
+                await noterEchecTest(sp.id, { temps: verdict.temps, seuil: verdict.seuil, lent: verdict.justesOk && !verdict.vitesseOk, justesOk: verdict.justesOk }, remediation);
+              }
               const lenteur = reussi ? null : apresLenteur(sp, etatPalier(sp.id), verdict);
               const c = etatPalier(sp.id).carte;
               zone.append(h('div', { class: 'carte bilan' },
                 h('div', { class: 'grand' }, `${bilan.justes} / ${bilan.total}`),
                 h('p', {}, `Temps : ${formaterDuree(bilan.dureeMs)}`),
                 reussi
-                  ? (dette ? h('p', { class: 'retour ok' }, `Leçon validée, avec une dette de vitesse : les gestes sont justes, c'est l'allure qui manque encore (${verdict.raison.replace(/^Assez de justes, mais trop lent : /, '')}). La leçon suivante s'ouvre ; cette vitesse se reprend dans les blocs de vitesse de la séance, jusqu'à l'or.`)
+                  ? (detteJ ? h('p', { class: 'retour ok' }, `Leçon validée, avec une dette de justesse : ${bilan.justes} justes sur ${bilan.total} au mini-test, mais plus de 85 % de colonnes justes à l'entraînement. Cette leçon n'apprend pas de geste nouveau : la suite s'ouvre, et elle revient en rattrapage quelques minutes un jour sur deux, jusqu'à l'argent.`)
+                    : dette ? h('p', { class: 'retour ok' }, `Leçon validée, avec une dette de vitesse : les gestes sont justes, c'est l'allure qui manque encore (${verdict.raison.replace(/^Assez de justes, mais trop lent : /, '')}). La leçon suivante s'ouvre ; cette vitesse se reprend dans les blocs de vitesse de la séance, jusqu'à l'or.`)
                     : h('p', { class: 'retour ok' }, c ? `Leçon validée. Première révision le ${dateFr(c.echeance)}.` : 'Leçon validée.'))
                   : h('p', {}, lenteur ? `Assez de justes, mais trop lent. ${lenteur.ecart}` : `${verdict.raison} Reprenez un peu d'entraînement, puis retentez.`),
+                remediation ? h('div', { class: 'carte avis' }, h('strong', {}, 'Avant le prochain mini-test. '), texteRemediation(remediation, nomMotif, sp)) : null,
                 lenteur?.lievre ? h('p', { class: 'discret' }, `Plutôt qu'un nouveau mini-test tout de suite : le lièvre au format de la leçon. Il part de votre allure (${lenteur.lievre.cadence.toLocaleString('fr-FR')} s par ligne) et accélère de 3 % à chaque colonne juste, jusqu'à l'allure visée (${lenteur.lievre.vise.toLocaleString('fr-FR')} s par ligne).`) : null,
                 h('div', { class: 'ligne' },
                   reussi && suivant && estDebloque(suivant) ? h('button', { class: 'btn principal', onclick: () => changer(() => vueSousPalier(suivant)) }, `Leçon suivante : ${suivant.titre} →`) : null,
                   // 0.41 : raté en justesse : 5 colonnes ciblées sur les gestes fautifs, puis le test, le jour même.
-                  !reussi && fautifs(bilan).length ? h('button', { class: 'btn principal', onclick: () => repriseCiblee(fautifs(bilan)) }, `Reprise ciblée (${fautifs(bilan).map(nomMotif).join(', ')}), puis retenter →`) : null,
+                  remediation ? h('button', { class: 'btn principal', onclick: () => afficher('entrainement') }, 'Commencer →') : null,
+                  !reussi && !remediation && fautifs(bilan).length ? h('button', { class: 'btn principal', onclick: () => repriseCiblee(fautifs(bilan)) }, `Reprise ciblée (${fautifs(bilan).map(nomMotif).join(', ')}), puis retenter →`) : null,
                   lenteur?.lievre ? h('button', { class: 'btn principal', onclick: () => app.aller('rythme', { jeu: 'lievre', format: lenteur.lievre, auto: true }) }, 'Le lièvre à l\'allure visée →') : null,
                   h('button', { class: 'btn', onclick: () => afficher(reussi ? 'test' : 'entrainement') }, reussi ? 'Repasser le test' : 'Retour à l\'entraînement'),
                   h('button', { class: 'btn', onclick: () => changer(carte) }, 'Toutes les leçons'))),
@@ -1024,6 +1093,6 @@ export default {
     // Venu par la piste anzan : le retour « Toutes les leçons » ramène à cette piste.
     piste = params.piste ?? (depart?.mental ? 'anzan' : null);
     changer(() => (depart && estDebloque(depart) ? vueSousPalier(depart) : carte()));
-    return () => nettoyerVue?.();
+    return () => { nettoyerVue?.(); concentration(false); document.removeEventListener('keydown', echap, true); };
   },
 };
