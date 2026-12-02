@@ -37,6 +37,21 @@ export function passeControles(lignes, propose) {
 }
 
 /**
+ * 0.50 : les deux contrôles, expliqués pas à pas (pour l'élève) : la somme des unités et le chiffre attendu,
+ * l'ordre de grandeur et l'écart toléré, et le verdict de chacun.
+ */
+export function expliquerControles(lignes, propose) {
+  const c = passeControles(lignes, propose);
+  const e = estimation(lignes);
+  const finit = chiffreUnites(lignes);
+  return {
+    unites: { calcul: calculUnites(lignes), finit, finitPropose: ((Math.abs(propose) % 10) + 10) % 10, ok: c.unites },
+    grandeur: { estimation: e, arrondis: lignes.map((l, i) => `${i === 0 ? '' : l.op === '-' ? ' − ' : ' + '}${arrondiPremier(Math.abs(l.n))}`).join(''), ok: c.grandeur },
+    ok: c.ok,
+  };
+}
+
+/**
  * Résultat à proposer pour une colonne : juste une fois sur deux ; sinon faux d'une façon que les
  * contrôles rapides attrapent : chiffre des unités raté, ligne oubliée (qui ne finit pas par 0), ou
  * premier chiffre décalé (une retenue perdue sur la tige la plus haute).

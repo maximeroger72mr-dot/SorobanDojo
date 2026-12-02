@@ -1,20 +1,29 @@
 /**
  * 0.49 : séance de vérification (見直し, mi-naoshi), mercredi et samedi. Le but n'est pas de refaire
  * ses erreurs, mais de les DÉTECTER vite, en situation d'examen :
- *  1. lecture éclair : un soroban de 5 à 10 chiffres, affiché moins d'une seconde, à taper ; les pièges
- *     de lecture sont dosés (5 et 0 sur une tige, zéros internes, 4 et 9, chiffres répétés) ;
+ *  1. lecture éclair : un soroban affiché un instant, à taper ; les pièges de lecture sont dosés (5 et 0
+ *     sur une tige, zéros internes, 4 et 9, chiffres répétés). 0.50 (retour de l'élève : « 8-9 chiffres
+ *     en 1,2 s, je ne suis pas assez entraîné ») : départ à 3 chiffres affichés 2 s, sur un soroban de 3
+ *     tiges de plus que le nombre (13 tiges dès le départ : on cherchait où commençait le nombre) ; un
+ *     chiffre de plus après 3 justes de suite à 1,2 s au plus, un de moins après 2 erreurs de suite ;
  *  2. juste ou faux chronométré : une colonne et un résultat, sans refaire le calcul (contrôles des
- *     unités et de l'ordre de grandeur, core/controles.js), un temps par colonne qui raccourcit ;
- *  3. mini-feuille avec relecture : quelques colonnes sous le chrono, puis une courte relecture où l'on
- *     peut corriger ses réponses ; le bilan compte les erreurs détectées, manquées, et les bonnes
- *     réponses « corrigées » à tort.
+ *     unités et de l'ordre de grandeur, core/controles.js), un temps par colonne qui raccourcit ; 0.50 :
+ *     la méthode expliquée avant, la correction en deux étapes, et un rappel détaillé en fin de séance ;
+ *  3. mini-feuille : 0.50, UN seul chrono pour le calcul et la relecture, à l'allure de l'élève sur des
+ *     colonnes du même genre (plus 25 % pour relire) ; pour chaque colonne, l'élève juge sa réponse
+ *     (« bonne » ou « fausse ») et peut la corriger ; le bilan compte les erreurs détectées, manquées,
+ *     les fausses alertes, les corrections réussies et les bonnes réponses cassées.
  * Fonctions pures (le hasard mis à part).
  */
 
 import { alea } from './hasard.js';
 
-export const LECTURE = { chiffresMin: 5, chiffresMax: 10, dureeDepart: 1200, dureeMin: 350, dureeMax: 2500, accelere: 0.88, ralentit: 1.2 };
-export const DETECTION = { secondesDepart: 12, secondesMin: 4, secondesMax: 20 };
+export const LECTURE = { chiffresMin: 3, chiffresMax: 10, chiffresDepart: 3, dureeDepart: 2000, dureeMin: 500, dureeMax: 3000, accelere: 0.9, ralentit: 1.25, seuilChiffre: 1200, justesPourChiffre: 3, fautesPourRecul: 2 };
+export const DETECTION = { secondesDepart: 20, secondesMin: 5, secondesMax: 25 };
+/** Version du format des séances enregistrées : les niveaux d'avant (0.49, trop durs) ne sont pas repris. */
+export const VERSION_VERIFICATION = 2;
+/** Tiges du soroban de lecture : le nombre et 3 tiges vides devant (13 au plus, comme un soroban courant). */
+export const tigesLecture = (chiffres) => Math.min(13, Math.max(5, chiffres + 3));
 export const JOURS_VERIFICATION = [3, 6]; // mercredi, samedi
 
 const chiffre = () => Math.floor(alea() * 10);
@@ -63,17 +72,21 @@ export const CONSEILS_LECTURE = {
 
 /** Lecture : niveau suivant (durée d'affichage, nombre de chiffres). */
 export function apresLecture(etat, juste) {
-  let { duree, chiffres, suite = 0 } = etat;
+  let { duree, chiffres, suite = 0, fautes = 0 } = etat;
   if (juste) {
     duree = Math.max(LECTURE.dureeMin, Math.round(duree * LECTURE.accelere));
     suite += 1;
-    // 3 justes de suite à l'affichage le plus court : un chiffre de plus (et un peu plus de temps).
-    if (suite >= 3 && duree <= 600 && chiffres < LECTURE.chiffresMax) { chiffres += 1; duree = Math.min(LECTURE.dureeMax, duree + 250); suite = 0; }
+    fautes = 0;
+    // 3 justes de suite à 1,2 s au plus : un chiffre de plus, avec un peu plus de temps.
+    if (suite >= LECTURE.justesPourChiffre && duree <= LECTURE.seuilChiffre && chiffres < LECTURE.chiffresMax) { chiffres += 1; duree = Math.min(LECTURE.dureeMax, duree + 400); suite = 0; }
   } else {
     duree = Math.min(LECTURE.dureeMax, Math.round(duree * LECTURE.ralentit));
     suite = 0;
+    fautes += 1;
+    // 2 erreurs de suite : un chiffre de moins.
+    if (fautes >= LECTURE.fautesPourRecul && chiffres > LECTURE.chiffresMin) { chiffres -= 1; fautes = 0; }
   }
-  return { duree, chiffres, suite };
+  return { duree, chiffres, suite, fautes };
 }
 
 /** Détection : secondes par colonne pour la suivante. */
@@ -81,31 +94,60 @@ export function apresDetection(secondes, juste) {
   return juste ? Math.max(DETECTION.secondesMin, secondes - 1) : Math.min(DETECTION.secondesMax, secondes + 2);
 }
 
-/** Niveau de départ, repris de la dernière séance de vérification. */
+/**
+ * Niveau de départ, repris de la dernière séance de vérification (de ce format) ; une lecture ratée (moins
+ * de 60 % de justes) repart un chiffre plus bas, avec plus de temps.
+ */
 export function departVerification(historique = []) {
-  const der = historique.at(-1);
-  return {
-    lecture: der?.lecture?.niveau ?? { duree: LECTURE.dureeDepart, chiffres: LECTURE.chiffresMin + 1, suite: 0 },
-    secondes: der?.detection?.secondes ?? DETECTION.secondesDepart,
-  };
+  const der = [...historique].reverse().find((v) => (v.v ?? 1) >= VERSION_VERIFICATION);
+  const n = der?.lecture?.niveau;
+  let lecture = n ? { duree: n.duree, chiffres: n.chiffres, suite: 0, fautes: 0 } : { duree: LECTURE.dureeDepart, chiffres: LECTURE.chiffresDepart, suite: 0, fautes: 0 };
+  if (n && der.lecture.total && der.lecture.justes / der.lecture.total < 0.6) {
+    lecture = { ...lecture, chiffres: Math.max(LECTURE.chiffresMin, lecture.chiffres - 1), duree: Math.min(LECTURE.dureeMax, lecture.duree + 400) };
+  }
+  return { lecture, secondes: der?.detection?.secondes ?? DETECTION.secondesDepart };
 }
 
 /**
- * Bilan de la relecture d'une feuille : pour chaque colonne, la réponse avant et après relecture.
- * @param {Array<{ attendu: number, avant: number|null, apres: number|null }>} lignes
+ * Allure de l'élève (s par chiffre) sur des colonnes du même genre que la mini-feuille : médiane de ses 5
+ * dernières mesures d'entraînement au même nombre de chiffres et à 2 lignes près ; sinon de toutes ses
+ * colonnes ; sinon de ses colonnes par famille de gestes ; sinon 2,2 s.
  */
-export function bilanRelecture(lignes) {
-  const b = { fautesAvant: 0, detectees: 0, manquees: 0, cassees: 0, justesApres: 0, total: lignes.length };
+export function allureColonnes(d, { lignes, chiffres }) {
+  const med = (xs) => { if (!xs.length) return null; const t = [...xs].sort((a, b) => a - b); const m = Math.floor(t.length / 2); return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2; };
+  const lire = (f) => { const m = /^(\d+)x(\d+)$/.exec(f ?? ''); return m ? { lignes: Number(m[1]), chiffres: Number(m[2]) } : null; };
+  const cols = (d?.mesures ?? []).filter((m) => m.partie === 'colonnes' && m.source !== 'examen' && Number.isFinite(m.t));
+  const proches = cols.filter((m) => { const f = lire(m.format); return f && f.chiffres === chiffres && Math.abs(f.lignes - lignes) <= 2; });
+  const t = med(proches.slice(-5).map((m) => m.t)) ?? med(cols.slice(-5).map((m) => m.t))
+    ?? med(Object.values(d?.vitesseFamilles ?? {}).flatMap((v) => v.slice(-10)));
+  return t ? Math.round(t * 100) / 100 : 2.2;
+}
+
+/** Chrono UNIQUE de la mini-feuille (calcul et relecture) : chiffres × allure, plus 25 % pour relire, plus 10 s. */
+export function chronoFeuille(colonnes, allure) {
+  const chiffres = colonnes.reduce((t, c) => t + c.lignes.reduce((u, l) => u + String(Math.abs(l.n)).length, 0), 0);
+  return Math.round(chiffres * allure * 1.25 + 10);
+}
+
+/**
+ * Bilan de la mini-feuille : pour chaque colonne, la première réponse, la réponse finale et le jugement de
+ * l'élève (« bonne », « fausse » ou rien).
+ * @param {Array<{ attendu: number, premiere: number|null, finale: number|null, jugement: 'bonne'|'fausse'|null }>} lignes
+ */
+export function bilanFeuille(lignes) {
+  const b = { total: lignes.length, faussesAuDepart: 0, detectees: 0, manquees: 0, faussesAlertes: 0, corrigees: 0, cassees: 0, justesALaFin: 0, nonJugees: 0 };
   for (const l of lignes) {
-    const avant = l.avant === l.attendu;
-    const apres = l.apres === l.attendu;
-    if (!avant) b.fautesAvant += 1;
-    if (!avant && apres) b.detectees += 1;
-    if (!avant && !apres) b.manquees += 1;
-    if (avant && !apres) b.cassees += 1;
-    if (apres) b.justesApres += 1;
+    const premiereJuste = l.premiere === l.attendu;
+    const finaleJuste = l.finale === l.attendu;
+    if (!l.jugement) b.nonJugees += 1;
+    if (!premiereJuste) {
+      b.faussesAuDepart += 1;
+      if (l.jugement === 'fausse' || finaleJuste) b.detectees += 1; else b.manquees += 1;
+    } else if (l.jugement === 'fausse') b.faussesAlertes += 1;
+    if (!premiereJuste && finaleJuste) b.corrigees += 1;
+    if (premiereJuste && !finaleJuste) b.cassees += 1;
+    if (finaleJuste) b.justesALaFin += 1;
   }
-  b.gain = b.detectees - b.cassees;
   return b;
 }
 
