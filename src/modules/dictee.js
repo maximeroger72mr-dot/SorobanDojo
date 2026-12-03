@@ -3,6 +3,9 @@
  * l'élève calcule sur son soroban (ou de tête) en écoutant, puis tape le résultat.
  * But : travailler à l'oreille. Débit, pause entre les nombres et voix réglables.
  *
+ * 0.51 : chaque erreur ralentit la dictée suivante ; deux erreurs de suite font redescendre d'un
+ * palier tout de suite (voir dicteeApresReponse). Une série quittée en cours est enregistrée.
+ *
  * Lecture : « On commence. », puis chaque nombre (« moins … » pour une soustraction),
  * puis « C'est tout. ». Les nombres restent dictables : 1 à 10 chiffres (4 avant la 0.38, 6 avant la 0.40.2).
  */
@@ -13,7 +16,7 @@ const memoire = creerMemoire(6);
 import { famille } from '../core/motifs.js';
 import { motifsAppris, chiffresTravail } from '../core/parcours.js';
 import { progression, enregistrerSession, noterReponse, modifierReglages, reglagesUtilisateur } from '../core/progression.js';
-import { PALIERS_DICTEE, DICTEES_PAR_SERIE, palierSuivant, libellePalier, paliersSoroban } from '../core/dicteeAnzan.js';
+import { PALIERS_DICTEE, DICTEES_PAR_SERIE, palierFinSerie, libellePalier, paliersSoroban, dicteeApresReponse, reglagesApresDescente } from '../core/dicteeAnzan.js';
 import { lireReponse } from '../core/nombres.js';
 import { nombreEnMots } from '../core/motsNombre.js';
 import { chargerVoix, parler, taire, voixDisponible, meilleureVoix } from '../ui/voix.js';
@@ -22,6 +25,7 @@ import { ouvrirExplication } from '../ui/explication.js';
 import { h, raccourcis, formaterNombre, formaterDuree, formaterPourcent, remplir } from '../ui/dom.js';
 
 const reglages = { chiffres: 2, nombres: 5, debit: 1, pause: 0.8, soustractions: true, voix: '', questions: 5, support: 'niveau' };
+const allureVoix = (r) => `voix ${r.debit < 0.8 ? 'lente' : r.debit < 1 ? 'posée' : 'normale'}, ${r.pause.toLocaleString('fr-FR')} s entre deux nombres`;
 const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /** Colonne à dicter : gestes appris seulement (aucun ami jamais vu). */
@@ -149,15 +153,15 @@ export default {
 
     async function action() {
       if (etat === 'repos' || etat === 'fin') {
-        serie = { index: 0, justes: 0, dureeMs: 0 };
+        serie = { index: 0, justes: 0, dureeMs: 0, fautes: 0, descendu: false, enregistree: false };
         r = reglagesSerie();
         remplir(progres);
         ex = colonneADicter(r);
         lire();
       } else if (etat === 'reponse') {
-        const r = lireReponse(saisie.value);
-        if (r === null) return;
-        const juste = r === ex.resultat;
+        const rep = lireReponse(saisie.value);
+        if (rep === null) return;
+        const juste = rep === ex.resultat;
         serie.index += 1;
         if (juste) serie.justes += 1;
         serie.dureeMs += dureeCalcul ?? performance.now() - debutReponse;
@@ -167,23 +171,40 @@ export default {
         progres.append(h('span', { class: `pastille-res ${juste ? 'ok' : 'ko'}` }, juste ? '✓' : '✗'));
         indicateur.textContent = formaterNombre(ex.resultat);
         retour.className = `retour ${juste ? 'ok' : 'erreur'}`;
-        remplir(retour, h('div', {}, h('span', { class: 'grand-signe' }, juste ? '✓' : '✗'), juste ? ' Juste.' : ` Vous avez trouvé ${formaterNombre(r)}.`),
+        // 0.51 : une erreur ralentit la suite ; deux de suite font redescendre d'un palier, tout de suite.
+        const a = dicteeApresReponse({ debit: r.debit, pause: r.pause, fautes: serie.fautes }, juste);
+        Object.assign(r, { debit: a.debit, pause: a.pause });
+        serie.fautes = a.fautes;
+        let allege = null;
+        if (!juste) {
+          if (a.descendre && r.support !== 'soroban' && palier() > 0) {
+            const p = palier() - 1;
+            await modifierReglages({ [clePalier()]: p });
+            r = reglagesApresDescente(r, paliers()[p]);
+            serie.descendu = true;
+            majPalier();
+            allege = `Deux erreurs de suite : on redescend tout de suite au palier ${p + 1}, ${r.nombres} nombres à ${r.chiffres} chiffre${r.chiffres > 1 ? 's' : ''}, ${allureVoix(r)}.`;
+          } else if (serie.index < r.questions) allege = `La dictée suivante sera plus lente : ${allureVoix(r)}.`;
+        }
+        remplir(retour, h('div', {}, h('span', { class: 'grand-signe' }, juste ? '✓' : '✗'), juste ? ' Juste.' : ` Vous avez trouvé ${formaterNombre(rep)}.`),
           h('div', { class: 'discret' }, 'Ce qui a été dicté :'), rendreEnonce(ex, { compact: true, sousTotaux: !juste }),
-          juste ? null : h('button', { class: 'btn', onclick: () => ouvrirExplication(ex) }, 'Expliquer'));
+          juste ? null : h('button', { class: 'btn', onclick: () => ouvrirExplication(ex) }, 'Expliquer'),
+          allege ? h('p', { class: 'discret' }, allege) : null);
         etat = 'corrige';
         majBouton(serie.index >= r.questions ? 'Voir le bilan' : 'Dictée suivante');
       } else if (etat === 'corrige') {
         if (serie.index < r.questions) { ex = colonneADicter(r); lire(); return; }
         etat = 'fin';
+        serie.enregistree = true;
         const tete = r.support === 'tete';
         await enregistrerSession({ module: 'dictee', mode: tete ? 'anzan' : 'yomiage', reglages: { ...r }, total: serie.index, justes: serie.justes, dureeMs: serie.dureeMs });
         if (r.support !== 'soroban') {
           const avant = palier();
-          const apres = palierSuivant(avant, serie.justes, serie.index, paliers().length);
+          const apres = palierFinSerie(avant, serie.justes, serie.index, paliers().length, serie.descendu);
           if (apres !== avant) await modifierReglages({ [clePalier()]: apres });
           indicateur.textContent = `${serie.justes} / ${serie.index}`;
           retour.className = 'retour';
-          remplir(retour, apres > avant ? `Palier ${apres + 1} atteint : ${libellePalier(apres, paliers())}.` : apres < avant ? `On redescend au palier ${apres + 1} : ${libellePalier(apres, paliers())}.` : `On reste au palier ${avant + 1} : il faut 4 justes sur ${DICTEES_PAR_SERIE} pour monter.`);
+          remplir(retour, apres > avant ? `Palier ${apres + 1} atteint : ${libellePalier(apres, paliers())}.` : apres < avant ? `On redescend au palier ${apres + 1} : ${libellePalier(apres, paliers())}.` : serie.descendu ? `Vous êtes redescendu au palier ${avant + 1} pendant la série : on le garde, pour reprendre confiance.` : `On reste au palier ${avant + 1} : il faut 4 justes sur ${DICTEES_PAR_SERIE} pour monter.`);
           majPalier();
           majBouton('Nouvelle série');
           return;
@@ -197,6 +218,15 @@ export default {
     }
 
     const sansRaccourcis = raccourcis({ Enter: () => { if (etat !== 'lecture') action(); } });
-    return () => { actif = false; taire(); sansRaccourcis(); };
+    return () => {
+      actif = false;
+      taire();
+      sansRaccourcis();
+      // 0.51 : une série quittée en cours compte quand même (la descente de palier est déjà gardée).
+      if (serie && serie.index > 0 && !serie.enregistree) {
+        serie.enregistree = true;
+        enregistrerSession({ module: 'dictee', mode: r.support === 'tete' ? 'anzan' : 'yomiage', reglages: { ...r, interrompue: true }, total: serie.index, justes: serie.justes, dureeMs: serie.dureeMs });
+      }
+    };
   },
 };

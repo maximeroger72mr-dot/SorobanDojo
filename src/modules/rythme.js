@@ -15,6 +15,8 @@ import { contraintes, contraintesCibles, optionsCibles } from './planches.js';
 import { creerMarathon } from '../ui/marathon.js';
 import { creerLievre, cadenceDepart, cadenceReprise, cleLievre } from '../ui/lievre.js';
 import { listeErreurs } from '../ui/serie.js';
+import { echecsDeSuite, facteurAllegement } from '../core/allegement.js';
+import { SURCHARGE } from '../core/parcours.js';
 import { h, formaterDuree, remplir } from '../ui/dom.js';
 
 // 0.38 : jusqu'à 10 chiffres (avant : 3), pour les avancés qui préparent les grades hauts.
@@ -173,6 +175,16 @@ export default {
      */
     function lancerLievre(cibles = null, accelere = false, surcharge = null, format = null) {
       const r = { ...(impose?.lievre ?? reglages.lievre) };
+      // 0.51 : deux sprints de surcharge ratés de suite sur ce geste : on force un peu moins (+4 % de
+      // temps par sprint raté, au plus +12 %), sans jamais repasser sous le meilleur rythme.
+      let pctSurcharge = Math.round(SURCHARGE * 100);
+      if (surcharge && cibles?.length) {
+        const passes = progression().sessions.filter((s) => s.module === 'rythme' && s.mode === 'surcharge' && s.reglages?.cibles?.[0] === cibles[0]).map((s) => s.justes > 0);
+        const f = facteurAllegement(echecsDeSuite(passes));
+        const base = surcharge.base ?? surcharge.cadence; // « Un autre sprint » repart de la cadence d'origine
+        surcharge = { ...surcharge, base, cadence: Math.round(base * f * 100) / 100, allege: f > 1 };
+        if (f > 1) pctSurcharge = Math.round((SURCHARGE * 100) / f);
+      }
       if (surcharge) Object.assign(r, { chiffres: 1, lignes: Math.min(30, Math.max(8, Math.round(DUREE_SURCHARGE_S / surcharge.cadence))), cadence: surcharge.cadence });
       // 0.39 : colonnes AU FORMAT du grade (ex. 10 lignes de 3 chiffres), au tempo imposé : départ à
       // 100 % de la vitesse mesurée au format, +3 % après chaque colonne juste.
@@ -187,7 +199,7 @@ export default {
       remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, voir ? `← ${voir === 'marathon' ? 'Marathon' : 'Lièvre'}` : '← Rythme et endurance'),
         h('h1', {}, surcharge ? `Sprint de surcharge : ${c.libelle}` : format?.lecon ? `Le lièvre à l'allure du mini-test` : format ? `Le lièvre au format du ${format.nom}` : `Le lièvre : ${c.libelle}`),
         format?.lecon ? h('p', { class: 'consigne' }, `Colonnes de « ${format.lecon} » : ${format.lignes} lignes de ${format.chiffres} chiffres, au rythme du surligneur. Départ à votre allure du dernier mini-test (${sec(format.cadence)} par ligne), puis 3 % plus vite après chaque colonne juste ; l'allure du mini-test est à ${sec(format.vise)} par ligne. La ligne suivante est déjà visible : lisez-la pendant que la main finit la ligne en cours.`) : format ? h('p', { class: 'consigne' }, `Colonnes de l'examen du ${format.nom} : ${format.lignes} lignes de ${format.chiffres} chiffres, au rythme du surligneur. Départ à votre vitesse mesurée (${sec(format.cadence)} par ligne), puis 3 % plus vite après chaque colonne juste. La ligne suivante est déjà visible : lisez-la pendant que la main finit la ligne en cours.`) : null,
-        surcharge ? h('p', { class: 'consigne' }, `Une seule colonne, environ ${DUREE_SURCHARGE_S} secondes, à ${sec(r.cadence)} par ligne : 15 % plus vite que votre meilleur rythme sur ce geste. Le but n'est pas d'avoir juste, mais de suivre : accrochez-vous au surligneur. Rien n'est noté sur votre carte de maîtrise.`) : null,
+        surcharge ? h('p', { class: 'consigne' }, `Une seule colonne, environ ${DUREE_SURCHARGE_S} secondes, à ${sec(r.cadence)} par ligne : ${pctSurcharge - 100} % plus vite que votre meilleur rythme sur ce geste${surcharge.allege ? ' (moins que d\'habitude : vos derniers sprints n\'ont pas tenu)' : ''}. Le but n'est pas d'avoir juste, mais de suivre : accrochez-vous au surligneur. Rien n'est noté sur votre carte de maîtrise.`) : null,
         note ? h('p', { class: 'discret' }, note) : null,
         r.cadence === 'auto' && gardee ? h('p', { class: 'discret' }, `Reprise à ${sec(cadence)} par ligne : vous vous étiez arrêté à ${sec(gardee)} sur ce réglage.`) : null);
       courant = creerLievre(el, {
@@ -205,7 +217,7 @@ export default {
           await enregistrerSession({ module: 'rythme', mode: surcharge ? 'surcharge' : 'lievre', reglages: { ...r, cibles: c.cibles, ...(format ? { format: 'grade', proposition: format.proposition ?? null } : {}) }, total: b.total, justes: b.justes, dureeMs: b.total * r.lignes * cadence * 1000 });
           if (surcharge) {
             el.append(h('div', { class: 'carte bilan' }, h('div', { class: 'grand' }, b.justes ? 'Tenu !' : 'Sprint fait'),
-              h('p', {}, b.justes ? 'Juste à 115 % de votre rythme : le plateau est en train de céder. Reprenez maintenant à votre cadence habituelle, elle paraîtra lente.' : 'Faux, et c\'est normal à cette vitesse. Ce qui compte : vos mains ont suivi un rythme plus haut. Reprenez maintenant à votre cadence habituelle.'),
+              h('p', {}, b.justes ? `Juste à ${pctSurcharge} % de votre rythme : le plateau est en train de céder. Reprenez maintenant à votre cadence habituelle, elle paraîtra lente.` : 'Faux, et c\'est normal à cette vitesse. Ce qui compte : vos mains ont suivi un rythme plus haut. Reprenez maintenant à votre cadence habituelle.'),
               h('div', { class: 'ligne' }, h('button', { class: 'btn principal', onclick: () => lancerLievre(cibles, false, surcharge) }, 'Un autre sprint'), h('button', { class: 'btn', onclick: () => accueil() }, 'Retour'))));
             return;
           }

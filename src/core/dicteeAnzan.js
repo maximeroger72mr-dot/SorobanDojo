@@ -37,27 +37,29 @@ export const PALIERS_DICTEE = [
  * les leçons sont retirés (voir paliersSoroban).
  */
 export const PALIERS_DICTEE_SOROBAN = [
+  // 0.51 : un palier à 7 nombres entre 5 et 10 (le saut de 5 à 10 nombres, pause raccourcie, était trop brutal).
   { chiffres: 1, nombres: 5, debit: 0.85, pause: 1.2, soustractions: false },
   { chiffres: 1, nombres: 5, debit: 0.85, pause: 0.8, soustractions: true },
+  { chiffres: 1, nombres: 7, debit: 1, pause: 0.8, soustractions: true },
   { chiffres: 1, nombres: 10, debit: 1, pause: 0.6, soustractions: true },
   { chiffres: 2, nombres: 5, debit: 0.85, pause: 1.2, soustractions: true },
   { chiffres: 2, nombres: 5, debit: 1, pause: 0.8, soustractions: true },
+  { chiffres: 2, nombres: 7, debit: 1, pause: 0.8, soustractions: true },
   { chiffres: 2, nombres: 10, debit: 1, pause: 0.6, soustractions: true },
   { chiffres: 3, nombres: 5, debit: 0.85, pause: 1.2, soustractions: true },
   { chiffres: 3, nombres: 5, debit: 1, pause: 0.8, soustractions: true },
+  { chiffres: 3, nombres: 7, debit: 1, pause: 0.8, soustractions: true },
   { chiffres: 3, nombres: 10, debit: 1, pause: 0.6, soustractions: true },
   { chiffres: 4, nombres: 5, debit: 0.85, pause: 1.2, soustractions: true },
   { chiffres: 4, nombres: 7, debit: 1, pause: 0.8, soustractions: true },
+  { chiffres: 4, nombres: 10, debit: 1, pause: 0.8, soustractions: true },
   { chiffres: 4, nombres: 10, debit: 1.2, pause: 0.6, soustractions: true },
   // 0.40.2 : au-delà de 4 chiffres (l'examen lit jusqu'à 10 chiffres).
-  { chiffres: 5, nombres: 5, debit: 0.85, pause: 1.2, soustractions: true },
-  { chiffres: 5, nombres: 10, debit: 1, pause: 0.8, soustractions: true },
-  { chiffres: 6, nombres: 5, debit: 0.85, pause: 1.2, soustractions: true },
-  { chiffres: 6, nombres: 10, debit: 1, pause: 0.8, soustractions: true },
-  { chiffres: 8, nombres: 5, debit: 0.85, pause: 1.2, soustractions: true },
-  { chiffres: 8, nombres: 10, debit: 1, pause: 0.8, soustractions: true },
-  { chiffres: 10, nombres: 5, debit: 0.85, pause: 1.2, soustractions: true },
-  { chiffres: 10, nombres: 10, debit: 1, pause: 0.8, soustractions: true },
+  ...[5, 6, 8, 10].flatMap((chiffres) => [
+    { chiffres, nombres: 5, debit: 0.85, pause: 1.2, soustractions: true },
+    { chiffres, nombres: 7, debit: 0.85, pause: 1, soustractions: true },
+    { chiffres, nombres: 10, debit: 1, pause: 0.8, soustractions: true },
+  ]),
 ];
 
 /** Paliers de la dictée sur soroban ouverts à l'élève : pas plus de chiffres que dans ses leçons validées. */
@@ -70,6 +72,35 @@ export function palierSuivant(palier, justes, total = DICTEES_PAR_SERIE, nombre 
   if (taux <= 0.4) return Math.max(0, palier - 1);
   return palier;
 }
+
+export const DICTEE_ALLEGEE = { debitMin: 0.7, debit: 0.9, pause: 0.3, pauseMax: 2, fautesPalier: 2 };
+/**
+ * 0.51 : pendant la série, chaque erreur ralentit la dictée suivante (voix 10 % plus lente, jusqu'à
+ * « lent », et 0,3 s de pause en plus, jusqu'à 2 s). Deux erreurs de suite : on redescend d'un
+ * palier tout de suite, sans attendre la fin de la série. Une réponse juste ne réaccélère pas :
+ * la montée se fait par palier, en fin de série.
+ * @returns {{ debit:number, pause:number, fautes:number, descendre:boolean }}  fautes : erreurs de suite
+ */
+export function dicteeApresReponse({ debit, pause, fautes = 0 }, juste) {
+  if (juste) return { debit, pause, fautes: 0, descendre: false };
+  const f = fautes + 1;
+  const descendre = f >= DICTEE_ALLEGEE.fautesPalier;
+  return {
+    debit: Math.max(DICTEE_ALLEGEE.debitMin, Math.round(debit * DICTEE_ALLEGEE.debit * 100) / 100),
+    pause: Math.min(DICTEE_ALLEGEE.pauseMax, Math.round((pause + DICTEE_ALLEGEE.pause) * 10) / 10),
+    fautes: descendre ? 0 : f,
+    descendre,
+  };
+}
+
+/**
+ * Réglages après une descente de palier en cours de série : ceux du palier, sans perdre le
+ * ralentissement déjà accordé (la voix la plus lente, la pause la plus longue des deux).
+ */
+export const reglagesApresDescente = (courant, p) => ({ ...courant, ...p, debit: Math.min(courant.debit, p.debit), pause: Math.max(courant.pause, p.pause) });
+
+/** Palier en fin de série : celui de palierSuivant, sauf si l'on est déjà redescendu pendant la série. */
+export const palierFinSerie = (palier, justes, total, nombre, descenduPendant) => (descenduPendant ? palier : palierSuivant(palier, justes, total, nombre));
 
 /** Description courte d'un palier, pour l'écran. */
 export function libellePalier(i, liste = PALIERS_DICTEE) {

@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.50.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.51.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.50 : 347 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.51 : 350 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2002,6 +2002,31 @@ sauvegarde. Tous les points retenus sont corrigés :
   n'est dit, après une série, que si ses colonnes ont au moins le format de ce kyū (`equivalenceKyuAuFormat`).
 - **Electron** : aucune navigation hors des fichiers de l'application, aucune nouvelle fenêtre ; la sauvegarde
   n'accepte qu'une progression bien formée, venue de la fenêtre de l'application.
+
+## Version 0.51.0 : ce qui demande de la vitesse ralentit après des échecs répétés
+
+Retour de l'élève : dictée (yomiage) à 0 sur 5, voix trop rapide, aucun ralentissement. Principe retenu : hors
+examens et tests, tout exercice à vitesse imposée ralentit après des échecs répétés (challenger, pas décourager).
+`core/allegement.js` (fonctions pures).
+
+- **Inventaire** : ralentissaient déjà après une erreur le flash d'anzan (vitesse automatique, +10 % de temps),
+  le lièvre (−10 % de cadence, arrêt à la 2e erreur, reprise à la cadence atteinte), la lecture éclair (+20 %
+  d'affichage), l'instantané, la vérification (0.50). Ne ralentissaient pas : la dictée pendant une série, le
+  sprint de surcharge du lièvre, les blocs de 90 s des marches (fractionné, surcharge × ÷). Restent à vitesse
+  fixe, volontairement : les tests (grades de flash, mini-tests, révisions, examens, feuilles de validation des
+  marches) et les jeux à score (survie, sprints de 60 s).
+- **Dictée** (`dicteeApresReponse`) : chaque erreur ralentit la dictée suivante (voix 10 % plus lente jusqu'à
+  « lent », 0,3 s de pause en plus jusqu'à 2 s) ; deux erreurs de suite font redescendre d'un palier tout de
+  suite, gardé même si la série est quittée ; une réponse juste ne réaccélère pas (la montée reste par palier,
+  4 justes sur 5) ; pas de seconde descente en fin de série. Une série quittée en cours est enregistrée.
+  Paliers sur soroban : un palier à 7 nombres entre 5 et 10 (le saut de 5 nombres, pause 0,8 s, à 10 nombres,
+  pause 0,6 s, était trop brutal) ; les indices gardés pointent un palier plus facile (voulu, pas de
+  migration). Bug : le bouton disait « Dictée suivante » au lieu de « Voir le bilan » après la dernière dictée.
+- **Sprint de surcharge du lièvre** : après 2 sprints ratés de suite sur le même geste, +4 % de temps par sprint
+  raté (au plus +12 % : 103 % du meilleur rythme au lieu de 115 %).
+- **Marches** (fractionné, surcharge × ÷) : après 2 blocs de 90 s sous 90 % de suite, le suivant laisse 5 % de
+  temps en plus (au plus 15 %) ; un bloc réussi garde l'allure atteinte ; les blocs ratés de suite les jours
+  précédents allègent déjà le premier.
 
 ## Annexe D (0.47) — Les seuils et leur statut
 

@@ -9,6 +9,8 @@ import { formaterTemps } from '../core/maitrise.js';
 import { partieDuJour, hakariActif } from '../core/hakari.js';
 import { gradeOperation } from '../core/formatKyu.js';
 import { creerFeuille } from '../ui/feuille.js';
+import { apresBloc, echecsDeSuite, facteurAllegement } from '../core/allegement.js';
+import { SURCHARGE } from '../core/parcours.js';
 import { boutonNaoshi } from '../ui/naoshi.js';
 import { h, remplir } from '../ui/dom.js';
 
@@ -111,22 +113,29 @@ export default {
       });
     }
 
-    function fractionne(g, m, cle, k) {
-      const f = feuilleMarche(g, m, SECONDES_FRACTIONNE, cle, etatMarches(progression())?.parties ?? null);
+    // 0.51 : deux blocs sous 90 % de suite, et le suivant laisse 5 % de temps en plus (au plus 15 %).
+    const allure = (m, f) => ({ ...m, parChiffre: m.parChiffre * f, parProduit: m.parProduit * f });
+    // D'une fois sur l'autre : les blocs ratés de suite les jours précédents allègent déjà le premier.
+    const suiviDepart = (filtre) => ({ echecs: 0, facteur: facteurAllegement(echecsDeSuite(progression().sessions.filter(filtre).map((x) => feuilleMarcheReussie(x.justes, x.total))), { pas: 0.05, max: 0.15 }) });
+    const noteAllege = (suivi) => (suivi.facteur > 1 ? h('p', { class: 'discret' }, `Les blocs précédents n'ont pas tenu : celui-ci laisse ${Math.round((suivi.facteur - 1) * 100)} % de temps en plus.`) : null);
+
+    function fractionne(g, m, cle, k, suivi = suiviDepart((x) => x.module === 'marches' && x.mode === 'fractionne' && x.reglages?.grade === g.id && x.reglages?.marche === m.n && x.reglages?.partie === cle)) {
+      const f = feuilleMarche(g, allure(m, suivi.facteur), SECONDES_FRACTIONNE, cle, etatMarches(progression())?.parties ?? null);
       remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, '← Marches d\'allure'),
         h('h1', {}, `Fractionné ${k} sur ${SERIES_FRACTIONNE}`),
-        h('p', { class: 'consigne' }, `Fractionné, série ${k} sur ${SERIES_FRACTIONNE} : à l'allure de la marche ${m.n}.`));
+        h('p', { class: 'consigne' }, `Fractionné, série ${k} sur ${SERIES_FRACTIONNE} : à l'allure de la marche ${m.n}.`), noteAllege(suivi));
       feuille = creerFeuille(el, {
         titre: `Fractionné ${k} / ${SERIES_FRACTIONNE} · ${f.minutes.toLocaleString('fr-FR')} min`,
         sections: f.sections,
         minutes: f.minutes,
         mesure: { source: 'entrainement', grade: g },
         surFin: (b) => {
-          enregistrerSession({ module: 'marches', mode: 'fractionne', reglages: { grade: g.id, marche: m.n, partie: cle }, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
+          enregistrerSession({ module: 'marches', mode: 'fractionne', reglages: { grade: g.id, marche: m.n, partie: cle, ...(suivi.facteur > 1 ? { allege: suivi.facteur } : {}) }, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
+          const s2 = apresBloc(suivi, feuilleMarcheReussie(b.justes, b.total));
           return h('div', { class: 'carte bilan' }, h('div', { class: 'grand' }, `${b.justes} / ${b.total}`),
-            k < SERIES_FRACTIONNE ? h('p', {}, 'Respirez, relâchez la main, puis la série suivante.') : h('p', {}, 'Fractionné terminé.'),
+            k < SERIES_FRACTIONNE ? h('p', {}, 'Respirez, relâchez la main, puis la série suivante.', s2.allege ? ' Deux séries sous 90 % de suite : la suivante vous laisse un peu plus de temps.' : '') : h('p', {}, 'Fractionné terminé.'),
             h('div', { class: 'ligne' },
-              k < SERIES_FRACTIONNE ? h('button', { class: 'btn principal', onclick: () => { feuille?.detruire(); fractionne(g, m, cle, k + 1); } }, `Série ${k + 1} →`) : null,
+              k < SERIES_FRACTIONNE ? h('button', { class: 'btn principal', onclick: () => { feuille?.detruire(); fractionne(g, m, cle, k + 1, s2); } }, `Série ${k + 1} →`) : null,
               h('button', { class: 'btn', onclick: () => accueil() }, 'Retour aux marches')));
         },
       });
@@ -136,14 +145,15 @@ export default {
      * × ou ÷ en plateau (0.39) : 4 blocs de 90 s à 115 % de la meilleure cadence, au format du kyū ;
      * la justesse se compte sur le cumul des 4 blocs (90 % visés), pas bloc par bloc.
      */
-    function surcharge({ type, parProduit }, k = 1, cumul = { justes: 0, total: 0 }) {
+    function surcharge({ type, parProduit }, k = 1, cumul = { justes: 0, total: 0 }, suivi = suiviDepart((x) => x.module === 'marches' && x.mode === 'surcharge' && x.reglages?.partie === type)) {
       const g = gradeOperation(progression(), type);
-      const m = { parChiffre: parProduit / 2, parProduit };
+      const m = allure({ parChiffre: parProduit / 2, parProduit }, suivi.facteur);
+      const pct = Math.round((SURCHARGE * 100) / suivi.facteur);
       const f = feuilleMarche(g, m, SECONDES_FRACTIONNE, type);
       const signe = type === 'mul' ? '×' : '÷';
       remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, '← Marches d\'allure'),
         h('h1', {}, `Sprint de surcharge ${signe} · bloc ${k} sur ${SERIES_FRACTIONNE}`),
-        h('p', { class: 'consigne' }, `90 secondes à ${nf(parProduit)} s par produit : 15 % plus vite que votre meilleure cadence. La justesse se compte sur les ${SERIES_FRACTIONNE} blocs ensemble.`));
+        h('p', { class: 'consigne' }, `90 secondes à ${nf(m.parProduit)} s par produit : ${pct - 100} % plus vite que votre meilleure cadence. La justesse se compte sur les ${SERIES_FRACTIONNE} blocs ensemble.`), noteAllege(suivi));
       feuille = creerFeuille(el, {
         titre: `Surcharge ${signe} · bloc ${k} / ${SERIES_FRACTIONNE} · ${f.minutes.toLocaleString('fr-FR')} min`,
         sections: f.sections,
@@ -152,11 +162,12 @@ export default {
           const c = { justes: cumul.justes + b.justes, total: cumul.total + b.total };
           if (k === SERIES_FRACTIONNE) enregistrerSession({ module: 'marches', mode: 'surcharge', reglages: { partie: type, parProduit }, total: c.total, justes: c.justes, dureeMs: SERIES_FRACTIONNE * SECONDES_FRACTIONNE * 1000 });
           const ok = c.total > 0 && c.justes / c.total >= JUSTES_MARCHE;
+          const s2 = apresBloc(suivi, feuilleMarcheReussie(b.justes, b.total));
           return h('div', { class: 'carte bilan' }, h('div', { class: 'grand' }, `${b.justes} / ${b.total}`),
-            k < SERIES_FRACTIONNE ? h('p', {}, `Cumul : ${c.justes} justes sur ${c.total}. Respirez, relâchez la main, puis le bloc suivant.`)
-              : h('p', { class: ok ? 'retour ok' : '' }, `Cumul des ${SERIES_FRACTIONNE} blocs : ${c.justes} justes sur ${c.total}. ${ok ? 'Tenu à 115 % : le plateau cède. Votre cadence habituelle va paraître lente.' : 'Pas encore 90 % à cette vitesse : c\'est normal, la main a suivi un rythme plus haut. On recommence un autre jour.'}`),
+            k < SERIES_FRACTIONNE ? h('p', {}, `Cumul : ${c.justes} justes sur ${c.total}. Respirez, relâchez la main, puis le bloc suivant.${s2.allege ? ' Deux blocs sous 90 % de suite : le suivant vous laisse un peu plus de temps.' : ''}`)
+              : h('p', { class: ok ? 'retour ok' : '' }, `Cumul des ${SERIES_FRACTIONNE} blocs : ${c.justes} justes sur ${c.total}. ${ok ? `Tenu à ${pct} % : le plateau cède. Votre cadence habituelle va paraître lente.` : 'Pas encore 90 % à cette vitesse : c\'est normal, la main a suivi un rythme plus haut. On recommence un autre jour.'}`),
             h('div', { class: 'ligne' },
-              k < SERIES_FRACTIONNE ? h('button', { class: 'btn principal', onclick: () => { feuille?.detruire(); surcharge({ type, parProduit }, k + 1, c); } }, `Bloc ${k + 1} →`) : null,
+              k < SERIES_FRACTIONNE ? h('button', { class: 'btn principal', onclick: () => { feuille?.detruire(); surcharge({ type, parProduit }, k + 1, c, s2); } }, `Bloc ${k + 1} →`) : null,
               h('button', { class: 'btn', onclick: () => accueil() }, 'Retour aux marches')));
         },
       });
