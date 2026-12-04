@@ -10,7 +10,7 @@ import { enregistrerSession } from '../core/progression.js';
 import { creerSerie, listeErreurs } from '../ui/serie.js';
 import { h, formaterDuree, formaterPourcent, remplir } from '../ui/dom.js';
 
-const reglages = { sorte: 'ticket', nombre: 10 };
+const reglages = { sorte: 'ticket', nombre: 10, niveau: 1 };
 
 const ASTUCES = [
   'Rendre la monnaie : on complète comme un commerçant, jusqu\'à l\'euro rond, puis jusqu\'au billet. C\'est le grand ami en grand.',
@@ -34,16 +34,18 @@ export default {
       choix.value = reglages.sorte;
       const nb = h('select', { onchange: (e) => { reglages.nombre = Number(e.target.value); } }, [5, 10, 20].map((n) => h('option', { value: n }, `${n} calculs`)));
       nb.value = String(reglages.nombre);
+      const niv = h('select', { onchange: (e) => { reglages.niveau = Number(e.target.value); } }, [[1, 'niveau 1'], [2, 'niveau 2 : plus long, remises en cascade, prix HT']].map(([v, t]) => h('option', { value: v }, t)));
+      niv.value = String(reglages.niveau);
       el.append(h('h1', {}, 'Au quotidien'),
         h('p', { class: 'discret' }, 'Le soroban pour la vie de tous les jours : additionner un ticket de caisse, rendre la monnaie, calculer une remise ou une TVA, vérifier une facture. Calculez sur votre soroban, tapez le résultat en euros (avec la virgule).'),
-        h('div', { class: 'reglages' }, choix, nb, h('button', { class: 'btn principal', onclick: () => lancer() }, 'Commencer')),
+        h('div', { class: 'reglages' }, choix, nb, niv, h('button', { class: 'btn principal', onclick: () => lancer() }, 'Commencer')),
         h('div', { class: 'carte vitesse' }, h('strong', {}, 'Les méthodes'), h('ul', {}, ASTUCES.map((a) => h('li', {}, a)))));
     }
     function lancer() {
       const r = { ...reglages };
       remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, '← Au quotidien'), h('h1', {}, SORTES[r.sorte].titre));
       serie = creerSerie(el, {
-        generer: SORTES[r.sorte].generer,
+        generer: () => SORTES[r.sorte].generer(r.niveau),
         nombre: r.nombre,
         chrono: true,
         surFin: async (b) => {

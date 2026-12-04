@@ -23,7 +23,8 @@ test('0.40.7 : sens unique des gestes visés ; réglage de la part inverse', () 
 
 test('0.40.7 : leçon d\'addition, soustractions jamais de suite ; total plafonné ; jamais sous zéro en soustraction', () => {
   for (const id of ['p3-1', 'p3-4']) {
-    const cols = Array.from({ length: 80 }, () => genererExercice(sp(id)));
+    // 0.54 : 300 colonnes (80 : la part de soustractions de p3-1, 15 % en moyenne, passait sous 12 % une fois sur vingt).
+    const cols = Array.from({ length: 300 }, () => genererExercice(sp(id)));
     const L = cols.map((c) => c.lignes.slice(1));
     assert.ok(L.every((ls) => ls.every((l, k) => !(k && l.op === '-' && ls[k - 1].op === '-'))), `${id} : deux soustractions de suite`);
     assert.ok(lignesOp(cols).filter((l) => l.op === '-').length / lignesOp(cols).length >= 0.12, `${id} : trop peu de soustractions`);

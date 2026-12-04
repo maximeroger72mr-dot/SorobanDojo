@@ -170,8 +170,13 @@ export default {
         : { ...reglages };
       if (['mitori', 'mul', 'photo', 'tenir'].includes(r.mode)) {
         // Colonne fixe, multiplication ou visualisation : une série classique, de tête.
+        // 0.54 (audit des exercices 0.51) : multiplication de tête en FLASH : l'énoncé s'efface après une durée
+        // qui raccourcit à chaque réponse juste (−3 %) et s'allonge après une erreur (+15 %), de 6 s à 1 s,
+        // gardée d'une série à l'autre par nombre de chiffres. Équilibre vers 82 % de justes.
+        const cleMasque = `mul-${r.mulChiffres}`;
+        if (r.mode === 'mul') r.masqueMs = reglagesUtilisateur().masquesMul?.[cleMasque] ?? 4000;
         const generer = {
-          mul: () => ({ ...genererMultiplication(r.mulChiffres, 1), mental: true }),
+          mul: () => ({ ...genererMultiplication(r.mulChiffres, 1), mental: true, masqueMs: r.masqueMs }),
           mitori: () => ({ ...colonne(r.chiffres, r.termes, r.soustractions), motifs: undefined }),
           photo: () => genererPhoto(r.chiffres, r.duree, memoirePhoto),
           tenir: () => ({ ...genererPhoto(r.chiffres, 1.5, memoirePhoto), type: 'tenir', flash: { duree: 1.5, tenir: 3 } }),
@@ -180,11 +185,13 @@ export default {
           generer,
           nombre: r.questions,
           chrono: true,
+          surExercice: r.mode === 'mul' ? (res) => { r.masqueMs = Math.round(Math.min(6000, Math.max(1000, r.masqueMs * (res.juste ? 0.97 : 1.15))) / 50) * 50; } : undefined,
           surFin: async (b) => {
             serie.detruire();
+            if (r.mode === 'mul') await modifierReglages({ masquesMul: { ...(reglagesUtilisateur().masquesMul ?? {}), [cleMasque]: r.masqueMs } });
             await enregistrerSession({ module: 'anzan', mode: r.mode, reglages: r, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
             zone.append(h('div', { class: 'carte bilan' }, h('div', { class: 'grand' }, `${b.justes} / ${b.total}`),
-              h('p', {}, `Réussite ${formaterPourcent(b.justes, b.total)}`),
+              h('p', {}, `Réussite ${formaterPourcent(b.justes, b.total)}${r.mode === 'mul' ? ` · énoncé visible ${(r.masqueMs / 1000).toLocaleString('fr-FR')} s la prochaine fois` : ''}`),
               h('button', { class: 'btn principal', onclick: () => lancer() }, 'Nouvelle série')), listeErreurs(b.resultats) ?? '');
           },
         });

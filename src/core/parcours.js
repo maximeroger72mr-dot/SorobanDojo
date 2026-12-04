@@ -78,9 +78,9 @@ const K5 = [...K6, 'p8-t2', 'p8-1', 'p8-2', 'p8-4', 'p8-6', 'p8-5a', 'p8-7'];
 const K4 = [...K5, 'p8-3', 'p8-5', 'p8-8', 'p8-pl'];
 // Résultats négatifs : seulement aux 1er et 2e kyū (sujets modèles) ; décimaux et arrondis dès le 3e.
 const NEGATIFS = ['p8-n', 'p8-n2'];
-const K3 = [...K4, 'p8-3c', ...idsPaliers('pd').filter((id) => !NEGATIFS.includes(id))]; // 0.42 : p8-3c, colonnes au format du 3e kyū
-const K2 = [...K3, ...NEGATIFS, 'p9-1', 'p9-3', 'p9-5'];
-const K1 = [...K2, 'p9-2', 'p9-4', 'p9-6', 'p9-pl'];
+const K3 = [...K4, 'p8-3c', 'p8-5c', 'p8-8c', ...idsPaliers('pd').filter((id) => !NEGATIFS.includes(id))]; // 0.42 : p8-3c, colonnes au format du 3e kyū
+const K2 = [...K3, ...NEGATIFS, 'p9-t1', 'p9-t2', 'p9-1', 'p9-3', 'p9-5'];
+const K1 = [...K2, 'p9-t3', 'p9-2', 'p9-4', 'p9-6', 'p9-pl'];
 export const PREREQUIS = { 10: K10, 9: K9, 8: K8, 7: K7, 6: K6, 5: K5, 4: K4, 3: K3, 2: K2, 1: K1 };
 
 /** Kyū (10 à 1) à partir duquel une leçon est exigée ; null si aucun grade ne l'exige. */

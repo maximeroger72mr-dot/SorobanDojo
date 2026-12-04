@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.53.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.54.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.53 : 360 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.54 : 365 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2082,6 +2082,40 @@ examens et tests, tout exercice à vitesse imposée ralentit après des échecs 
   contrôle ne voit (une tige du milieu fausse de 1 ou de 5 : 72 % des fautes réalistes passent les deux
   contrôles). Montrées, expliquées (« refaites la colonne dans l'autre sens s'il reste du temps »), non
   comptées. Dans la mini-feuille, une réponse fausse qui passe les contrôles est comptée à part, pas reprochée.
+
+## Version 0.54.0 : rampes, leçons et exercices manquants (audit des exercices 0.51)
+
+- **Rampe d'allure en p9** : l'allure doublait en deux leçons (1,69 s par chiffre au 3e kyū, 1,07 au 2e,
+  0,74 au 1er) et la rampe n'allongeait que les lignes. Trois leçons de transition : p9-t1 (7 à 8 chiffres,
+  6 lignes, allure du 3e kyū), p9-t2 (8 lignes, allure intermédiaire), p9-t3 (9 à 10 chiffres, 8 lignes,
+  intermédiaire entre le 2e et le 1er). Allure intermédiaire (`allureMilieu`) : moyenne géométrique des deux
+  grades. Seuils : 1,69 → 1,69 → 1,34 → 1,07 → 0,89 → 0,74 s par chiffre.
+- **× ÷ à l'allure du 3e kyū** (p8-5c, p8-8c, exigées au 3e kyū) : 4,1 → 3,38 → 2,13 s par produit, au lieu
+  de sauter de 4,1 à 2,13 avec 60 % de produits en plus.
+- **p4-5 et p5-3 lissées** : p4-5a (tous les grands amis à 2 chiffres) et p5-3a (combinaisons des deux sens à
+  1 chiffre). Les leçons ajoutées sont validées d'office chez l'élève qui a déjà validé la suivante
+  (`LECONS_AJOUTEES`).
+- **Colonnes devinables** : p1-1 se fait une fois sur deux sur deux tiges (21 + 12 + 11 : gestes directs sur
+  chaque tige) : 188 formes au lieu de 112 ; dans les leçons à 1 chiffre, un total net (résultat − départ)
+  déjà vu 2 fois sur les 10 dernières colonnes est retiré : 16 % au plus (57 % en p1-1, 33 % en p2-2 avant).
+  Le test de la part de soustractions en p3 (sans graine) passe à 300 colonnes (il échouait 1 fois sur 20).
+- **Exercices ajoutés** :
+  - **Denpyō (伝票算)** en exercice (S'entraîner) : liasse de 20 bordereaux, 5 à 15 problèmes, nombres de 2-3
+    à 3-7 chiffres, chronomètre ; avant, seulement dans les épreuves Zenkoren ;
+  - **feuille mêlée de 5 minutes** (Épreuves, kyū avec × et ÷) : 3 colonnes, 3 ×, 3 ÷ du sujet, mêlés ;
+  - **lecture éclair avec séparateurs** (« 12 345 678 », exigés du 3e au 1er kyū), en option ;
+  - **multiplication de tête en flash** : l'énoncé s'efface après une durée qui raccourcit de 3 % à chaque
+    réponse juste et s'allonge de 15 % après une erreur (6 s à 1 s), gardée par nombre de chiffres.
+- **Jeux à niveaux** : Le bon geste avec la cascade (99 + 1, 100 − 1) une fois apprise ; Division avec reste
+  niveau 2 (diviseur de 11 à 29) ; Arrondi niveau 2 (tous les rangs, du dix-millième à l'unité) ; un record par
+  niveau.
+- **Au quotidien, niveau 2** : tickets de 8 à 12 articles, remises en cascade (qui ne s'additionnent pas),
+  prix hors taxes retrouvé à partir du TTC, factures de 4 à 6 lignes.
+- **Marathon sans joker** : sous-totaux justes d'affilée (la première erreur arrête).
+- **Planches sur un geste à 3 chiffres et plus** : le geste plus souvent sur deux tiges d'une même ligne
+  (−22) : 0,19 → 0,21 geste visé par chiffre à 3 chiffres, 0,15 → 0,20 à 4 chiffres.
+- **Non retenu** : l'examen blanc transformé en diagnostic quand la porte × ÷ est fermée (il garde son rôle de
+  mesure ; les tables restent dans l'essentiel depuis la 0.53) ; une allure exigée en anzan (0.53).
 
 ## Annexe D (0.47) — Les seuils et leur statut
 

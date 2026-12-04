@@ -24,6 +24,8 @@ import { nomMotif } from '../core/motifs.js';
  * Rapport d'examen blanc : gestes mis en cause (erreurs localisées en mitorizan) et causes
  * probables en multiplication / division, avec un lien vers une planche ciblée.
  */
+const MINUTES_MELEE = 5;
+
 function rapport(app, resultats) {
   const gestes = {};
   const causes = {};
@@ -144,7 +146,8 @@ export default {
             OPTIONS_KYU_ZENKOREN.filter((k) => g.options?.[k]).map((k) => {
               const r = progression().records[cleRecord(g, k)];
               return h('button', { class: 'btn', onclick: () => lancer(g, k) }, `${NOMS_SECTIONS[k]} seule · ${g.options[k].minutes} min${r ? ` (${r.points} pts)` : ''}`);
-            }))))),
+            }),
+            !g.parEpreuve && g.mul && g.div ? h('button', { class: 'btn', title: 'Entraînement : 3 colonnes, 3 multiplications, 3 divisions, mêlées, en 5 minutes.', onclick: () => melee(g) }, `Feuille mêlée · ${MINUTES_MELEE} min`) : null)))),
         zen ? [carteDanZenkoren(), carteAnzanDanZenkoren()] : carteDan(),
         listeAnzan(),
         ficheDeuxMains());
@@ -402,6 +405,32 @@ export default {
       const manque = manquantesEpreuve(progression(), g.id);
       if (manque.length) avertirPrerequis(app, manque, `des gestes et des opérations du ${g.nom}`, () => demarrer(g, section));
       else demarrer(g, section);
+    }
+
+    /**
+     * 0.54 (audit des exercices 0.51) : feuille mêlée courte. Entre la leçon et l'épreuve de 20 à 30 minutes,
+     * rien n'entraînait le passage d'une matière à l'autre : 3 colonnes, 3 multiplications, 3 divisions du
+     * sujet, MÊLÉES, en 5 minutes ; on saute un problème et on y revient. Entraînement, sans enjeu.
+     */
+    function melee(g) {
+      el.replaceChildren(h('button', { class: 'lien', onclick: () => liste() }, '← Toutes les épreuves'), h('h1', {}, `Feuille mêlée · ${g.nom}`),
+        h('p', { class: 'consigne' }, `${MINUTES_MELEE} minutes : colonnes, multiplications et divisions mêlées, comme sur une feuille dont on change de partie. Un problème qui résiste : sautez-le, revenez-y à la fin.`));
+      const sujet = genererSujet(g);
+      const pris = ['mitori', 'mul', 'div'].flatMap((k) => (sujet.sections.find((x) => x.cle === k)?.problemes ?? []).slice(0, 3).map((p) => ({ p, k })));
+      const ordre = [];
+      for (let i = 0; i < 3; i++) for (const k of ['mitori', 'mul', 'div']) { const x = pris.filter((y) => y.k === k)[i]; if (x) ordre.push(x.p); }
+      feuille = creerFeuille(el, {
+        titre: `Feuille mêlée · ${g.nom} · ${MINUTES_MELEE} minutes`,
+        minutes: MINUTES_MELEE,
+        sections: [{ titre: 'Colonnes, multiplications, divisions', problemes: ordre }],
+        mesure: { source: 'entrainement', grade: g },
+        surFin: (b) => {
+          enregistrerSession({ module: 'epreuves', mode: 'melee', reglages: { grade: g.id }, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
+          return h('div', { class: 'carte bilan' }, h('div', { class: 'grand' }, `${b.justes} / ${b.total}`),
+            h('p', {}, b.justes === b.total ? 'Tout juste : la bascule d\'une matière à l\'autre ne vous coûte rien.' : 'Regardez où sont les erreurs : souvent juste après un changement de matière (la main garde le geste d\'avant).'),
+            h('div', { class: 'ligne' }, boutonNaoshi(el, b.resultats, { source: 'melee', retour: () => liste() }), h('button', { class: 'btn', onclick: () => melee(g) }, 'Une autre'), h('button', { class: 'btn', onclick: () => liste() }, 'Toutes les épreuves')));
+        },
+      });
     }
 
     /** Lance l'épreuve complète, ou une seule épreuve (section) en 10 minutes. */

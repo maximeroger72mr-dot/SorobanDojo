@@ -48,6 +48,7 @@ export const CARTES = {
       info: () => { const x = drillEchauffement(progression()); return x ? { texte: `À valider : ${x.titre}` } : null; } },
     { groupe: 'Additions et soustractions', ecran: 'minaoshi', prerequis: 'colonnes', titre: 'Vérification (見直し)', description: 'Pour l\'examen : lire vite et juste son soroban, repérer un résultat faux sans refaire la colonne, relire une feuille sous le chrono.',
       info: () => { const v = progression().verifications?.at(-1); return v ? { texte: `Dernière : ${v.date.split('-').reverse().slice(0, 2).join('/')}` } : null; } },
+    { groupe: 'Additions et soustractions', ecran: 'denpyo', prerequis: 'colonnes', titre: 'Denpyō (伝票算)', description: 'L\'addition de bordereaux des examens Zenkoren : une ligne sur 10 feuillets qu\'on tourne.' },
     { groupe: 'Additions et soustractions', ecran: 'dictee', prerequis: 'dictee', titre: 'Dictée (yomiage)', description: 'Pour l\'oreille : les nombres sont lus à voix haute, vous calculez sur votre soroban.' },
     { groupe: 'Multiplications et divisions', ecran: 'drills', params: () => ({ section: 'tables' }), titre: 'Tables (九九)', description: 'Pour la vitesse : les 81 produits, vos produits les plus lents, vos tables mélangées ; puis l\'estimation du quotient.',
       info: () => { const r = progression().records['tables-81']; return r ? { texte: `81 produits : record ${Math.round(r.dureeMs / 1000)} s` } : null; } },

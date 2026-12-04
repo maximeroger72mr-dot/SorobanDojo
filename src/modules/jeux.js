@@ -25,8 +25,9 @@ import { h, raccourcis, formaterDuree, formaterNombre, remplir } from '../ui/dom
 import { alea } from '../core/hasard.js';
 
 const hasard = (l) => l[Math.floor(alea() * l.length)];
+const hasardDe = (xs) => xs[Math.floor(alea() * xs.length)];
 const entier = (a, b) => a + Math.floor(alea() * (b - a + 1));
-const NOMS_REGLES = { direct: 'Direct', petit: 'Petit ami', grand: 'Grand ami', mixte: 'Combiné' };
+const NOMS_REGLES = { direct: 'Direct', petit: 'Petit ami', grand: 'Grand ami', mixte: 'Combiné', cascade: 'Cascade' };
 
 export const JEUX = [
   { id: 'geste', titre: 'Le bon geste', description: 'Une tige, un chiffre : choisissez le geste le plus vite possible. 30 secondes.' },
@@ -43,6 +44,7 @@ export const JEUX = [
 
 /** Meilleur score d'un jeu (texte court), pour les cartes et l'accueil. */
 let survieChiffres = 1;
+let eclairSeparateurs = false;
 
 export function recordJeu(id) {
   const r = progression().records;
@@ -56,7 +58,8 @@ export function recordJeu(id) {
   }
   if (id === 'verif') return r['jeu-verif'] ? `record ${r['jeu-verif'].points} points` : null;
   if (id === 'chasse') return r['jeu-chasse'] ? `record ${r['jeu-chasse'].points} / 10` : null;
-  if (id === 'reste' || id === 'arrondi' || id === 'divreflexe') return r[`jeu-${id}`] ? `record ${r[`jeu-${id}`].points} points` : null;
+  if (id === 'divreflexe') return r[`jeu-${id}`] ? `record ${r[`jeu-${id}`].points} points` : null;
+  if (id === 'reste' || id === 'arrondi') { const t = [r[`jeu-${id}`] ? `niveau 1 : ${r[`jeu-${id}`].points}` : null, r[`jeu-${id}-2`] ? `niveau 2 : ${r[`jeu-${id}-2`].points}` : null].filter(Boolean); return t.length ? `records ${t.join(' · ')} points` : null; }
   if (id === 'negatif') return [2, 4, 8].filter((c) => r[`jeu-negatif-${c}`]).map((c) => `${c} tiges : ${r[`jeu-negatif-${c}`].points}`).join(' · ') || null;
   if (id === 'eclair') { const d = progression().reglages?.eclair ?? {}; return Object.keys(d).sort((a, b) => a - b).map((c) => `${c} chiffres : ${d[c].toLocaleString('fr-FR')} s`).join(' · ') || null; }
   return null;
@@ -88,14 +91,15 @@ export default {
 
     // ------------------------------------------------------------ le bon geste
     function geste() {
-      const familles = ['direct', ...['petit', 'grand', 'mixte'].filter((f) => famillesApprises(progression()).has(f))];
+      // 0.54 (audit des exercices 0.51) : la cascade (99 + 1, 100 − 1), une fois apprise : la retenue qui court sur plusieurs tiges.
+      const familles = ['direct', ...['petit', 'grand', 'mixte', 'cascade'].filter((f) => famillesApprises(progression()).has(f))];
       const DUREE = 30000;
       let question = null;
       let justes = 0;
       let faux = 0;
       let fin = false;
       const zoneTige = h('div', { class: 'flash-image', style: 'max-width:180px' });
-      const s = new Soroban(3);
+      const s = new Soroban(familles.includes('cascade') ? 4 : 3);
       const vue = new SorobanVue(zoneTige, s, { interactif: false });
       const operation = h('div', { class: 'operation', style: 'font-size:2.6rem' });
       const temps = h('strong', {});
@@ -103,17 +107,18 @@ export default {
       const retourEl = h('div', { class: 'retour' });
       const boutons = familles.map((f, i) => h('button', { class: 'btn', onclick: () => repondre(f) }, NOMS_REGLES[f], ' ', h('kbd', {}, String(i + 1))));
       el.append(retour(), h('h1', {}, 'Le bon geste'),
-        h('p', { class: 'discret' }, 'Le soroban montre la valeur de départ. Quel geste faut-il pour faire l\'opération sur la tige des unités ? Répondez au clavier (1, 2, 3…) ou à la souris.'),
+        h('p', { class: 'discret' }, 'Le soroban montre la valeur de départ. Quel geste faut-il pour faire l\'opération sur la tige des unités ? Répondez au clavier (1, 2, 3…) ou à la souris.', familles.includes('cascade') ? ' Cascade : la retenue ou l\'emprunt traverse plusieurs tiges (99 + 1, 100 − 1).' : ''),
         h('div', { class: 'ruban-entete' }, temps, score), h('div', { class: 'bon-geste' }, zoneTige, operation),
         h('div', { class: 'ligne' }, boutons), retourEl);
       function nouvelle() {
         for (let k = 0; k < 500; k++) {
-          const v = entier(0, 19);
+          const cascade = familles.includes('cascade') && alea() < 0.25;
+          const v = cascade ? hasardDe([entier(91, 109), entier(191, 209), entier(991, 999)]) : entier(0, 19);
           const op = alea() < 0.5 ? '+' : '-';
           const n = entier(1, 9);
-          const a = analyserOperation(v, op, n, 3);
+          const a = analyserOperation(v, op, n, familles.includes('cascade') ? 4 : 3);
           if (!a || !a.motifs.length) continue;
-          const regle = analyserMotif(a.motifs[0]).regle;
+          const regle = a.motifs.some((m) => m.startsWith('cascade')) ? 'cascade' : analyserMotif(a.motifs[0]).regle;
           if (!familles.includes(regle) || (question && question.v === v && question.n === n)) continue;
           question = { v, op, n, regle };
           s.definirValeur(v);
@@ -317,11 +322,19 @@ export default {
     }
 
     // Division avec reste : quotient puis reste, deux touches (« 74 » pour 7 reste 4).
-    function reste() {
+    // 0.54 : deux niveaux (diviseur à 1 chiffre, puis à 2 chiffres), un record par niveau.
+    function choixNiveau(titre, textes, lancerNiveau) {
+      el.append(h('button', { class: 'lien', onclick: () => changer(accueil) }, '← Jeux'), h('h1', {}, titre),
+        h('div', { class: 'ligne' }, textes.map((t, i) => h('button', { class: i ? 'btn' : 'btn principal', onclick: () => changer(() => lancerNiveau(i + 1)) }, t))));
+      return null;
+    }
+    function reste(niveau = 0) {
+      if (!niveau) return choixNiveau('Division avec reste', ['Niveau 1 : diviseur à 1 chiffre', 'Niveau 2 : diviseur à 2 chiffres (11 à 29)'], reste);
       return sprint({
-        cle: 'reste', titre: 'Division avec reste', retourVers: accueil, titreRetour: 'Jeux', rejouer: reste, aide: 'quotient puis reste',
-        consigne: 'Dans 53, combien de fois 7, et combien reste-t-il ? Tapez le quotient PUIS le reste, collés : 53 ÷ 7 → 74 (7 fois, reste 4). Reste nul : 56 ÷ 7 → 80. Pas de soroban : c\'est le réflexe qui prépare la division.',
-        tirer: (prec) => tirerReste(prec),
+        cle: niveau > 1 ? 'reste-2' : 'reste', titre: `Division avec reste${niveau > 1 ? ' · niveau 2' : ''}`, retourVers: accueil, titreRetour: 'Jeux', rejouer: () => reste(niveau), aide: 'quotient puis reste',
+        consigne: niveau > 1 ? 'Dans 87, combien de fois 23, et combien reste-t-il ? Tapez le quotient PUIS le reste, collés : 87 ÷ 23 → 318 (3 fois, reste 18). Estimez avec le premier chiffre du diviseur arrondi (23 → 20), puis vérifiez.'
+          : 'Dans 53, combien de fois 7, et combien reste-t-il ? Tapez le quotient PUIS le reste, collés : 53 ÷ 7 → 74 (7 fois, reste 4). Reste nul : 56 ÷ 7 → 80. Pas de soroban : c\'est le réflexe qui prépare la division.',
+        tirer: (prec) => tirerReste(prec, niveau),
         rendre: (q) => q.texte,
         juste: (q, texte) => resteJuste(q, texte),
         correction: (q) => `${q.texte} : ${q.correction} → ${q.attendu}`,
@@ -341,13 +354,14 @@ export default {
     }
 
     // Arrondi : au millième ou à l'unité.
-    function arrondi() {
+    function arrondi(niveau = 0) {
+      if (!niveau) return choixNiveau('Arrondi éclair', ['Niveau 1 : au millième ou à l\'unité (l\'examen)', 'Niveau 2 : tous les rangs, du dix-millième à l\'unité'], arrondi);
       return sprint({
-        cle: 'arrondi', titre: 'Arrondi éclair', retourVers: accueil, titreRetour: 'Jeux', rejouer: arrondi, aide: 'arrondi', clavier: 'decimal',
+        cle: niveau > 1 ? 'arrondi-2' : 'arrondi', titre: `Arrondi éclair${niveau > 1 ? ' · niveau 2' : ''}`, retourVers: accueil, titreRetour: 'Jeux', rejouer: () => arrondi(niveau), aide: 'arrondi', clavier: 'decimal',
         consigne: 'Arrondissez au rang demandé : on regarde le chiffre SUIVANT ; 5 ou plus, on arrondit au-dessus. À l\'examen, la première moitié des multiplications et des divisions s\'arrondit au millième, la seconde à l\'unité : se tromper de rang coûte le point.',
-        tirer: (prec) => tirerArrondi(prec),
+        tirer: (prec) => tirerArrondi(prec, niveau),
         rendre: (q) => [h('div', {}, q.texte), h('div', { class: 'consigne-arrondi' }, `arrondir ${q.consigne}`)],
-        juste: (q, texte) => { const r = lireReponse(texte, 3); return r === null ? null : arrondiJuste(q, r); },
+        juste: (q, texte) => { const r = lireReponse(texte, 4); return r === null ? null : arrondiJuste(q, r); },
         correction: (q) => `${q.texte} ${q.consigne} : ${q.correction}`,
       });
     }
@@ -384,13 +398,16 @@ export default {
     function eclair() {
       const d = progression();
       const conseille = Math.min(10, Math.max(3, chiffresAppris(d) + 1));
-      const choix = h('div', { class: 'ligne', style: 'flex-wrap:wrap' }, [3, 4, 5, 6, 7, 8, 9, 10].map((c) => h('button', { class: c === conseille ? 'btn principal' : 'btn', onclick: () => changer(() => partieEclair(c)) }, `${c} chiffres`)));
+      // 0.54 (audit des exercices 0.51) : report avec les séparateurs de milliers (« 12 345 678 »), exigés du 3e au 1er kyū.
+      const caseSep = h('input', { type: 'checkbox', checked: !!eclairSeparateurs, onchange: (e) => { eclairSeparateurs = e.target.checked; } });
+      const choix = h('div', { class: 'ligne', style: 'flex-wrap:wrap' }, [3, 4, 5, 6, 7, 8, 9, 10].map((c) => h('button', { class: c === conseille ? 'btn principal' : 'btn', onclick: () => changer(() => partieEclair(c, eclairSeparateurs)) }, `${c} chiffres`)),
+        h('label', { style: 'flex-basis:100%' }, caseSep, ' écrire la réponse avec ses séparateurs (« 12 345 678 »), comme sur une feuille du 3e au 1er kyū'));
       el.append(retour(), h('h1', {}, 'Lecture éclair'),
         h('p', { class: 'discret' }, 'Un nombre s\'affiche un court instant, puis disparaît. Posez-le sur votre soroban, puis tapez ce que le soroban affiche. On ne lit pas chiffre par chiffre : on prend chaque tranche de 3 chiffres d\'un bloc (« 407 », « 258 »), repérée par les points de la barre. La durée d\'affichage raccourcit quand vous réussissez, et elle est gardée pour chaque longueur. Utile bien avant les colonnes longues.'),
         choix, h('p', { class: 'discret' }, recordJeu('eclair') ? `Durée atteinte : ${recordJeu('eclair')}` : `Conseillé à votre niveau : ${conseille} chiffres.`));
       return null;
     }
-    function partieEclair(chiffres) {
+    function partieEclair(chiffres, separateurs = false) {
       const TOTAL = 8;
       let actif = true;
       let n = null;
@@ -430,7 +447,9 @@ export default {
         if (phase !== 'reponse') return;
         const r = lireReponse(saisie.value);
         if (r === null) return;
-        const juste = r === n;
+        // Séparateurs exigés : des tranches de 3 chiffres séparées par une espace, la première de 1 à 3 chiffres.
+        const bienEcrit = !separateurs || chiffres < 4 || /^\d{1,3}( \d{3})+$/.test(saisie.value.trim().replace(/[\u00a0\u202f]/g, ' '));
+        const juste = r === n && bienEcrit;
         k += 1;
         if (juste) { justes += 1; serie += 1; } else serie = 0;
         await noterReponse(juste);
@@ -439,13 +458,13 @@ export default {
         ecran.textContent = formaterNombre(n);
         saisie.disabled = true;
         retourEl.className = `retour ${juste ? 'ok' : 'erreur'}`;
-        retourEl.textContent = juste ? '✓ Juste.' : `✗ Vous avez tapé ${formaterNombre(r)}. Lisez par tranches de 3 chiffres, de gauche à droite.`;
+        retourEl.textContent = juste ? '✓ Juste.' : r === n ? `✗ Le nombre est juste, mais écrivez-le avec ses séparateurs : « ${formaterNombre(n)} ».` : `✗ Vous avez tapé ${formaterNombre(r)}. Lisez par tranches de 3 chiffres, de gauche à droite.`;
         majInfo();
         if (k >= TOTAL) {
           phase = 'fin';
           majBouton('');
           await enregistrerSession({ module: 'jeux', mode: 'eclair', reglages: { chiffres }, total: TOTAL, justes, dureeMs: TOTAL * duree * 1000 });
-          el.append(bilan(`${justes} / ${TOTAL}`, [`Affichage atteint : ${duree.toLocaleString('fr-FR')} s pour ${chiffres} chiffres. Vous repartirez de là.`], () => partieEclair(chiffres)));
+          el.append(bilan(`${justes} / ${TOTAL}`, [`Affichage atteint : ${duree.toLocaleString('fr-FR')} s pour ${chiffres} chiffres. Vous repartirez de là.`], () => partieEclair(chiffres, separateurs)));
           return;
         }
         phase = 'suite';

@@ -32,10 +32,10 @@ const ARTICLES = [
   ['Œufs x12', 249, 499], ['Eau x6', 199, 449], ['Biscuits', 119, 329],
 ];
 
-/** Ticket de caisse : 4 à 7 articles à additionner. */
-export function ticket() {
-  const n = entier(4, 7);
-  const articles = [...ARTICLES].sort(() => alea() - 0.5).slice(0, n);
+/** Ticket de caisse : 4 à 7 articles à additionner (0.54 : niveau 2, 8 à 12 articles, des doublons possibles). */
+export function ticket(niveau = 1) {
+  const n = niveau >= 2 ? entier(8, 12) : entier(4, 7);
+  const articles = n <= ARTICLES.length ? [...ARTICLES].sort(() => alea() - 0.5).slice(0, n) : Array.from({ length: n }, () => hasard(ARTICLES));
   const cents = articles.map(([, min, max]) => prix(min, max));
   const total = cents.reduce((a, b) => a + b, 0);
   return {
@@ -83,8 +83,33 @@ function methode(p, x) {
   return `${m}. Au soroban : ${fmt(x)} × ${coef(p / 100)}.`;
 }
 
-/** Pourcentages : p % d'un prix, prix après remise, ou prix TTC. */
-export function pourcentage() {
+/**
+ * Pourcentages : p % d'un prix, prix après remise, ou prix TTC.
+ * 0.54 (audit des exercices 0.51) : niveau 2, deux remises à la suite (on ne les additionne pas !) et le prix
+ * hors taxes retrouvé à partir du TTC, arrondi au centime.
+ */
+export function pourcentage(niveau = 1) {
+  if (niveau >= 2 && alea() < 0.6) {
+    if (alea() < 0.5) {
+      const [p1, p2] = [hasard([10, 20, 25, 30, 40, 50]), hasard([5, 10, 20])];
+      const x = entier(8, 120) * 5;
+      const c = Math.round(x * (100 - p1) * (100 - p2) / 100); // centimes
+      return {
+        type: 'quotidien', decimales: 2, euros: true, resultat: c / 100, unites: chiffres(x) + 2,
+        texte: [`Prix affiché : ${x} €`, `Remise de ${fmt(p1)} %, puis ${fmt(p2)} % de plus sur le prix remisé`, 'Prix payé (en €) ?'],
+        astuce: `Les remises ne s'additionnent pas : ${x} × ${coef((100 - p1) / 100)} = ${fmt(x * (100 - p1) / 100)}, puis × ${coef((100 - p2) / 100)} = ${fmt(c / 100)}. (${fmt(p1 + p2)} % d'un coup donnerait ${fmt(x * (100 - p1 - p2) / 100)} : faux.)`,
+      };
+    }
+    const taux = hasard([20, 20, 10, 5.5]);
+    const htC = entier(500, 40000);
+    const ttc = Math.round(htC * (100 + taux) / 100) / 100;
+    const ht = Math.round(ttc * 100 * 100 / (100 + taux)) / 100;
+    return {
+      type: 'quotidien', decimales: 2, euros: true, resultat: ht, unites: chiffres(Math.round(ttc)) + 3,
+      texte: [`Prix TTC : ${fmt(ttc)} €`, `TVA de ${fmt(taux)} %`, 'Prix hors taxes (en €, au centime) ?'],
+      astuce: `On ne retire pas ${fmt(taux)} % du TTC : on divise par ${coef((100 + taux) / 100)}. ${fmt(ttc)} ÷ ${coef((100 + taux) / 100)} = ${fmt(ht)} (arrondi au centime).`,
+    };
+  }
   const sorte = hasard(['part', 'part', 'remise', 'tva']);
   // 0.41 : plus de variété (459 énoncés distincts sur 5 000 avant) : bases non rondes, taux de 12,5,
   // 40 et 60 %, TVA à 10 % et 5,5 %.
@@ -116,9 +141,9 @@ export function pourcentage() {
   };
 }
 
-/** Facture : 2 à 4 lignes « quantité × prix unitaire », puis le total. */
-export function facture() {
-  const lignes = Array.from({ length: entier(2, 4) }, () => ({ q: entier(2, 6), c: prix(50, 3000) }));
+/** Facture : 2 à 4 lignes « quantité × prix unitaire », puis le total (0.54 : niveau 2, 4 à 6 lignes, jusqu'à 12 pièces). */
+export function facture(niveau = 1) {
+  const lignes = Array.from({ length: niveau >= 2 ? entier(4, 6) : entier(2, 4) }, () => ({ q: niveau >= 2 ? entier(2, 12) : entier(2, 6), c: prix(50, 3000) }));
   const total = lignes.reduce((t, l) => t + l.q * l.c, 0);
   return {
     type: 'quotidien', decimales: 2, euros: true, resultat: total / 100, unites: lignes.length * 3,
@@ -132,5 +157,5 @@ export const SORTES = {
   monnaie: { titre: 'Rendre la monnaie', generer: monnaie },
   pourcentage: { titre: 'Pourcentages, remises, TVA', generer: pourcentage },
   facture: { titre: 'Vérifier une facture', generer: facture },
-  melange: { titre: 'Tout mélangé', generer: () => hasard([ticket, monnaie, pourcentage, facture])() },
+  melange: { titre: 'Tout mélangé', generer: (niveau) => hasard([ticket, monnaie, pourcentage, facture])(niveau) },
 };

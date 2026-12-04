@@ -98,7 +98,7 @@ export const PALIERS = [
   {
     id: 'p1', titre: 'Gestes directs',
     sousPaliers: [
-      { id: 'p1-1', titre: 'Ajouter 1 à 4', cibles: D('+', [1, 2, 3, 4], 'direct'), chiffres: 1, lignes: 3, ops: ['+'], repetitions: 20, cumul: true, directsCourts: true,
+      { id: 'p1-1', titre: 'Ajouter 1 à 4', cibles: D('+', [1, 2, 3, 4], 'direct'), chiffres: 1, lignes: 3, ops: ['+'], repetitions: 20, cumul: true, directsCourts: true, deuxTiges: true,
         pourquoi: 'Ajouter, c\'est faire monter des boules terrestres contre la barre, avec le POUCE, placé sous les boules : un seul mouvement vers le haut. Condition : les boules nécessaires doivent être libres (en bas).',
         demos: [{ depart: 0, op: '+', n: 3 }, { depart: 1, op: '+', n: 3 }] },
       { id: 'p1-2', titre: 'Retirer 1 à 4', cibles: D('-', [1, 2, 3, 4], 'direct'), chiffres: 1, lignes: 4, repetitions: 20, cumul: true, directsCourts: true,
@@ -178,6 +178,10 @@ export const PALIERS = [
       { id: 'p4-4', titre: 'Grands amis en soustraction, 2 chiffres (départ à 3 chiffres)', cibles: moins(GRAND), chiffres: 2, departChiffres: 3, lignes: 5, repetitions: 50,
         pourquoi: 'L\'emprunt se prend sur la tige de gauche, déjà calculée. Toujours de gauche à droite.',
         demos: [{ depart: 95, op: '-', n: 17 }] },
+      // 0.54 (audit des exercices 0.51) : p4-5 doublait la part d'amis par chiffre (0,32 → 0,56) : une marche à 2 chiffres.
+      { id: 'p4-5a', titre: 'Tous les grands amis, 2 chiffres', cibles: GRAND, chiffres: 2, lignes: 5, repetitions: 40,
+        pourquoi: 'Additions et soustractions mêlées, sur deux tiges : à chaque chiffre, la question « la tige peut-elle l\'absorber ? ». Oui : geste direct. Non : le grand ami.',
+        demos: [{ depart: 23, op: '+', n: 19 }, { depart: 96, op: '-', n: 27 }] },
       { id: 'p4-5', titre: 'Tous les grands amis, 3 chiffres', cibles: GRAND, chiffres: 3, lignes: 5, repetitions: 50,
         pourquoi: 'Repérez le passage de la dizaine avant de bouger : si la tige ne peut pas absorber le chiffre, c\'est le grand ami. Complément d\'abord en addition, emprunt d\'abord en soustraction.',
         demos: [{ depart: 876, op: '+', n: 285 }, { depart: 952, op: '-', n: 663 }] },
@@ -192,6 +196,11 @@ export const PALIERS = [
       { id: 'p5-2', titre: '−6 à −9 combinés', cibles: moins(MIXTE), chiffres: 1, lignes: 5, repetitions: 50,
         pourquoi: 'Sur 13, retirer 8 : on emprunte 1 dizaine, puis il faut ajouter 2 sur un 3 : pas assez de terrestres, petit ami +5 −3. Geste : index −1 sur les dizaines, index abaisse la céleste, index descend 3 terrestres.',
         demos: [{ depart: 13, op: '-', n: 8 }, { depart: 12, op: '-', n: 6 }] },
+      // 0.54 : p5-3 (le coût par chiffre le plus haut du parcours) arrivait juste après les combinaisons à 1 chiffre
+      // d'UN sens : les deux sens mêlés à 1 chiffre d'abord.
+      { id: 'p5-3a', titre: 'Combinaisons +6 à +9 et −6 à −9 mêlées, 1 chiffre', cibles: MIXTE, chiffres: 1, lignes: 5, repetitions: 40,
+        pourquoi: 'Les deux sens à la suite : en addition, grand ami puis petit ami ; en soustraction, l\'emprunt puis le petit ami. Dites-vous le geste avant de bouger.',
+        demos: [{ depart: 6, op: '+', n: 8 }, { depart: 13, op: '-', n: 8 }] },
       { id: 'p5-3', titre: 'Combinaisons, 2 et 3 chiffres', cibles: MIXTE, chiffres: 2, lignes: 5, repetitions: 50,
         pourquoi: 'Les combinaisons arrivent sur n\'importe quelle tige. Décomposez calmement : grand ami d\'abord, et son complément par le petit ami.',
         demos: [{ depart: 56, op: '+', n: 67 }] },
@@ -383,6 +392,14 @@ export const PALIERS = [
       { id: 'p8-8', titre: 'Division à 6 chiffres au total (÷ 3 et quotient de 3, ÷ 2 et quotient de 4, ÷ 4 et quotient de 2)', type: 'div', nd: 3, nq: 3, formes: [[3, 3], [2, 4], [4, 2]], zerosFinaux: 0.15, repetitions: 30, corrections: true,
         pourquoi: 'Le format du 4e kyū : diviseur et quotient font 6 chiffres (140 866 ÷ 674 = 209 ; 265 118 ÷ 29 = 9 142 ; 289 153 ÷ 3 961 = 73). Avec un diviseur court, le quotient est long : quatre estimations à la suite, sans perdre la tige. Avec un diviseur à 4 chiffres, une seule estimation, mais quatre produits à retirer pour chaque chiffre.',
         demos: [{ a: 140866, b: 674 }, { a: 289153, b: 3961 }] },
+      // 0.54 (audit des exercices 0.51) : la piste des entiers sautait l'allure du 3e kyū (4,1 s par produit au
+      // 4e kyū, puis 2,13 au 2e, avec 60 % de produits en plus) : les mêmes formats, à l'allure du 3e kyū.
+      { id: 'p8-5c', titre: 'Multiplication à 7 chiffres au total, à l\'allure du 3e kyū', type: 'mul', m: 4, n: 3, formes: [[4, 3], [3, 4], [5, 2], [2, 5]], zerosFinaux: 0.15, repetitions: 30,
+        pourquoi: 'Le même format qu\'au 4e kyū, plus vite : c\'est la marche entre le 4e kyū et les 8 à 9 chiffres du 2e. Aucun geste nouveau : l\'index gauche ne quitte pas sa tige, et chaque produit de table sort sans hésiter.',
+        demos: [{ a: 4172, b: 503 }] },
+      { id: 'p8-8c', titre: 'Division à 6 chiffres au total, à l\'allure du 3e kyū', type: 'div', nd: 3, nq: 3, formes: [[3, 3], [2, 4], [4, 2]], zerosFinaux: 0.15, repetitions: 30, corrections: true,
+        pourquoi: 'Le format du 4e kyū, plus vite : l\'estimation du quotient doit devenir un réflexe (diviseur arrondi sur son premier chiffre, puis ±1), pour que la main ne s\'arrête plus entre deux chiffres.',
+        demos: [{ a: 140866, b: 674 }] },
       { id: 'p8-pl', titre: 'Placement : les formes du 5e et du 4e kyū', type: 'placement', op: 'mul', repetitions: 30,
         formes: [['mul', 3, 3], ['mul', 4, 2], ['mul', 2, 4], ['mul', 4, 3], ['mul', 3, 4], ['mul', 5, 2], ['mul', 2, 5], ['div', 3, 2], ['div', 2, 3], ['div', 3, 3], ['div', 2, 4], ['div', 4, 2]],
         pourquoi: 'Une série courte, sans calculer : on ne pose que le PREMIER chiffre du produit ou du quotient. Les découpages inhabituels (5 × 2, diviseur à 4 chiffres et quotient à 2) piègent surtout là : une tige de travers, et tout le calcul est décalé. Multiplication : chiffres des deux facteurs au total = tige de la dizaine du premier produit. Division : on compare le début du dividende au diviseur.',
@@ -465,6 +482,14 @@ export const PALIERS = [
   {
     id: 'p9', titre: 'Vers le 1er kyū',
     sousPaliers: [
+      // 0.54 (audit des exercices 0.51) : l'allure doublait en deux leçons (1,69 s par chiffre au 3e kyū, 1,07 au
+      // 2e, 0,74 au 1er) et la rampe n'allongeait que les lignes. Ici, l'allure monte avec les lignes.
+      { id: 'p9-t1', titre: 'Transition : 7 et 8 chiffres, 6 lignes (allure du 3e kyū)', cibles: TOUS_LES_MOTIFS, chiffres: 7, chiffresMax: 8, lignes: 6, repetitions: 20, cumul: true, decouverte: true,
+        pourquoi: 'Une tranche de plus à lire (les millions), à l\'allure que vous tenez déjà : on apprend la lecture en trois tranches avant d\'accélérer.',
+        demos: [{ depart: 4072581, op: '+', n: 3964207 }] },
+      { id: 'p9-t2', titre: 'Transition : 7 et 8 chiffres, 8 lignes (allure intermédiaire)', cibles: TOUS_LES_MOTIFS, chiffres: 7, chiffresMax: 8, lignes: 8, repetitions: 20, cumul: true, allureMilieu: true,
+        pourquoi: 'À mi-chemin entre l\'allure du 3e kyū et celle du 2e : posez une tranche pendant que l\'œil prend la suivante, sans jamais revenir en arrière.',
+        demos: [{ depart: 5280417, op: '-', n: 1964072 }] },
       { id: 'p9-1', titre: '7 et 8 chiffres, 10 lignes', cibles: TOUS_LES_MOTIFS, chiffres: 7, chiffresMax: 8, lignes: 10, repetitions: 20, cumul: true,
         pourquoi: 'Le format du 2e kyū : 10 lignes de 8 chiffres. Aucun geste nouveau : ce qui change, c\'est la lecture. Lisez par tranches de 3 chiffres, repérées par les points de la barre (millions, milliers, unités), et posez chaque tranche pendant que l\'œil prend la suivante. Ne revenez jamais en arrière sur une ligne : mieux vaut une colonne refaite qu\'une ligne « rattrapée ».',
         demos: [{ depart: 4072581, op: '+', n: 3964207 }] },
@@ -474,6 +499,9 @@ export const PALIERS = [
       { id: 'p9-5', titre: 'Division à 7 et 8 chiffres au total (diviseur de 2 à 5 chiffres)', type: 'div', nd: 4, nq: 3, formes: [[4, 3], [3, 4], [5, 2], [2, 5], [4, 4], [5, 3], [3, 5]], zerosFinaux: 0.15, repetitions: 30, corrections: true,
         pourquoi: 'On estime toujours avec le diviseur arrondi sur son premier chiffre (2 431 → 2 000, 2 780 → 3 000), puis on corrige de ±1. Avec 4 chiffres au diviseur, chaque chiffre du quotient demande 4 retraits : vérifiez l\'estimation de tête avant de poser.',
         demos: [{ a: 1110967, b: 2431 }] },
+      { id: 'p9-t3', titre: 'Transition : 9 et 10 chiffres, 8 lignes (allure intermédiaire)', cibles: TOUS_LES_MOTIFS, chiffres: 9, chiffresMax: 10, lignes: 8, repetitions: 14, cumul: true, allureMilieu: true,
+        pourquoi: 'La quatrième tranche (les milliards), à mi-chemin entre l\'allure du 2e kyū et celle du 1er : un rythme égal d\'un bout à l\'autre.',
+        demos: [{ depart: 407258136, op: '+', n: 396420715 }] },
       { id: 'p9-2', titre: '9 et 10 chiffres, 10 lignes', cibles: TOUS_LES_MOTIFS, chiffres: 9, chiffresMax: 10, lignes: 10, repetitions: 14, cumul: true, // 0.40.17 : 14 (avant 20 : 56 min à l'allure de l'or)
         pourquoi: 'Le format du 1er kyū : 10 lignes de 10 chiffres, soit 100 chiffres par colonne. C\'est une épreuve d\'endurance : gardez un rythme égal du premier au dernier chiffre, sans accélérer sur les lignes faciles. La main gauche suit la ligne sur la feuille pour ne pas en sauter une.',
         demos: [{ depart: 407258136, op: '+', n: 396420715 }] },
@@ -777,11 +805,30 @@ export function genererComplement(cible, memoire) {
  */
 const RECENTS_MULDIV = 60; // 0.41 : 60 (avant 30) : p6-1b et p7-1 répétaient 3 à 5 calculs par bloc de 50
 const recentsMulDiv = new Map();
+/**
+ * 0.54 (audit des exercices 0.51) : dans les leçons à 1 chiffre, le même « total net » (résultat − départ)
+ * revenait dans 30 à 57 % des colonnes (p1-1 : départ + 4 ; p2-2 : départ + 1) : la réponse se devinait.
+ * Un total net déjà vu 2 fois sur les 10 dernières colonnes est retiré (jusqu'à 15 essais).
+ */
+const NETS_RECENTS = 10;
+const recentsNets = new Map();
+function sansNetRepete(sp, generer) {
+  if (sp.chiffres !== 1 || sp.mental || sp.type !== 'addsub') return generer();
+  if (!recentsNets.has(sp.id)) recentsNets.set(sp.id, []);
+  const recents = recentsNets.get(sp.id);
+  const net = (ex) => ex.resultat - ex.lignes[0].n;
+  let ex = generer();
+  for (let i = 0; i < 15 && recents.filter((x) => x === net(ex)).length >= 2; i++) ex = generer();
+  recents.push(net(ex));
+  if (recents.length > NETS_RECENTS) recents.shift();
+  return ex;
+}
+
 export function genererExercice(sp, poids = {}, ctx = {}) {
   // 0.44 : entraînement d'un COURS (ctx.pieges, voir modules/lecons.js) : ses pièges légèrement plus souvent
   // (generateur.estPiege, piegesLigne). Ni le mini-test, ni les révisions, ni les planches.
-  if (sp.type === 'addsub' && !sp.mental && ctx?.pieges) return avecCasLimites(() => genererExerciceBrut(sp, poids, ctx));
-  if (sp.type !== 'mul' && sp.type !== 'div') return genererExerciceBrut(sp, poids, ctx);
+  if (sp.type === 'addsub' && !sp.mental && ctx?.pieges) return sansNetRepete(sp, () => avecCasLimites(() => genererExerciceBrut(sp, poids, ctx)));
+  if (sp.type !== 'mul' && sp.type !== 'div') return sansNetRepete(sp, () => genererExerciceBrut(sp, poids, ctx));
   if (!recentsMulDiv.has(sp.id)) recentsMulDiv.set(sp.id, []);
   const recents = recentsMulDiv.get(sp.id);
   let ex;

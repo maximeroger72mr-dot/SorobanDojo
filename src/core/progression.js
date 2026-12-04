@@ -119,7 +119,9 @@ function migrer(lu) {
  * Leçons ajoutées après coup (0.21) : déjà validées pour qui a validé la leçon qui les suit
  * (on ne referme pas un parcours déjà fait). Sans révision : ce sont des prérequis.
  */
-const LECONS_AJOUTEES = [['p0-2', 'p1-1'], ['p2-0', 'p2-1'], ['p3-0', 'p3-1'], ['p5-e', 'p6-a'], ['p5-e7', 'p5-e'], ['p5-e8', 'p5-e']];
+const LECONS_AJOUTEES = [['p0-2', 'p1-1'], ['p2-0', 'p2-1'], ['p3-0', 'p3-1'], ['p5-e', 'p6-a'], ['p5-e7', 'p5-e'], ['p5-e8', 'p5-e'],
+  // 0.54 : marches ajoutées (audit des exercices 0.51)
+  ['p4-5a', 'p4-5'], ['p5-3a', 'p5-3'], ['p8-5c', 'p9-3'], ['p8-8c', 'p9-5'], ['p9-t1', 'p9-1'], ['p9-t2', 'p9-1'], ['p9-t3', 'p9-2']];
 function rattraperLecons(d) {
   for (const [nouvelle, suivante] of LECONS_AJOUTEES) {
     const v = d.paliers?.[suivante]?.valide;

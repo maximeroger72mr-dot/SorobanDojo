@@ -166,8 +166,9 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       for (let i = 0; i < chiffres; i++) {
         if (central && i === central[0]) { t.push(central[1]); continue; }
         if (i === oriente) { t.push(dOriente); continue; }
-        // Le geste sur une seconde tige (−22, −12), parfois.
-        if (role === 'G' && alea() < 0.3 && cleDe(op, cs[i], dG) === cible) { t.push(dG); continue; }
+        // Le geste sur une seconde tige (−22, −12), parfois ; 0.54 (audit des exercices 0.51) : souvent à 3 chiffres
+        // et plus, où le geste se diluait dans les gestes directs (0,19 geste visé par chiffre à 3 chiffres).
+        if (role === 'G' && alea() < (chiffres >= 3 ? 0.75 : 0.3) && cleDe(op, cs[i], dG) === cible) { t.push(dG); continue; }
         // 0 sur une tige : moins souvent (nombres ronds, 305…).
         const sans0 = directsTige(op, cs[i], role === 'D');
         if (!sans0.length && i === 0) break;
@@ -319,7 +320,9 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       // 0.40.17 : nombres ronds (+20, −40) à 2 chiffres et plus : poids divisé par 6 (22 à 32 % des lignes
       // de ±1 grand ami à 2 chiffres : la tige des unités n'avait souvent aucun chiffre direct possible).
       const rond = (c) => (chiffres > 1 && c.n % 10 === 0 ? 1 / 6 : 1);
-      const poids = cands.map((c) => rond(c) * (role === 'D' ? (valeursCol[`${c.op}${c.n}`] ? 0.01 : 1) * sensD(c) / (1 + (memoire.valeurs[`${c.op}${c.n}`] ?? 0)) ** 2 : valeursCol[`${c.op}${c.n}`] ? 0.1 : 1));
+      // 0.54 : à 3 chiffres et plus, une ligne du geste qui le fait sur deux tiges (−22) passe devant.
+      const densite = (c) => (role === 'G' && chiffres >= 3 ? c.a.motifs.filter((m) => m === cible).length ** 2 : 1);
+      const poids = cands.map((c) => rond(c) * densite(c) * (role === 'D' ? (valeursCol[`${c.op}${c.n}`] ? 0.01 : 1) * sensD(c) / (1 + (memoire.valeurs[`${c.op}${c.n}`] ?? 0)) ** 2 : valeursCol[`${c.op}${c.n}`] ? 0.1 : 1));
       // Tirage pondéré SANS remise : un candidat qui mène à une impasse est retiré, on retire au sort
       // parmi les autres. 0.40.17 : avant, 8 tirages avec remise : une valeur déjà très vue sur la
       // planche (poids minuscule) n'était presque jamais tirée, même quand elle était la seule issue.

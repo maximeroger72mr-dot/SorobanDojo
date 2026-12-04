@@ -244,13 +244,14 @@ export function creerSerie(conteneur, o) {
     saisie.inputMode = ex.decimales ? 'decimal' : 'numeric';
     debutExercice = performance.now();
     clearTimeout(minuterieMasque);
-    if (ex.mental && caseMasque.checked) {
-      // Énoncé masqué après quelques secondes : il faut l'avoir posé dans la tête.
+    if (ex.mental && (caseMasque.checked || ex.masqueMs)) {
+      // Énoncé masqué après quelques secondes : il faut l'avoir posé dans la tête (0.54 : `ex.masqueMs`, durée
+      // qui s'adapte, en multiplication de tête « flash »).
       const cible = ex;
       minuterieMasque = setTimeout(() => {
         if (ex !== cible || phase !== 'question') return;
         remplir(zoneEnonce, h('div', { class: 'enonce-masque', title: 'L\'énoncé a été masqué : il est posé sur votre soroban imaginaire.' }, '· · ·'));
-      }, DUREE_ENONCE_MENTAL_MS);
+      }, ex.masqueMs ?? DUREE_ENONCE_MENTAL_MS);
     }
     const voix = !ex.flash && ex.type === 'addsub' && !ex.revu ? opts.voix?.() : null;
     if (voix) { ex = { ...ex, voix: true }; jouerVoix(ex, voix); }

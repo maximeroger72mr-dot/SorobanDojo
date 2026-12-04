@@ -81,6 +81,23 @@ export function genererColonneDirecte(sp, memoire, poids = {}, lignes = sp.ligne
   if (memoire.formes.length > 12) memoire.formes.shift();
   memoire.gestes.push(cible);
   if (memoire.gestes.length > 2 * sp.cibles.length) memoire.gestes.shift();
+  // 0.54 (audit des exercices 0.51) : « Ajouter 1 à 4 » sur une seule tige n'a que quelques colonnes (le
+  // résultat valait départ + 4 une fois sur deux) : une colonne sur deux se fait sur DEUX tiges, chacune avec
+  // ses gestes directs (21 + 12 + 11), sans rien de nouveau à apprendre.
+  if (sp.deuxTiges && alea() < 0.5) {
+    const memes = toutes.filter((x) => x.lignes.length === s.lignes.length);
+    const d = hasard(memes);
+    const lignesD = s.lignes.map((l, i) => ({ op: l.op, n: d.lignes[i].n * 10 + l.n, motifs: [...d.lignes[i].motifs, ...l.motifs] }));
+    if (d.lignes.every((l, i) => l.op === s.lignes[i].op) && d.u + s.u > 0) {
+      return {
+        type: 'addsub',
+        lignes: [{ op: '+', n: d.u * 10 + s.u }, ...lignesD.map((l) => ({ op: l.op, n: l.n }))],
+        resultat: d.resultat * 10 + s.resultat,
+        motifs: lignesD.flatMap((l) => l.motifs),
+        motifsLignes: [[], ...lignesD.map((l) => l.motifs)],
+      };
+    }
+  }
   // Le premier nombre : la tige des unités, et une fois sur deux une dizaine devant (jamais 0 seul).
   const dizaine = s.u === 0 || alea() < 0.5 ? 1 + Math.floor(alea() * 9) : 0;
   const pose = dizaine * 10 + s.u;

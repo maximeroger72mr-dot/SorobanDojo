@@ -39,6 +39,16 @@ export function seuilVitesseLecon(sp) {
     let c = ['addsub', 'muldiv'].includes(famille) && !sp.mental ? tempsLecon(sp, GRADES, (g) => PREREQUIS[g.id]) : null;
     // 0.43 : leçon de découverte (première rencontre d'une technique : négatifs p8-n, décimaux pd-1) :
     // l'allure du grade PRÉCÉDENT ; les leçons de format qui suivent gardent celle de leur grade.
+    // 0.54 : leçon de transition à l'allure INTERMÉDIAIRE (moyenne géométrique entre le grade précédent et le sien).
+    if (c && sp.allureMilieu) {
+      const i = GRADES.findIndex((g) => g.id === c.grade.id);
+      const avant = i > 0 ? GRADES[i - 1] : null;
+      if (avant) {
+        const a = allureGrade(avant);
+        const tAvant = (famille === 'muldiv' ? a.parProduit : a.parChiffre) / PART_CADENCE_LECON;
+        c = { grade: c.grade, temps: Math.sqrt(tAvant * c.temps), milieu: true };
+      }
+    }
     if (c && sp.decouverte) {
       const i = GRADES.findIndex((g) => g.id === c.grade.id);
       const avant = i > 0 ? GRADES[i - 1] : null;

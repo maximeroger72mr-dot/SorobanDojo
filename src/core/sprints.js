@@ -18,10 +18,13 @@ import { alea } from './hasard.js';
 
 const fr = (n, o) => n.toLocaleString('fr-FR', o);
 
-/** Division avec reste par un diviseur à 1 chiffre : quotient 1 à 9, reste 0 à diviseur − 1. */
-export function tirerReste(precedent = null) {
+/**
+ * Division avec reste par un diviseur à 1 chiffre : quotient 1 à 9, reste 0 à diviseur − 1.
+ * 0.54 : niveau 2, diviseur à 2 chiffres (11 à 29) : l'estimation de la division par 2 chiffres.
+ */
+export function tirerReste(precedent = null, niveau = 1) {
   for (;;) {
-    const b = entier(2, 9);
+    const b = niveau >= 2 ? entier(11, 29) : entier(2, 9);
     const q = entier(1, 9);
     // Un reste nul une fois sur six seulement : c'est le reste qu'on entraîne.
     const r = alea() < 1 / 6 ? 0 : entier(1, b - 1);
@@ -73,9 +76,12 @@ export const complementJuste = (q, reponse) => reponse !== null && Math.abs(repo
  * Arrondi : au millième (nombre montré avec 4 ou 5 décimales) ou à l'unité (1 ou 2 décimales).
  * Un cas sur quatre fait remonter une retenue (… 9 suivi de 5 ou plus).
  */
-export function tirerArrondi(precedent = null) {
+const RANGS = ['à l\'unité', 'au dixième', 'au centième', 'au millième', 'au dix-millième'];
+const NOMS_RANGS = ['l\'unité', 'le dixième', 'le centième', 'le millième', 'le dix-millième'];
+/** 0.54 : niveau 2, les autres rangs (dixième, centième, dix-millième), mêlés au millième et à l'unité. */
+export function tirerArrondi(precedent = null, niveau = 1) {
   for (;;) {
-    const rang = alea() < 0.5 ? 3 : 0;
+    const rang = niveau >= 2 ? [0, 1, 2, 3, 4][entier(0, 4)] : alea() < 0.5 ? 3 : 0;
     const d = rang + entier(1, 2);
     let N = entier(10 ** d, 10 ** (d + entier(1, 3)) - 1);
     if (alea() < 0.25) {
@@ -89,13 +95,13 @@ export function tirerArrondi(precedent = null) {
     const texte = fr(N / 10 ** d, { minimumFractionDigits: d, maximumFractionDigits: d });
     if (precedent && precedent.texte === texte) continue;
     const suivant = Math.floor((N % coupe) / (coupe / 10));
-    return { texte, rang, resultat: arrondi / 10 ** rang, consigne: rang ? 'au millième' : 'à l\'unité',
-      correction: `le chiffre qui suit ${rang ? 'le millième' : 'l\'unité'} est ${suivant} : ${suivant >= 5 ? '5 ou plus, on arrondit au-dessus' : 'moins de 5, on garde'} → ${fr(arrondi / 10 ** rang, { minimumFractionDigits: rang, maximumFractionDigits: rang })}` };
+    return { texte, rang, resultat: arrondi / 10 ** rang, consigne: RANGS[rang],
+      correction: `le chiffre qui suit ${NOMS_RANGS[rang]} est ${suivant} : ${suivant >= 5 ? '5 ou plus, on arrondit au-dessus' : 'moins de 5, on garde'} → ${fr(arrondi / 10 ** rang, { minimumFractionDigits: rang, maximumFractionDigits: rang })}` };
   }
 }
 
 /** Réponse à l'arrondi, comparée au rang demandé. */
-export const arrondiJuste = (q, reponse) => reponse !== null && Math.round(reponse * 1000) === Math.round(q.resultat * 1000);
+export const arrondiJuste = (q, reponse) => reponse !== null && Math.round(reponse * 10 ** q.rang) === Math.round(q.resultat * 10 ** q.rang);
 
 // ------------------------------------------------------------------ lecture éclair
 

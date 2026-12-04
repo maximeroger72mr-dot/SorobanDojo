@@ -42,6 +42,7 @@ export const TRANCHE = 5;
  * @param {boolean} [o.zeros]         des zéros internes dans les nombres (6e kyū et plus)
  * @param {number} [o.chiffresMax]    longueurs mêlées de o.chiffres à o.chiffresMax (dan)
  * @param {boolean} [o.cascade]       variante : soustractions en cascade (emprunts en chaîne)
+ * @param {boolean} [o.sansJoker]     pas de joker : la première erreur arrête (0.54)
  * @param {(bilan) => any} o.surFin   { lignes, dureeMs, complet, jokerUtilise, resultats }
  */
 export function creerMarathon(conteneur, o) {
@@ -54,7 +55,7 @@ export function creerMarathon(conteneur, o) {
   const memoire = creerMemoire(6);
   let valeur = 0;
   let lignesTenues = 0;
-  let joker = 1;
+  let joker = o.sansJoker ? 0 : 1; // 0.54 : sans joker, la première erreur arrête (sous-totaux justes d'affilée)
   let dureeTotale = 0;
   let debutTranche = 0;
   let dureeTranche = null;
@@ -215,7 +216,7 @@ export function creerMarathon(conteneur, o) {
     saisie.disabled = false;
     remplir(retour);
     compteur.textContent = `${lignesTenues}${Number.isFinite(o.objectif) ? ` / ${o.objectif}` : ''} lignes`;
-    infoJoker.textContent = joker ? '· 1 joker' : '· plus de joker';
+    infoJoker.textContent = o.sansJoker ? '· sans joker' : joker ? '· 1 joker' : '· plus de joker';
     afficherTranche();
     if (o.doigte) remplirDoigte();
     debutTranche = performance.now();
@@ -284,7 +285,7 @@ export function creerMarathon(conteneur, o) {
     delete racine.dataset.enCours;
     clearInterval(minuterie);
     saisie.disabled = true;
-    o.surFin?.({ lignes: lignesTenues, dureeMs: dureeTotale, complet, jokerUtilise: joker === 0, resultats });
+    o.surFin?.({ lignes: lignesTenues, dureeMs: dureeTotale, complet, jokerUtilise: !o.sansJoker && joker === 0, resultats });
   }
 
   const sansRaccourcis = raccourcis({ Enter: () => valider() });

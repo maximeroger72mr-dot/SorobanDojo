@@ -109,6 +109,8 @@ export default {
             select(m, 'chiffres', CHIFFRES_RYTHME, Number),
             select(m, 'objectif', [[20, '20 lignes'], [30, '30 lignes'], [40, '40 lignes'], [50, '50 lignes'], ['Infinity', 'sans fin (record de lignes)']], Number),
             caseA(m, 'doigte', 'rappel doigté'),
+            // 0.54 (audit des exercices 0.51) : pour AUTOMATISER, des sous-totaux justes d'affilée, sans joker.
+            caseA(m, 'sansJoker', 'sans joker : sous-totaux justes d\'affilée'),
             h('button', { class: 'btn principal', onclick: () => lancerMarathon() }, 'Partir'))),
         voir === 'marathon' ? null : h('div', { class: 'carte' },
           h('h2', { style: 'margin-top:0' }, 'Le lièvre (rythme imposé)'),
@@ -133,7 +135,7 @@ export default {
       const note = [notePur, c.cibles.length <= 2 && r.chiffres === 1
         ? 'Avec un seul geste à 1 chiffre, les lignes se ressemblent forcément : une ligne « relance » (geste direct) déplace parfois le soroban pour que les sous-totaux changent. Pour plus de variété, passez à 2 chiffres.'
         : null].filter(Boolean).join(' ') || null;
-      const cle = `marathon-${cibles ? cibles.join('+') : r.cible}-${r.chiffres}-${r.objectif}`;
+      const cle = `marathon-${cibles ? cibles.join('+') : r.cible}-${r.chiffres}-${r.objectif}${r.sansJoker ? '-sansfaute' : ''}`;
       const rec = records()[cle];
       remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, voir ? `← ${voir === 'marathon' ? 'Marathon' : 'Lièvre'}` : '← Rythme et endurance'),
         h('h1', {}, `Marathon : ${c.libelle}`),
@@ -148,6 +150,7 @@ export default {
         tranche: r.tranche,
         zeros: r.zeros,
         chiffresMax: r.chiffresMax,
+        sansJoker: !!r.sansJoker,
         surFin: async (b) => {
           courant.detruire();
           courant = null;
@@ -158,7 +161,8 @@ export default {
           const parLigne = b.lignes ? b.dureeMs / b.lignes : 0;
           el.append(h('div', { class: 'carte bilan' },
             h('div', { class: 'grand' }, `${b.lignes} lignes`),
-            h('p', {}, b.complet ? `Objectif tenu en ${formaterDuree(b.dureeMs)}` : 'Marathon interrompu', ` · ${formaterDuree(parLigne)} par ligne`, b.jokerUtilise ? ' · joker utilisé' : ' · sans joker'),
+            r.sansJoker ? h('p', {}, `${Math.floor(b.lignes / (r.tranche ?? 5))} sous-totaux justes d'affilée.`) : null,
+            h('p', {}, b.complet ? `Objectif tenu en ${formaterDuree(b.dureeMs)}` : 'Marathon interrompu', ` · ${formaterDuree(parLigne)} par ligne`, b.jokerUtilise ? ' · joker utilisé' : r.sansJoker ? '' : ' · sans joker'),
             nouveau ? h('p', { class: 'retour ok' }, 'Nouveau record personnel !') : null,
             h('div', { class: 'ligne' },
               h('button', { class: 'btn principal', onclick: () => lancerMarathon(cibles) }, 'Recommencer'),
