@@ -151,10 +151,11 @@ test('tables : criblage (36 produits) et acharnement (retour 3 questions plus ta
   const suite = [b.suivant(), (b.repondre(true, 1), b.suivant()), (b.repondre(true, 1), b.suivant())];
   assert.equal(cleProduit(suite[2].a, suite[2].b), cleProduit(premier.a, premier.b));
   assert.notEqual(cleProduit(suite[0].a, suite[0].b), cleProduit(premier.a, premier.b));
-  // Juste mais entre 1,5 s et 2 s : la suite repart de zéro, sans retour anticipé.
-  const c = creerAcharnement([[7, 8]]);
+  // 0.53 : seuil du produit (80 % de son temps, entre 1,5 et 2 s) ; 3 rapides sur les 4 dernières.
+  const c = creerAcharnement([[7, 8]], undefined, { '7x8': { hist: Array(6).fill({ ok: true, t: 1.6 }) } });
+  assert.equal(c.seuil('7x8'), 1.5);
   c.suivant(); c.repondre(true, 1); c.suivant(); c.repondre(true, 1.8);
-  assert.equal(c.etat().suites['7x8'], 0);
+  assert.equal(c.etat().suites['7x8'], 1, 'une hésitation ne remet pas le compte à zéro');
   // Plafond : l'exercice s'arrête même si l'on n'y arrive pas.
   const d = creerAcharnement([[7, 8]]);
   let k = 0;

@@ -13,7 +13,7 @@
 import { phasesLecon, etatInitial, phaseCourante, apresColonne, autorisesPhase, gestesVises, referenceMin, enduranceAvant, enduranceExigee } from '../core/phases.js';
 import { NIVEAUX } from '../core/maitrise.js';
 import { noterPhaseLecon, noterPrecision, noterEchecTest, memoriserAllureVoix } from '../core/progression.js';
-import { estValide, porteMulDiv, choisirPiste } from '../core/parcours.js';
+import { estValide, porteMulDiv, choisirPiste, plafondColonnes } from '../core/parcours.js';
 
 /**
  * Le mini-test est-il ouvert ? Leçon à phases : jauge de gestes pleine ET 40 % des répétitions en
@@ -88,14 +88,20 @@ export function estDebloque(sp) {
   if (sp.mental) { const b = BASE_ANZAN[sp.id]; return !b || !!etatPalier(b).valide; }
   // 0.41 : piste × ÷ : sa porte (gestes maîtrisés, tables travaillées), puis la leçon d'avant de la piste.
   if (pisteDe(sp) === 'muldiv' && !porteMulDiv(progression(), sp).ok) return false;
+  // 0.53 : la piste colonnes ne prend pas plus de deux kyū d'avance sur la piste × ÷.
+  if (!plafondColonnes(progression(), sp).ok) return false;
   const p = sp.id === 'p6-a' ? null : precedente(sp);
   return !p || !!etatPalier(p.id).valide;
 }
 
-/** Piste anzan : la leçon d'anzan qui prépare chacune (aucune : seule la leçon soroban compte). */
+/**
+ * Piste anzan : la leçon d'anzan qui prépare chacune (aucune : seule la leçon soroban compte).
+ * 0.53 : l'anzan à 2 et 3 chiffres suit les CHIFFRES maîtrisés au soroban (p5-5, 3 chiffres ; p8-t1, 10 lignes
+ * de 3 chiffres), plus la longueur des colonnes (p8-3, p9-1) : pa-7 à pa-10 s'enchaînent entre elles.
+ */
 export const BASE_ANZAN = {
   'pa-1': 'pa-0', 'pa-2': 'pa-1', 'pa-3': 'pa-2', 'p1-a': 'pa-1', 'pa-6': 'p1-a', 'p2-a': 'p1-a', 'p3-a': 'p2-a', 'p4-a': 'p3-a',
-  'pa-5': 'p2-a', 'p5-a': 'pa-6', 'pa-m1': 'pa-0', 'pa-m2': 'pa-m1', 'pa-d1': 'pa-m1', 'pa-7': 'p5-a', 'pa-8': 'pa-7', 'pa-m3': 'pa-m2', 'pa-d2': 'pa-d1',
+  'pa-5': 'p2-a', 'p5-a': 'pa-6', 'pa-m1': 'pa-0', 'pa-m2': 'pa-m1', 'pa-d1': 'pa-m1', 'pa-7': 'p5-a', 'pa-8': 'pa-7', 'pa-9': 'pa-8', 'pa-10': 'pa-9', 'pa-m3': 'pa-m2', 'pa-d2': 'pa-d1',
 };
 
 /** Leçons où s'ouvre une partie de la piste × ÷ (leur porte est détaillée dans la liste). */
@@ -121,6 +127,8 @@ export function raisonVerrou(sp) {
     if (p && !etatPalier(p.id).valide && sp.id !== 'p6-0') return `après « ${p.titre} »`;
     if (!pm.ok) return `attend : ${pm.court.join(', ')}`;
   }
+  const plafond = plafondColonnes(progression(), sp);
+  if (!plafond.ok && (!precedente(sp) || etatPalier(precedente(sp).id).valide)) return plafond.raison;
   const b = sp.mental ? BASE_ANZAN[sp.id] : precedente(sp)?.id;
   return b ? `après « ${sousPalier(b).titre} »` : 'Verrouillé';
 }

@@ -17,6 +17,7 @@
  */
 
 import { alea } from './hasard.js';
+import { passeControles } from './controles.js';
 
 export const LECTURE = { chiffresMin: 3, chiffresMax: 10, chiffresDepart: 3, dureeDepart: 2000, dureeMin: 500, dureeMax: 3000, accelere: 0.93, ralentit: 1.3, seuilChiffre: 1200, justesPourChiffre: 3, fautesPourRecul: 2 };
 export const DETECTION = { secondesDepart: 20, secondesMin: 5, secondesMax: 25 };
@@ -136,14 +137,18 @@ export function chronoFeuille(colonnes, allure) {
  * @param {Array<{ attendu: number, premiere: number|null, finale: number|null, jugement: 'bonne'|'fausse'|null }>} lignes
  */
 export function bilanFeuille(lignes) {
-  const b = { total: lignes.length, faussesAuDepart: 0, detectees: 0, manquees: 0, faussesAlertes: 0, corrigees: 0, cassees: 0, justesALaFin: 0, nonJugees: 0 };
+  const b = { total: lignes.length, faussesAuDepart: 0, detectees: 0, manquees: 0, invisibles: 0, faussesAlertes: 0, corrigees: 0, cassees: 0, justesALaFin: 0, nonJugees: 0 };
   for (const l of lignes) {
     const premiereJuste = l.premiere === l.attendu;
     const finaleJuste = l.finale === l.attendu;
     if (!l.jugement) b.nonJugees += 1;
     if (!premiereJuste) {
       b.faussesAuDepart += 1;
-      if (l.jugement === 'fausse' || finaleJuste) b.detectees += 1; else b.manquees += 1;
+      // 0.53 : une réponse fausse qui passe les deux contrôles n'était pas détectable sans refaire la colonne :
+      // comptée à part, pas reprochée.
+      if (l.jugement === 'fausse' || finaleJuste) b.detectees += 1;
+      else if (l.lignes && l.premiere != null && passeControles(l.lignes, l.premiere).ok) b.invisibles += 1;
+      else b.manquees += 1;
     } else if (l.jugement === 'fausse') b.faussesAlertes += 1;
     if (!premiereJuste && finaleJuste) b.corrigees += 1;
     if (premiereJuste && !finaleJuste) b.cassees += 1;

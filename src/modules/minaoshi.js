@@ -164,7 +164,7 @@ export default {
           if (k >= parts.detection) { clearInterval(minuterie); sans(); res.detection.secondes = secondes; if (parts.feuille) feuille(); else terminer(); return; }
           k += 1;
           const col = colonne(5);
-          q = { col, ...proposerResultat(col.lignes, col.resultat) };
+          q = { col, ...proposerResultat(col.lignes, col.resultat, undefined, { invisibles: 0.2 }) };
           remplir(zoneQ, colonneHTML(col, q.propose));
           finQ = performance.now() + secondes * 1000;
         };
@@ -172,6 +172,15 @@ export default {
           if (!q) return;
           const x = q;
           q = null;
+          if (x.defaut === 'invisible') {
+            // Ni juste ni faux : aucun contrôle ne pouvait la voir. Pas comptée, mais montrée.
+            res.detection.invisibles = (res.detection.invisibles ?? 0) + 1;
+            retour.className = 'retour';
+            remplir(retour, h('div', {}, `${rep === false ? '✓ Faux, en effet' : 'Il était faux'} (le bon résultat : ${formaterNombre(x.col.resultat)}), et pourtant les deux contrôles passent : une tige du milieu est fausse. Les contrôles ne voient pas tout : à l'examen, s'il reste du temps, refaites la colonne dans l'autre sens. (Non compté.)`),
+              h('div', { class: 'ligne', style: 'align-items:flex-start;gap:16px' }, colonneHTML(x.col, x.propose), etapesControles(x.col, x.propose)));
+            suivante();
+            return;
+          }
           const juste = rep === x.juste;
           res.detection.total += 1;
           if (juste) res.detection.justes += 1; else res.detection.manquees.push({ col: x.col, propose: x.propose, juste: x.juste });
@@ -239,7 +248,7 @@ export default {
         clearInterval(minuterie);
         btn.disabled = true;
         const finales = saisies.map((s) => lireReponse(s.value));
-        const b = bilanFeuille(cols.map((c, i) => ({ attendu: c.resultat, premiere: premieres[i] === undefined ? finales[i] : premieres[i], finale: finales[i], jugement: jugements[i] })));
+        const b = bilanFeuille(cols.map((c, i) => ({ lignes: c.lignes, attendu: c.resultat, premiere: premieres[i] === undefined ? finales[i] : premieres[i], finale: finales[i], jugement: jugements[i] })));
         res.feuille = { ...b, allure, secondes: limite, utilise: Math.round(Math.min(limite, (performance.now() - (finChrono - limite * 1000)) / 1000)) };
         saisies.forEach((s, i) => { s.disabled = true; s.classList.add(finales[i] === cols[i].resultat ? 'ok' : 'ko'); });
         boutonsJugement.forEach((x, i) => { x.bon.disabled = true; x.faux.disabled = true; x.el.append(h('span', { class: 'discret' }, ` ${formaterNombre(cols[i].resultat)}`)); });
@@ -267,11 +276,11 @@ export default {
         h('p', {}, h('strong', {}, 'Lecture : '), `${res.lecture.justes} / ${res.lecture.total} ; la prochaine fois, ${pl(res.lecture.niveau.chiffres, 'chiffre')} affichés ${formaterDuree(res.lecture.niveau.duree)}.`,
           err.length ? ` Erreurs : ${err.map(([t, n]) => `${NOMS_LECTURE[t]} (${n})`).join(', ')}.` : ''),
         err.length && err[0][1] >= 2 ? h('p', { class: 'discret' }, CONSEILS_LECTURE[err[0][0]]) : null,
-        h('p', {}, h('strong', {}, 'Juste ou faux : '), `${res.detection.justes} / ${res.detection.total} bien jugés ; ${res.detection.secondes.toLocaleString('fr-FR')} s par colonne la prochaine fois.`),
+        h('p', {}, h('strong', {}, 'Juste ou faux : '), `${res.detection.justes} / ${res.detection.total} bien jugés ; ${res.detection.secondes.toLocaleString('fr-FR')} s par colonne la prochaine fois.${res.detection.invisibles ? ` Plus ${res.detection.invisibles} faute${res.detection.invisibles > 1 ? 's' : ''} invisible${res.detection.invisibles > 1 ? 's' : ''} aux contrôles, montrée${res.detection.invisibles > 1 ? 's' : ''} sans compter.` : ''}`),
         rappel ? h('div', {}, h('p', {}, h('strong', {}, 'Ce qu\'il fallait regarder, sur votre dernière erreur :')),
           h('div', { class: 'ligne', style: 'align-items:flex-start;gap:16px' }, colonneHTML(rappel.col, rappel.propose), etapesControles(rappel.col, rappel.propose))) : null,
         f ? h('p', {}, h('strong', {}, 'Mini-feuille : '), `${f.justesALaFin} / ${f.total} justes à la fin, en ${f.utilise} s sur ${f.secondes}. `,
-          f.faussesAuDepart ? `${pl(f.faussesAuDepart, 'réponse')} fausse${f.faussesAuDepart > 1 ? 's' : ''} : ${f.detectees} détectée${f.detectees > 1 ? 's' : ''}, ${f.manquees} manquée${f.manquees > 1 ? 's' : ''}. ` : 'Aucune réponse fausse. ',
+          f.faussesAuDepart ? `${pl(f.faussesAuDepart, 'réponse')} fausse${f.faussesAuDepart > 1 ? 's' : ''} : ${f.detectees} détectée${f.detectees > 1 ? 's' : ''}, ${f.manquees} manquée${f.manquees > 1 ? 's' : ''}${f.invisibles ? `, ${f.invisibles} que les contrôles ne pouvaient pas voir (non reprochée${f.invisibles > 1 ? 's' : ''})` : ''}. ` : 'Aucune réponse fausse. ',
           f.faussesAlertes ? `${pl(f.faussesAlertes, 'bonne réponse')} jugée${f.faussesAlertes > 1 ? 's' : ''} fausse${f.faussesAlertes > 1 ? 's' : ''}. ` : '',
           f.cassees ? `${pl(f.cassees, 'bonne réponse')} changée${f.cassees > 1 ? 's' : ''} à tort. ` : '',
           f.nonJugees ? `${pl(f.nonJugees, 'réponse')} non jugée${f.nonJugees > 1 ? 's' : ''}.` : '') : null,

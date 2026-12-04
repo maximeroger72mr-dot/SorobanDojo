@@ -82,6 +82,29 @@ const K3 = [...K4, 'p8-3c', ...idsPaliers('pd').filter((id) => !NEGATIFS.include
 const K2 = [...K3, ...NEGATIFS, 'p9-1', 'p9-3', 'p9-5'];
 const K1 = [...K2, 'p9-2', 'p9-4', 'p9-6', 'p9-pl'];
 export const PREREQUIS = { 10: K10, 9: K9, 8: K8, 7: K7, 6: K6, 5: K5, 4: K4, 3: K3, 2: K2, 1: K1 };
+
+/** Kyū (10 à 1) à partir duquel une leçon est exigée ; null si aucun grade ne l'exige. */
+export function kyuDeLecon(id) {
+  for (const k of [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]) if (PREREQUIS[k].includes(id)) return k;
+  return null;
+}
+
+/**
+ * 0.53 (audit des exercices 0.51) : plafond de la piste colonnes. Une leçon de colonnes exigée à partir
+ * du 6e kyū ne s'ouvre que si les leçons × ÷ du kyū deux crans en dessous sont validées : p8-t1 (6e kyū)
+ * attend les × ÷ du 8e, p8-3 (4e) celles du 6e, p9-1 (2e) celles du 4e. Sans cela, un élève dont la porte
+ * × ÷ restait fermée finissait les colonnes de 10 chiffres sans pouvoir passer un seul kyū.
+ */
+export const AVANCE_COLONNES = 2;
+export function plafondColonnes(d, sp) {
+  if (!sp || sp.mental || pisteDe(sp) !== 'colonnes' || d.reglages?.decouverte) return { ok: true };
+  const k = kyuDeLecon(sp.id);
+  if (k == null || k > 6) return { ok: true };
+  const ref = k + AVANCE_COLONNES;
+  const manque = PREREQUIS[ref].filter((id) => { const x = SOUS_PALIERS.find((y) => y.id === id); return x && pisteDe(x) === 'muldiv' && !estValide(d, id); });
+  if (!manque.length) return { ok: true };
+  return { ok: false, kyu: ref, manque, raison: `attend les × ÷ du ${ref}e kyū (encore ${manque.length} leçon${manque.length > 1 ? 's' : ''})` };
+}
 export const prerequis = (g) => PREREQUIS[g.id] ?? SOUS_PALIERS.filter((s) => !s.mental && !s.optionnel && s.type !== 'anzan' && s.type !== 'theorie').map((s) => s.id);
 
 /**

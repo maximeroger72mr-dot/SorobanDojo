@@ -5,7 +5,7 @@
 
 import { catalogueDrills, drillRepetition, drillPerso, CLASSEMENT, VALIDATIONS_DRILL, validationsDrill, CHIFFRES_UNE_VALIDATION, tempsClassement, classement, chiffresDrill, tempsPlausible, tempsJustesDrill } from '../core/drills.js';
 import { enregistrerSession, proposerRecord, proposerMeilleurScore, progression, etatDrill, noterDrill, supprimerRecord } from '../core/progression.js';
-import { drillOuvert, prerequisDrill, drillValide, estValide } from '../core/parcours.js';
+import { drillOuvert, prerequisDrill, drillValide, estValide, porteMulDiv } from '../core/parcours.js';
 import { SOUS_PALIERS } from '../core/curriculum.js';
 import { creerDrill } from '../ui/drill.js';
 import { badgeClassement } from '../ui/perles.js';
@@ -53,7 +53,10 @@ export default {
       const rec81 = progression().records['tables-81'];
       // 0.45 : produits souvent faux : à retenir d'abord, sans chrono (ils sortent des exercices de vitesse).
       const aRetenir = produitsARetenir(statsTables(), memoTables());
+      // 0.53 : où en est la porte de la multiplication, côté tables.
+      const porte = estValide(progression(), 'p6-0') ? null : porteMulDiv(progression(), SOUS_PALIERS.find((x) => x.id === 'p6-0')).conditions.filter((c) => /tables/.test(c.court));
       el.append(h('h1', {}, 'Tables (九九)'),
+        porte?.length ? h('p', { class: 'carte' }, h('strong', {}, 'Porte de la multiplication : '), porte.every((c) => c.ok) ? 'les tables sont prêtes.' : porte.filter((c) => !c.ok).map((c) => c.texte).join(' ; ') + '.') : null,
         aRetenir.length ? h('div', { class: 'carte pourquoi' }, h('strong', {}, `À retenir (${aRetenir.length}) : `), aRetenir.map((c) => c.replace('x', ' × ')).join(' · '), '. ',
           `Souvent faux : la vitesse n'y peut rien, il faut d'abord les mettre en mémoire. Sans chrono, avec un repère pour chacun ; ils sont retirés des exercices de vitesse jusqu'à être retenus (justes du premier coup ${MEMO.jours} jours différents).`,
           h('div', { class: 'ligne', style: 'margin-top:8px' }, h('button', { class: 'btn principal', onclick: () => changer(ecranRetenir) }, 'Retenir (sans chrono)'))) : null,
@@ -63,7 +66,7 @@ export default {
           h('button', { class: 'btn', onclick: () => changer(() => ecranTables('lents')) }, produitsARetravailler(statsTables()).length ? `Mes produits à retravailler (${produitsARetravailler(statsTables()).length})` : 'Mes 20 produits les plus lents'),
         ),
         h('h3', {}, 'Criblage et acharnement'),
-        h('p', { class: 'discret' }, `Criblage : les 36 produits de base (2 × 2 à 9 × 9) en ${CRIBLAGE_S} secondes, pour repérer ceux qui accrochent. Acharnement : vos ${ACHARNEMENT.produits} pires produits seulement ; un produit faux ou lent revient ${ACHARNEMENT.retour} questions plus tard, et l'exercice ne s'arrête que lorsque chacun est réussi ${ACHARNEMENT.suite} fois de suite en moins de ${ACHARNEMENT.rapide.toLocaleString('fr-FR')} s. Le chrono s'arrête à la première touche.`),
+        h('p', { class: 'discret' }, `Criblage : les 36 produits de base (2 × 2 à 9 × 9) en ${CRIBLAGE_S} secondes, pour repérer ceux qui accrochent. Acharnement : vos ${ACHARNEMENT.produits} pires produits seulement ; un produit faux ou lent revient ${ACHARNEMENT.retour} questions plus tard ; chacun est acquis à ${ACHARNEMENT.suite} réponses justes sur les 4 dernières sous son seuil (80 % de son temps habituel, entre ${ACHARNEMENT.rapide.toLocaleString('fr-FR')} et ${ACHARNEMENT.lent.toLocaleString('fr-FR')} s). Le chrono s'arrête à la première touche.`),
         h('div', { class: 'ligne' },
           h('button', { class: 'btn', onclick: () => changer(() => ecranRapide('criblage')) }, `Criblage · ${CRIBLAGE_S} s${progression().records['tables-criblage'] ? ` (record ${progression().records['tables-criblage'].points} / 36)` : ''}`),
           h('button', { class: 'btn', onclick: () => changer(() => ecranRapide('acharnement')) }, `Acharnement : ${piresProduits(statsTables(), ACHARNEMENT.produits, exclus()).map(([a, b]) => `${a} × ${b}`).join(', ')}`)),
@@ -259,7 +262,7 @@ export default {
       const crible = mode === 'criblage';
       const liste = crible ? serieCriblage(exclus()) : null;
       const cibles = crible ? [] : piresProduits(statsTables(), ACHARNEMENT.produits, exclus());
-      const acharne = crible ? null : creerAcharnement(cibles);
+      const acharne = crible ? null : creerAcharnement(cibles, ACHARNEMENT, statsTables());
       const resultats = [];
       let ex = null;
       let debutEx = 0;
@@ -274,12 +277,12 @@ export default {
       const retour = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });
       const suivi = h('div', { class: 'ligne suivi-acharnement' });
       el.append(h('button', { class: 'lien', onclick: () => changer(catalogueTables) }, '← Tables'), h('h1', {}, crible ? 'Criblage des tables' : 'Acharnement'),
-        h('p', { class: 'discret' }, crible ? `Les ${liste.length} produits de base${liste.length < 36 ? ' (sans vos produits à retenir)' : ''}, ${CRIBLAGE_S} secondes. Tapez le produit : il est validé tout seul.` : `Vos ${ACHARNEMENT.produits} pires produits. Chacun doit être réussi ${ACHARNEMENT.suite} fois de suite en moins de ${ACHARNEMENT.rapide.toLocaleString('fr-FR')} s (temps jusqu'à la première touche).`),
+        h('p', { class: 'discret' }, crible ? `Les ${liste.length} produits de base${liste.length < 36 ? ' (sans vos produits à retenir)' : ''}, ${CRIBLAGE_S} secondes. Tapez le produit : il est validé tout seul.` : `Vos ${ACHARNEMENT.produits} pires produits. Chacun est acquis quand ${ACHARNEMENT.suite} de ses 4 dernières réponses sont justes sous SON seuil : 80 % de son temps habituel, entre ${ACHARNEMENT.rapide.toLocaleString('fr-FR')} et ${ACHARNEMENT.lent.toLocaleString('fr-FR')} s (temps jusqu'à la première touche). Le produit progresse séance après séance ; ${ACHARNEMENT.rapide.toLocaleString('fr-FR')} s reste l'objectif.`),
         h('div', { class: 'ligne' }, h('span', { style: 'flex:1' }), chrono, compteur), enonce, saisie, suivi, retour);
       const majSuivi = () => {
         if (crible) return;
         const e = acharne.etat();
-        remplir(suivi, Object.entries(e.suites).map(([c, n]) => h('span', { class: `pastille-table${n >= ACHARNEMENT.suite ? ' ok' : ''}` }, `${c.replace('x', ' × ')} `, '●'.repeat(Math.min(n, ACHARNEMENT.suite)) + '○'.repeat(Math.max(0, ACHARNEMENT.suite - n)))));
+        remplir(suivi, Object.entries(e.suites).map(([c, n]) => h('span', { class: `pastille-table${n >= ACHARNEMENT.suite ? ' ok' : ''}`, title: `seuil : ${e.seuils[c].toLocaleString('fr-FR')} s` }, `${c.replace('x', ' × ')} (${e.seuils[c].toLocaleString('fr-FR')} s) `, '●'.repeat(Math.min(n, ACHARNEMENT.suite)) + '○'.repeat(Math.max(0, ACHARNEMENT.suite - n)))));
       };
       const poser = () => {
         ex = crible ? liste[resultats.length] ?? null : acharne.suivant();
@@ -306,8 +309,9 @@ export default {
         acharne?.repondre(juste, t);
         await noterProduit(cleProduit(ex.a, ex.b), juste, t, reponse);
         retour.className = `retour ${juste ? 'ok' : 'erreur'}`;
-        const lent = juste && !crible && t > ACHARNEMENT.rapide;
-        remplir(retour, juste ? (lent ? `Juste, mais en ${t.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s : la suite repart de zéro.` : '✓') : `✗ ${ex.a} × ${ex.b} = ${ex.resultat}`);
+        const seuil = crible ? null : acharne.seuil(cleProduit(ex.a, ex.b));
+        const lent = juste && !crible && t > seuil;
+        remplir(retour, juste ? (lent ? `Juste, mais en ${t.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s (seuil ${seuil.toLocaleString('fr-FR')} s) : il revient bientôt.` : '✓') : `✗ ${ex.a} × ${ex.b} = ${ex.resultat}`);
         setTimeout(poser, juste ? (lent ? 700 : 120) : 1100);
       };
       saisie.addEventListener('keydown', (e) => { if (/^\d$/.test(e.key)) premiere ??= performance.now(); if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (saisie.value) valider(); } });
@@ -334,10 +338,14 @@ export default {
         const cles = [...new Set(lents.map((r) => cleProduit(r.ex.a, r.ex.b)))];
         const e = acharne?.etat();
         el.append(h('div', { class: 'carte bilan' },
-          h('div', { class: 'grand' }, crible ? `${justes} / ${liste.length}` : e.abandon ? 'Arrêt' : 'Terminé'),
+          h('div', { class: 'grand' }, crible ? `${justes} / ${liste.length}` : e.abandon ? 'Pause' : 'Terminé'),
           crible
             ? h('p', {}, `${resultats.length} produit${resultats.length > 1 ? 's' : ''} traité${resultats.length > 1 ? 's' : ''} en ${formaterDuree(dureeMs)}${nouveau ? ' · nouveau record' : ''}.`)
-            : h('p', {}, e.abandon ? `${resultats.length} questions sans y arriver : arrêtez-vous là, et reprenez demain. Ces produits resteront vos cibles.` : `Les ${ACHARNEMENT.produits} produits réussis ${ACHARNEMENT.suite} fois de suite, en ${resultats.length} questions et ${formaterDuree(dureeMs)}.`),
+            : h('p', {}, e.abandon ? `${resultats.length} questions : on s'arrête là pour aujourd'hui, la mémoire travaille aussi entre deux séances.` : `Les ${cibles.length} produits acquis, en ${resultats.length} questions et ${formaterDuree(dureeMs)}.`),
+          // 0.53 (retour de l'élève) : la fin montre le GAIN de chaque produit, même sans tout acquérir.
+          crible ? null : h('ul', { class: 'gains-acharnement' }, Object.entries(e.gains).map(([c, g]) => h('li', {}, `${c.replace('x', ' × ')} : `,
+            g.avant != null && g.apres != null ? `${g.avant.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s → ${g.apres.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s` : g.apres != null ? `${g.apres.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s` : 'pas encore juste',
+            e.suites[c] >= ACHARNEMENT.suite ? ' ✓' : ''))),
           crible ? h('p', {}, cles.length ? [h('strong', {}, `Faux ou plus lents que ${ACHARNEMENT.lent} s (${cles.length}) : `), cles.map((c) => c.replace('x', ' × ')).join(' · '), '. L\'acharnement les prendra pour cibles.'] : 'Aucun produit faux ni lent.') : null,
           h('div', { class: 'ligne' },
             h('button', { class: 'btn principal', onclick: () => changer(() => ecranRapide(crible && cles.length ? 'acharnement' : mode)) }, crible && cles.length ? 'Acharnement sur les pires' : 'Recommencer'),

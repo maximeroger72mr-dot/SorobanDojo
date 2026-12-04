@@ -51,7 +51,7 @@ const INSTANT_MAX = 1200;
 const INSTANT_MIN = 300;
 const INSTANT_PAS = 100;
 /** Entraînement au grade : allures proposées (part du temps officiel du grade). */
-const ALLURES_GRADE = [[1.5, 'lent : 150 % du temps du grade'], [1.25, 'posé : 125 %'], [1, 'le temps du grade'], [0.9, 'un peu plus vite : 90 %'], [0.8, 'plus vite : 80 %']];
+const ALLURES_GRADE = [[1.5, 'lent : 150 % du temps du grade'], [1.25, 'posé : 125 %'], [1.1, 'presque : 110 %'], [1.05, 'tout près : 105 %'], [1, 'le temps du grade'], [0.9, 'un peu plus vite : 90 %'], [0.8, 'plus vite : 80 %']];
 
 /** Colonne d'anzan : gestes appris seulement, soustractions en option. */
 // Deux nombres identiques de suite : en flash, l'écran ne change pas, on croit à un raté.
@@ -540,6 +540,16 @@ export default {
               : verdict === 'presque' ? `Presque (${serie.justes} / ${QUESTIONS_GRADE_FLASH}) : il en faut ${JUSTES_GRADE_FLASH}. Vous y êtes presque : repassez ce grade quand vous voulez.`
                 : `Pas encore (${serie.justes} / ${QUESTIONS_GRADE_FLASH}) : il faut ${JUSTES_GRADE_FLASH} justes. Entraînez-vous en « Flash » à cette vitesse, puis retentez.`);
             if (reussi && suivant) reglages.grade = suivant.id;
+            // 0.53 (audit des exercices 0.51) : deux tests de ce grade ratés de suite : l'entraînement au
+            // grade, un peu plus lent que le test (110 %, puis 105 % une fois tenu à 8 sur 10), est proposé.
+            const passes = progression().sessions.filter((x) => x.module === 'anzan' && x.mode === 'grade' && x.reglages?.gradeFlash?.id === r.gradeFlash.id);
+            const rates = passes.length >= 2 && passes.slice(-2).every((x) => verdictFlash(x.justes) !== 'reussi');
+            if (!reussi && rates) {
+              const entr = progression().sessions.filter((x) => x.module === 'anzan' && x.reglages?.entrainementGrade === r.gradeFlash.id && x.total >= 10 && x.justes >= 8);
+              const allure = entr.some((x) => x.reglages.allure <= 1.1) ? 1.05 : 1.1;
+              retour.append(h('div', { class: 'ligne', style: 'margin-top:8px' }, `Deux tests ratés de suite : entraînez-vous d'abord à ${Math.round(allure * 100)} % du temps du grade (8 justes sur 10 pour passer à 105 %).`,
+                h('button', { class: 'btn', onclick: () => { Object.assign(reglages, { mode: 'gradeEntr', gradeEntr: r.gradeFlash.id, allure, auto: false }); afficherReglages(); lancer(); } }, `S'entraîner à ${Math.round(allure * 100)} %`)));
+            }
             afficherReglages();
             majBouton('Recommencer');
             return;

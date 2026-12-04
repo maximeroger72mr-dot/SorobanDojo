@@ -155,29 +155,64 @@ export function piresProduits(stats, n = ACHARNEMENT.produits, exclus = new Set(
  * @param {Array<[number, number]>} produits
  * @returns {{ suivant: () => object|null, repondre: (juste:boolean, t:number) => void, etat: () => object }}
  */
-export function creerAcharnement(produits, regles = ACHARNEMENT) {
-  const suites = Object.fromEntries(produits.map(([a, b]) => [cleProduit(a, b), 0]));
-  let file = melanger(produits.map(([a, b]) => cleProduit(a, b)));
+/**
+ * 0.53 (retour de l'élève) : le seuil de l'acharnement est RELATIF au produit : 80 % de son temps médian
+ * récent, jamais sous 1,5 s (l'objectif final, sur plusieurs jours) ni au-dessus de 2 s. Le produit doit
+ * progresser dans la séance, pas atteindre l'or d'un coup. Avant : 1,5 s pour tous, dès la première séance.
+ */
+export function seuilAcharnement(stats, cle) {
+  const [a, b] = cle.split('x').map(Number);
+  const m = etatProduit(stats, a, b).mediane;
+  if (m == null) return ACHARNEMENT.lent;
+  return Math.round(Math.min(ACHARNEMENT.lent, Math.max(ACHARNEMENT.rapide, 0.8 * m)) * 20) / 20;
+}
+/** Temps médian récent d'un produit (s), null s'il n'a jamais été réussi. */
+export const medianeProduit = (stats, cle) => { const [a, b] = cle.split('x').map(Number); return etatProduit(stats, a, b).mediane; };
+
+/**
+ * Acharnement : un produit est acquis quand 3 des 4 dernières réponses sont justes sous SON seuil
+ * (0.53 : avant, 3 de suite ; une hésitation remettait tout à zéro). `stats` : les statistiques des tables
+ * AVANT la séance (seuils et temps de départ).
+ */
+export function creerAcharnement(produits, regles = ACHARNEMENT, stats = {}) {
+  const cles = produits.map(([a, b]) => cleProduit(a, b));
+  const fenetres = Object.fromEntries(cles.map((c) => [c, []]));
+  const temps = Object.fromEntries(cles.map((c) => [c, []]));
+  const seuils = Object.fromEntries(cles.map((c) => [c, seuilAcharnement(stats, c)]));
+  const avant = Object.fromEntries(cles.map((c) => [c, medianeProduit(stats, c)]));
+  const rapides = (c) => fenetres[c].slice(-4).filter(Boolean).length;
+  const acquis = (c) => rapides(c) >= regles.suite;
+  let file = melanger([...cles]);
   let courant = null;
   let questions = 0;
-  const fini = () => Object.values(suites).every((s) => s >= regles.suite) || questions >= regles.plafond;
+  const fini = () => cles.every(acquis) || questions >= regles.plafond;
   return {
     suivant() {
       if (fini()) return null;
-      if (!file.length) file = melanger(Object.keys(suites).filter((c) => suites[c] < regles.suite));
+      if (!file.length) file = melanger(cles.filter((c) => !acquis(c)));
       courant = file.shift();
       const [a, b] = courant.split('x').map(Number);
       return alea() < 0.5 ? exercice(a, b) : exercice(b, a);
     },
     repondre(juste, t) {
       questions += 1;
-      const rapide = juste && t <= regles.rapide;
-      suites[courant] = rapide ? suites[courant] + 1 : 0;
-      if (suites[courant] >= regles.suite) return;
-      // Faux ou lent : il revient exactement `retour` questions plus tard. Sinon, en fin de file.
-      if (!juste || t > regles.lent) file.splice(Math.min(regles.retour - 1, file.length), 0, courant);
+      const rapide = juste && t <= seuils[courant];
+      fenetres[courant].push(rapide);
+      if (juste) temps[courant].push(t);
+      if (acquis(courant)) return;
+      // Faux ou plus lent que son seuil : il revient exactement `retour` questions plus tard. Sinon, en fin de file.
+      if (!juste || t > seuils[courant]) file.splice(Math.min(regles.retour - 1, file.length), 0, courant);
       else file.push(courant);
     },
-    etat: () => ({ suites: { ...suites }, questions, fini: fini(), abandon: questions >= regles.plafond && !Object.values(suites).every((s) => s >= regles.suite) }),
+    seuil: (c) => seuils[c],
+    etat: () => ({
+      suites: Object.fromEntries(cles.map((c) => [c, rapides(c)])),
+      seuils: { ...seuils },
+      // Le gain de la séance : temps médian avant, et médiane des 4 dernières réponses justes.
+      gains: Object.fromEntries(cles.map((c) => { const t4 = temps[c].slice(-4).sort((x, y) => x - y); return [c, { avant: avant[c], apres: t4.length ? t4[Math.floor(t4.length / 2)] : null }]; })),
+      questions,
+      fini: fini(),
+      abandon: questions >= regles.plafond && !cles.every(acquis),
+    }),
   };
 }

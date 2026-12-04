@@ -60,7 +60,7 @@ test('0.50 : mini-feuille : un seul chrono à l\'allure de l\'élève, jugement 
     { attendu: 40, premiere: 40, finale: 40, jugement: 'fausse' }, // fausse alerte
     { attendu: 50, premiere: 50, finale: 51, jugement: 'bonne' }, // cassée
   ]);
-  assert.deepEqual(b, { total: 5, faussesAuDepart: 3, detectees: 2, manquees: 1, faussesAlertes: 1, corrigees: 1, cassees: 1, justesALaFin: 2, nonJugees: 2 });
+  assert.deepEqual(b, { total: 5, faussesAuDepart: 3, detectees: 2, manquees: 1, invisibles: 0, faussesAlertes: 1, corrigees: 1, cassees: 1, justesALaFin: 2, nonJugees: 2 });
 });
 
 test('0.50 : une séance de vérification enregistrée deux fois (0.49) : le doublon est retiré, une fois', () => {

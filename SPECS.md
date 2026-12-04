@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.52.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.53.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.52 : 356 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.53 : 360 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2053,6 +2053,35 @@ examens et tests, tout exercice à vitesse imposée ralentit après des échecs 
 - **Survie anzan** à 1, 2 ou 3 chiffres (jusqu'aux leçons d'anzan validées), un record par réglage.
 - **Division réflexe** (jeu de 60 s) : « 56 ÷ 7 » ou « 7 × ? = 56 », la table à l'envers qui donne chaque
   chiffre du quotient.
+
+## Version 0.53.0 : équilibre du parcours (audit des exercices 0.51)
+
+- **Porte × ÷** : la porte exigeait le diagnostic et les tables, mais seuls le diagnostic restait dans
+  l'essentiel ; « Tables (réflexe) » et « Tables · retenir » partaient en bonus. Tant que les tables ferment la
+  porte de la multiplication, leurs exercices restent dans l'essentiel (`garder`), et l'écran des Tables dit ce
+  qui manque (« encore 13 produits »).
+- **Plafond de la piste colonnes** (`plafondColonnes`, `kyuDeLecon`) : une leçon de colonnes exigée à partir du
+  6e kyū ne s'ouvre que si les leçons × ÷ du kyū deux crans en dessous sont validées (p8-t1 attend les × ÷ du
+  8e kyū, p8-3 celles du 6e, p9-1 celles du 4e). Simulation de l'audit : sans cela, la majorité des profils
+  faisait les colonnes de 10 chiffres sans pouvoir passer un kyū à partir du 8e.
+- **Anzan rattaché aux chiffres maîtrisés** : pa-7 (2 chiffres) et pa-8 (3 chiffres) après p5-5 (3 chiffres au
+  soroban), pa-9 et pa-10 après p8-t1 (10 lignes de 3 chiffres), au lieu de p8-1, p8-3 et p9-1 ; pa-7 à pa-10
+  s'enchaînent. pa-5 passe de 1,5 à 2 s par nombre (le pic de charge de la piste). L'allure exigée « douce » de
+  l'anzan proposée par l'audit n'est PAS ajoutée : elle bloquerait encore les profils lents (risque de régression).
+- **Rampe d'allure après deux mini-tests ratés pour la seule lenteur** (leçons de colonnes du 6e kyū et
+  au-delà) : le lièvre au format de la leçon, de l'allure du dernier mini-test à l'allure visée, entre dans
+  l'essentiel (bloc de vitesse).
+- **Grades de flash** : deux tests du même grade ratés de suite proposent l'entraînement au grade à 110 % du
+  temps, puis à 105 % une fois tenu à 8 sur 10 (allures ajoutées).
+- **Acharnement des tables (retour de l'élève)** : c'était le seul endroit qui exigeait 1,5 s, et pour SORTIR de
+  l'exercice. Seuil relatif au produit (`seuilAcharnement`) : 80 % de son temps médian récent, entre 1,5 et 2 s
+  (1,5 s reste l'objectif, sur plusieurs jours) ; un produit est acquis à 3 réponses rapides sur ses 4
+  dernières (avant : 3 de suite, une hésitation remettait à zéro) ; à la limite de questions, la fin montre le
+  gain de chaque produit (« 7 × 8 : 2,3 s → 1,8 s ») au lieu d'un simple « Arrêt ».
+- **Vérification : fautes invisibles** : 20 % des résultats faux de « juste ou faux » sont des fautes qu'aucun
+  contrôle ne voit (une tige du milieu fausse de 1 ou de 5 : 72 % des fautes réalistes passent les deux
+  contrôles). Montrées, expliquées (« refaites la colonne dans l'autre sens s'il reste du temps »), non
+  comptées. Dans la mini-feuille, une réponse fausse qui passe les contrôles est comptée à part, pas reprochée.
 
 ## Annexe D (0.47) — Les seuils et leur statut
 

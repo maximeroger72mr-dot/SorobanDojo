@@ -57,8 +57,19 @@ export function expliquerControles(lignes, propose) {
  * premier chiffre décalé (une retenue perdue sur la tige la plus haute).
  * @returns {{ propose: number, juste: boolean, defaut: null|'unites'|'ligne'|'grandeur' }}
  */
-export function proposerResultat(lignes, resultat, alea = aleaCommun) {
+export function proposerResultat(lignes, resultat, alea = aleaCommun, { invisibles = 0 } = {}) {
   if (alea() < 0.5) return { propose: resultat, juste: true, defaut: null };
+  // 0.53 (audit des exercices 0.51) : une part de fautes INVISIBLES aux deux contrôles (une tige du milieu
+  // fausse de 1 ou de 5) : la faute la plus courante au soroban, que ni les unités ni l'ordre de grandeur ne
+  // voient (72 % des cas). Montrées pour apprendre que « contrôles passés » ne veut pas dire « juste ».
+  if (invisibles && alea() < invisibles) {
+    const tiges = String(Math.abs(resultat)).length;
+    for (let essai = 0; tiges >= 3 && essai < 20; essai++) {
+      const k = 1 + Math.floor(alea() * (tiges - 2));
+      const p = resultat + (alea() < 0.5 ? -1 : 1) * (alea() < 0.7 ? 1 : 5) * 10 ** k;
+      if (p > 0 && p !== resultat && passeControles(lignes, p).ok) return { propose: p, juste: false, defaut: 'invisible' };
+    }
+  }
   const choix = [];
   const oubliables = lignes.slice(1).filter((l) => Math.abs(l.n) % 10 !== 0);
   if (oubliables.length) choix.push('ligne');

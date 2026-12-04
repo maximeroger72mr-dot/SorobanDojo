@@ -11,7 +11,7 @@
 
 import { phasesLecon } from '../core/phases.js';
 import { pisteDe, objectifLecon } from '../core/curriculum.js';
-import { plateauOperation, formatExamen, reculs, dureeEchauffement } from '../core/parcours.js';
+import { plateauOperation, formatExamen, reculs, dureeEchauffement, porteMulDiv, kyuDeLecon } from '../core/parcours.js';
 import { vitesseEleve } from '../core/allure.js';
 import { leconsFluidite, forceVitesse } from '../core/fluidite.js';
 import {
@@ -38,7 +38,7 @@ import { exercicesBloc, jourVitesse, gesteDuJour, gesteExercice } from '../core/
 import { hakariActif, partieDuJour, calculsHakari, NOMS_PARTIES } from '../core/hakari.js';
 import { gradeOperation } from '../core/formatKyu.js';
 import { chargeGrade } from '../core/allure.js';
-import { testEnSeries, CALCULS_SERIE, testsDuJour, MINI_TESTS_PAR_JOUR } from '../core/minitest.js';
+import { testEnSeries, CALCULS_SERIE, testsDuJour, MINI_TESTS_PAR_JOUR, apresLenteur } from '../core/minitest.js';
 import { etatMarches, NB_MARCHES, MINUTES_FEUILLE_MARCHE } from '../core/marches.js';
 import { sousPalier, SOUS_PALIERS } from '../core/curriculum.js';
 import { propositions, secondesParChiffre } from '../core/propositions.js';
@@ -382,6 +382,10 @@ export function plan(d, debut, seance0 = null) {
   const aRetenir = produitsARetenir(d.tables ?? {}, d.memoTables ?? {});
   const aRetravailler = produitsARetravailler(d.tables ?? {}).filter((c) => !aRetenir.includes(c)).length;
   const retenirFait = fait((s) => s.module === 'drills' && s.mode === 'tables-retenir');
+  // 0.53 (audit des exercices 0.51) : tant que les TABLES ferment la porte de la multiplication, leurs
+  // exercices restent dans l'essentiel (avant, seul le diagnostic y restait : « Tables (réflexe) » partait
+  // en bonus, et un élève qui ne faisait que l'essentiel n'ouvrait jamais la piste × ÷).
+  const porteTables = !estValide(d, 'p6-0') && porteMulDiv(d, sousPalier('p6-0')).conditions.some((c) => !c.ok && /tables/.test(c.court));
   if ((multAtteinte || avantMult) && !diagnosticTablesFait(d.tables ?? {})) {
     // 0.48 : `garder` : la porte de toute la piste × ÷ ne part jamais dans « Pour compléter » (budget
     // dépassé, bloc de volume trop court, séance courte). L'audit 0.47 : un élève qui ne fait que
@@ -393,7 +397,7 @@ export function plan(d, debut, seance0 = null) {
   } else if ((aRetenir.length && (multAtteinte || avantMult)) || retenirFait) {
     const pr = programmeDuJour(d.tables ?? {}, d.memoTables ?? {}, date);
     const nouveau = pr.nouveau ? pr.nouveau.replace('x', ' × ') : null;
-    essentiel.push({ titre: 'Tables · retenir', minutes: Math.min(8, Math.max(3, Math.ceil(pr.controles.length * 0.2 + 3))),
+    essentiel.push({ titre: 'Tables · retenir', garder: porteTables, minutes: Math.min(8, Math.max(3, Math.ceil(pr.controles.length * 0.2 + 3))),
       detail: retenirFait ? 'fait' : `${pr.controles.length ? `rappel de ${pr.controles.length} produit${pr.controles.length > 1 ? 's' : ''} de la dernière séance, ` : ''}${nouveau ? `puis ${nouveau}, nouveau, ` : ''}au milieu de produits qui vont bien`,
       pourquoi: `Ces produits sont souvent faux : ce n'est pas la vitesse qui manque, c'est la mémoire. Un repère, puis la répétition, sans jamais deviner ; ils retournent à la vitesse une fois retenus ${MEMO.jours} jours différents.`,
       fait: retenirFait, aller: ['drills', { tables: 'retenir' }] });
@@ -403,6 +407,10 @@ export function plan(d, debut, seance0 = null) {
     essentiel.push({ titre: 'Estimation du quotient (réflexe)', detail: '20 divisions, une touche par réponse', minutes: 3,
       pourquoi: 'Trouver d\'emblée le bon chiffre du quotient, c\'est ce qui fera la vitesse des divisions par 2 chiffres.',
       fait: quotientFait, aller: ['drills', { quotient: true }] });
+  } else if (porteTables && (multAtteinte || avantMult) && aRetravailler) {
+    essentiel.push({ titre: 'Tables (réflexe)', garder: true, detail: `20 produits : vos ${aRetravailler} produits à retravailler (porte de la multiplication : 2 au plus)`, minutes: 4,
+      pourquoi: 'La multiplication sur le soroban s\'ouvre quand il ne reste que 2 produits faux ou lents au plus : c\'est ce qui la tient fermée aujourd\'hui.',
+      fait: tablesFaites, aller: ['drills', { tables: 'lents', auto: true }] });
   } else if (avantMult ? (tablesFaites || !vitesse || aRetravailler > 2) : multAtteinte && (aRetravailler || [2, 6].includes(jourSemaine) || tablesFaites)) {
     // 0.41 : avant la multiplication, chaque jour tant que plus de 2 produits restent faux ou lents :
     // c'est une condition d'ouverture de la multiplication sur le soroban (parcours.porteMulDiv).
@@ -538,6 +546,22 @@ export function plan(d, debut, seance0 = null) {
         : 'Les leçons du grade sont faites : il reste la vitesse. Cinq marches mènent de la cadence des leçons à l\'allure d\'examen ; chacune se franchit deux jours différents.',
       aller: ['marches', { auto: true }] });
     resteVitesse = resteBloc - m;
+  }
+  // 0.53 (audit des exercices 0.51) : deux mini-tests de suite ratés pour la seule lenteur, sur une leçon de
+  // colonnes longues (6e kyū et au-delà) : la rampe d'allure entre dans l'essentiel, le lièvre au format
+  // de la leçon, de l'allure du dernier mini-test à l'allure visée. Avant, on refaisait la leçon 12 à
+  // 35 jours (simulation), sans travail de vitesse ciblé.
+  const essaisLecon = sp ? (d.paliers[sp.id]?.essaisTest ?? []) : [];
+  const deuxLents = essaisLecon.length >= 2 && essaisLecon.slice(-2).every((x) => x.lent && x.temps != null && x.seuil);
+  const rampe = deuxLents && pisteDe(sp) === 'colonnes' && (kyuDeLecon(sp.id) ?? 99) <= 6
+    ? apresLenteur(sp, d.paliers[sp.id], { vitesseOk: false, temps: essaisLecon.at(-1).temps, seuil: essaisLecon.at(-1).seuil, unite: 'chiffre' })?.lievre : null;
+  const rampeFaite = fait((s) => s.module === 'rythme' && s.reglages?.format === 'grade' && s.reglages?.proposition === 'rampe-lenteur');
+  if ((rampe || rampeFaite) && resteVitesse >= 4) {
+    essentiel.push({ id: 'rampe-lenteur', titre: `Vitesse · rampe d'allure de « ${sp.titre} »`, minutes: Math.min(resteVitesse, 8), bloc: 'vitesse', garder: true, fait: rampeFaite,
+      detail: rampe ? `le lièvre au format de la leçon, de ${rampe.cadence.toLocaleString('fr-FR')} s à ${rampe.vise.toLocaleString('fr-FR')} s par ligne` : 'fait',
+      pourquoi: 'Deux mini-tests de suite ratés pour la seule lenteur : refaire la leçon ne donne pas la vitesse. Le surligneur part de votre allure et la tire, 3 % à chaque colonne juste, vers celle du mini-test.',
+      aller: rampe ? ['rythme', { jeu: 'lievre', format: { ...rampe, proposition: 'rampe-lenteur' }, auto: true }] : ['rythme', {}] });
+    resteVitesse = Math.max(0, resteVitesse - 8);
   }
   const plateauOp = partie && partie.partie !== 'colonnes' ? plateauOperation(d, partie.partie, date) : null;
   const fg = partie?.partie === 'colonnes' ? formatExamen(d) : null;
