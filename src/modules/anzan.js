@@ -34,7 +34,7 @@ import { h, raccourcis, formaterNombre, formaterPourcent, remplir } from '../ui/
 import { alea } from '../core/hasard.js';
 
 /** Vitesse automatique : après chaque réponse, la durée par nombre change de ce facteur. */
-const PLUS_VITE = 0.95;
+const PLUS_VITE = 0.98; // 0.52 : 0,95 plaçait l'équilibre vers 65 % de justes ; 0,98 contre 1,1 : vers 82 %
 const MOINS_VITE = 1.1;
 const DUREE_MIN = 0.1; // 0.38 : jusqu'à 1,5 s pour 15 nombres (avant : 0,25 s par nombre)
 const DUREE_MAX = 4;
@@ -514,8 +514,9 @@ export default {
           pastilles.append(h('span', { class: `pastille-res ${juste ? 'ok' : 'ko'}` }, juste ? '✓' : '✗'));
           if (!r.gradeFlash) ajusterVitesse(juste);
           if (r.mode === 'instantane') {
-            // L'instantané raccourcit à chaque réussite (jusqu'à 0,3 s), rallonge après une erreur.
-            r.instantMs = Math.min(INSTANT_MAX, Math.max(INSTANT_MIN, r.instantMs + (juste ? -INSTANT_PAS : INSTANT_PAS)));
+            // L'instantané raccourcit à chaque réussite (jusqu'à 0,3 s), rallonge après une erreur (0.52 : 4 fois
+            // plus qu'il ne raccourcit, équilibre vers 80 % de justes au lieu de 50 %).
+            r.instantMs = Math.min(INSTANT_MAX, Math.max(INSTANT_MIN, r.instantMs + (juste ? -INSTANT_PAS / 4 : INSTANT_PAS)));
             modifierReglages({ instantaneMs: r.instantMs });
           }
           // Juste : le corrigé. Faux : d'abord la possibilité de refaire le même calcul (hors grade).

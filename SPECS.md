@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.51.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.52.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.51 : 350 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.52 : 356 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2027,6 +2027,32 @@ examens et tests, tout exercice à vitesse imposée ralentit après des échecs 
 - **Marches** (fractionné, surcharge × ÷) : après 2 blocs de 90 s sous 90 % de suite, le suivant laisse 5 % de
   temps en plus (au plus 15 %) ; un bloc réussi garde l'allure atteinte ; les blocs ratés de suite les jours
   précédents allègent déjà le premier.
+
+## Version 0.52.0 : corrections de l'audit des exercices 0.51
+
+- **Bloquant : une réponse fausse sur une colonne décimale figeait l'exercice** (leçons pd, ticket de caisse,
+  planche « Décimaux ») : `localiserErreur` passait des nombres à virgule au calcul des gestes (« Entier naturel
+  attendu »). Une colonne décimale se localise désormais sur ses lignes entières (`echelles`). `diagnostiquer`
+  ne suppose plus de lignes (exercices de placement). Testé sur toutes les sources de décimaux.
+- **Colonnes décimales alignées sur la virgule** (`nombreAligne`) : les décimales manquantes sont complétées en
+  invisible ; avant, l'unité de 3 955 tombait sous le dixième de 28,1, contre la consigne de pd-1.
+- **Dictées** : jamais plus de nombres ET plus vite d'un même pas (dictée anzan : le saut « 7 nombres → 10
+  nombres, voix rapide, 0,3 s » est coupé en trois ; dictée sur soroban : idem, et 10 nombres avant le débit
+  rapide) ; paliers ajoutés 2 chiffres × 10 nombres et 3 chiffres × 10 nombres voix posée puis normale. Le
+  palier gardé est migré une fois vers son équivalent (`migrerPaliersDictee`, `palierMigre`). Deux justes de
+  suite ramènent la voix au débit du palier ; on ne monte que si la série finit au débit du palier.
+- **Vitesses automatiques vers 80 % de réussite** (l'équilibre était vers 65 à 75 % : une erreur sur trois) :
+  flash anzan −2 % de temps par réponse juste (−5 %) ; lièvre +5 % toutes les 3 colonnes justes (+10 %), −10 %
+  par erreur, au format du grade −12 % par erreur (−3 %) ; instantané : raccourcit 4 fois moins qu'il ne
+  rallonge ; lecture éclair de la vérification −7 % / +30 % (−10 % / +25 %) ; « juste ou faux » −0,5 s / +2 s
+  (−1 s) ; lecture éclair des jeux −10 % après 3 réussites (2).
+- **Drills** : le tour des petits amis (621 chiffres, deux passages sans faute : 8 % de réussite par passage à
+  0,4 % d'erreur par chiffre) devient un défi facultatif hors de la chaîne ; au-delà de 150 chiffres, un seul
+  passage valide un drill (`validationsDrill`) ; le premier drill des grands amis s'ouvre par la leçon des
+  grands amis, sans attendre la chaîne des petits amis.
+- **Survie anzan** à 1, 2 ou 3 chiffres (jusqu'aux leçons d'anzan validées), un record par réglage.
+- **Division réflexe** (jeu de 60 s) : « 56 ÷ 7 » ou « 7 × ? = 56 », la table à l'envers qui donne chaque
+  chiffre du quotient.
 
 ## Annexe D (0.47) — Les seuils et leur statut
 

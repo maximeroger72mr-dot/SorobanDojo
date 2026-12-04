@@ -23,6 +23,7 @@
  *        pour repérer les plateaux.
  */
 
+import { palierMigre, PALIERS_DICTEE, PALIERS_DICTEE_SOROBAN, PALIERS_DICTEE_051, PALIERS_DICTEE_SOROBAN_051 } from './dicteeAnzan.js';
 import { nouvelleCarte, reviser, estDue, ajouterJours, INTERVALLES, controleDu, apresControle } from './revision.js';
 import { ajouterColonne, resumerColonne } from './coutGestes.js';
 import { evaluer, ajouterEssai, ajouterSemaine, poidsEquilibre, NIVEAUX, appliquerEchelle, detteEffective } from './maitrise.js';
@@ -166,7 +167,7 @@ export function reparer(lu) {
 }
 
 /** Complète des données lues avec les champs par défaut. */
-const completer = (lu) => dedoublerVerifications(retimerDirects(corrigerDirects(rattraperLecons({ ...vide(), ...lu, reglages: { ...vide().reglages, ...lu.reglages } }))));
+const completer = (lu) => migrerPaliersDictee(dedoublerVerifications(retimerDirects(corrigerDirects(rattraperLecons({ ...vide(), ...lu, reglages: { ...vide().reglages, ...lu.reglages } })))));
 
 /**
  * 0.46 (une fois) : le temps des gestes directs était celui de toutes leurs colonnes, ralenties par
@@ -218,6 +219,19 @@ export function retimerDirects(d) {
  * la relecture » encore actif après la fin du chrono) : bilans identiques et deux séances « minaoshi » du
  * même jour au même score. On garde le premier de chaque.
  */
+/**
+ * 0.52 : les paliers de dictée ont été redécoupés (jamais plus de nombres et plus vite d'un même pas) ;
+ * le palier gardé est ramené à son équivalent, une fois.
+ */
+export function migrerPaliersDictee(d) {
+  if ((d.correctifs ?? []).includes('dictee-0.52')) return d;
+  const r = d.reglages ?? {};
+  if (Number.isInteger(r.palierDictee)) r.palierDictee = palierMigre(PALIERS_DICTEE_051[r.palierDictee], PALIERS_DICTEE);
+  if (Number.isInteger(r.palierDicteeSoroban)) r.palierDicteeSoroban = palierMigre(PALIERS_DICTEE_SOROBAN_051[r.palierDicteeSoroban], PALIERS_DICTEE_SOROBAN);
+  d.correctifs = [...(d.correctifs ?? []), 'dictee-0.52'];
+  return d;
+}
+
 export function dedoublerVerifications(d) {
   if ((d.correctifs ?? []).includes('verif-0.50')) return d;
   const vus = new Set();

@@ -7,9 +7,9 @@ import { dicteeApresReponse, reglagesApresDescente, palierFinSerie, PALIERS_DICT
 test('0.51 : dictée : chaque erreur ralentit la suivante, deux de suite font redescendre d\'un palier', () => {
   let e = { debit: 1, pause: 0.6, fautes: 0 };
   e = dicteeApresReponse(e, false);
-  assert.deepEqual(e, { debit: 0.9, pause: 0.9, fautes: 1, descendre: false });
+  assert.deepEqual(e, { debit: 0.9, pause: 0.9, fautes: 1, suite: 0, descendre: false });
   const juste = dicteeApresReponse(e, true);
-  assert.deepEqual(juste, { debit: 0.9, pause: 0.9, fautes: 0, descendre: false }, 'une réponse juste ne réaccélère pas');
+  assert.deepEqual(juste, { debit: 0.9, pause: 0.9, fautes: 0, suite: 1, descendre: false }, 'une réponse juste ne réaccélère pas');
   e = dicteeApresReponse(e, false);
   assert.equal(e.descendre, true);
   assert.equal(e.fautes, 0, 'le compte repart après la descente');
@@ -31,7 +31,7 @@ test('0.51 : dictée sur soroban : un palier à 7 nombres entre 5 et 10, jamais 
     if (a.chiffres !== b.chiffres) continue;
     assert.ok(b.nombres - a.nombres <= 3, `palier ${i} : ${a.nombres} → ${b.nombres} nombres`);
   }
-  assert.deepEqual(paliersSoroban(2).filter((p) => p.chiffres === 2).map((p) => p.nombres), [5, 5, 7, 10]);
+  assert.deepEqual(paliersSoroban(2).filter((p) => p.chiffres === 2).map((p) => p.nombres), [5, 5, 7, 10, 10]);
 });
 
 test('0.51 : sprints et blocs : moins forcés après deux échecs de suite', () => {

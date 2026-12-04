@@ -39,13 +39,14 @@ test('arrondi : au millième ou à l\'unité, demi au-dessus, retenue comprise',
   assert.ok(retenues > 30, `retenues : ${retenues}`);
 });
 
-test('lecture éclair : nombres de la bonne longueur ; la durée baisse après deux réussites, remonte après une erreur', () => {
+test('lecture éclair : nombres de la bonne longueur ; la durée baisse après trois réussites (0.52), remonte après une erreur', () => {
   for (const c of [3, 5, 8, 10]) for (let i = 0; i < 50; i++) assert.equal(String(tirerGrandNombre(c)).length, c);
   const d = dureeEclairDepart(8);
   assert.equal(dureeEclairSuivante(d, 8, true, 1), d);
-  assert.ok(dureeEclairSuivante(d, 8, true, 2) < d);
+  assert.equal(dureeEclairSuivante(d, 8, true, 2), d);
+  assert.ok(dureeEclairSuivante(d, 8, true, 3) < d);
   assert.ok(dureeEclairSuivante(d, 8, false, 0) > d);
-  assert.equal(dureeEclairSuivante(dureeEclairMin(8), 8, true, 2), dureeEclairMin(8));
+  assert.equal(dureeEclairSuivante(dureeEclairMin(8), 8, true, 3), dureeEclairMin(8));
 });
 
 test('rattraper un quotient trop grand : rien n\'est effacé, le soroban finit juste', () => {

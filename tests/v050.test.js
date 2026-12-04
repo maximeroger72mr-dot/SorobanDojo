@@ -22,7 +22,7 @@ test('0.50 : lecture éclair progressive (3 chiffres, 2 s ; recul après 2 erreu
   let e = d.lecture;
   for (let i = 0; i < 3; i++) e = apresLecture(e, true);
   assert.equal(e.chiffres, 3, 'pas de chiffre de plus tant que l\'affichage dépasse 1,2 s');
-  for (let i = 0; i < 2; i++) e = apresLecture(e, true);
+  for (let i = 0; i < 5; i++) e = apresLecture(e, true);
   assert.equal(e.chiffres, 4, '3 justes de suite à 1,2 s au plus : un chiffre de plus');
   e = apresLecture(apresLecture(e, false), false);
   assert.equal(e.chiffres, 3, 'deux erreurs de suite : un chiffre de moins');

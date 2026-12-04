@@ -774,3 +774,6 @@ body.concentration .bandeau .jauge { flex: 1 1 200px; }
 .feuille-verif .jugement { gap: 6px; margin-top: 6px; align-items: center; }
 .btn.petit { padding: 4px 10px; font-size: 0.85rem; min-height: 0; }
 .feuille-verif .jugement .btn.actif { background: var(--texte); color: var(--fond); }
+
+/* 0.52 : décimales manquantes, invisibles, pour aligner les colonnes sur la virgule. */
+.decimales-vides { visibility: hidden; }

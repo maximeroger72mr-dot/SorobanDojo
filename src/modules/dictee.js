@@ -118,6 +118,8 @@ export default {
     majPalier();
     // Réglages de la série en cours : ceux de l'écran, ou ceux du palier en dictée anzan.
     let r = { ...reglages };
+    // Débit et pause du palier (ou des réglages libres) : ce que la voix retrouve après deux justes de suite.
+    const baseSerie = () => (r.support !== 'soroban' ? paliers()[palier()] : reglages);
     const reglagesSerie = () => (reglages.support !== 'soroban' ? { ...reglages, ...paliers()[palier()], questions: DICTEES_PAR_SERIE } : { ...reglages });
 
     async function lire(reecoute = false) {
@@ -153,7 +155,7 @@ export default {
 
     async function action() {
       if (etat === 'repos' || etat === 'fin') {
-        serie = { index: 0, justes: 0, dureeMs: 0, fautes: 0, descendu: false, enregistree: false };
+        serie = { index: 0, justes: 0, dureeMs: 0, fautes: 0, suite: 0, descendu: false, enregistree: false };
         r = reglagesSerie();
         remplir(progres);
         ex = colonneADicter(r);
@@ -172,10 +174,14 @@ export default {
         indicateur.textContent = formaterNombre(ex.resultat);
         retour.className = `retour ${juste ? 'ok' : 'erreur'}`;
         // 0.51 : une erreur ralentit la suite ; deux de suite font redescendre d'un palier, tout de suite.
-        const a = dicteeApresReponse({ debit: r.debit, pause: r.pause, fautes: serie.fautes }, juste);
+        const base = baseSerie();
+        const ralentieAvant = r.debit !== base.debit || r.pause !== base.pause;
+        const a = dicteeApresReponse({ debit: r.debit, pause: r.pause, fautes: serie.fautes, suite: serie.suite }, juste, base);
         Object.assign(r, { debit: a.debit, pause: a.pause });
         serie.fautes = a.fautes;
+        serie.suite = a.suite;
         let allege = null;
+        if (juste && ralentieAvant && r.debit === base.debit && r.pause === base.pause && serie.index < r.questions) allege = 'Deux justes de suite : la voix reprend le débit du palier.';
         if (!juste) {
           if (a.descendre && r.support !== 'soroban' && palier() > 0) {
             const p = palier() - 1;
@@ -200,11 +206,13 @@ export default {
         await enregistrerSession({ module: 'dictee', mode: tete ? 'anzan' : 'yomiage', reglages: { ...r }, total: serie.index, justes: serie.justes, dureeMs: serie.dureeMs });
         if (r.support !== 'soroban') {
           const avant = palier();
-          const apres = palierFinSerie(avant, serie.justes, serie.index, paliers().length, serie.descendu);
+          const b = baseSerie();
+          const ralentie = r.debit !== b.debit || r.pause !== b.pause;
+          const apres = palierFinSerie(avant, serie.justes, serie.index, paliers().length, serie.descendu, ralentie);
           if (apres !== avant) await modifierReglages({ [clePalier()]: apres });
           indicateur.textContent = `${serie.justes} / ${serie.index}`;
           retour.className = 'retour';
-          remplir(retour, apres > avant ? `Palier ${apres + 1} atteint : ${libellePalier(apres, paliers())}.` : apres < avant ? `On redescend au palier ${apres + 1} : ${libellePalier(apres, paliers())}.` : serie.descendu ? `Vous êtes redescendu au palier ${avant + 1} pendant la série : on le garde, pour reprendre confiance.` : `On reste au palier ${avant + 1} : il faut 4 justes sur ${DICTEES_PAR_SERIE} pour monter.`);
+          remplir(retour, apres > avant ? `Palier ${apres + 1} atteint : ${libellePalier(apres, paliers())}.` : apres < avant ? `On redescend au palier ${apres + 1} : ${libellePalier(apres, paliers())}.` : serie.descendu ? `Vous êtes redescendu au palier ${avant + 1} pendant la série : on le garde, pour reprendre confiance.` : ralentie && serie.justes >= 4 ? `On reste au palier ${avant + 1} : la série a fini avec la voix ralentie. Finissez au débit du palier (deux justes de suite le rétablissent) pour monter.` : `On reste au palier ${avant + 1} : il faut 4 justes sur ${DICTEES_PAR_SERIE} pour monter.`);
           majPalier();
           majBouton('Nouvelle série');
           return;

@@ -112,7 +112,7 @@ export default {
             h('button', { class: 'btn principal', onclick: () => lancerMarathon() }, 'Partir'))),
         voir === 'marathon' ? null : h('div', { class: 'carte' },
           h('h2', { style: 'margin-top:0' }, 'Le lièvre (rythme imposé)'),
-          h('p', {}, 'La ligne en cours est surlignée, la suivante est déjà visible : lisez-la pendant que vos doigts posent la ligne en cours. Le surligneur descend tout seul et la ligne passée disparaît. 3 colonnes justes d\'affilée : le lièvre accélère de 10 %. La course continue tant que vous tenez : elle s\'arrête à la 2e erreur, ou quand vous le décidez. Votre cadence est gardée pour chaque réglage : la fois suivante, vous repartez de là.'),
+          h('p', {}, 'La ligne en cours est surlignée, la suivante est déjà visible : lisez-la pendant que vos doigts posent la ligne en cours. Le surligneur descend tout seul et la ligne passée disparaît. 3 colonnes justes d\'affilée : le lièvre accélère de 5 % ; une erreur, il ralentit de 10 %. La course continue tant que vous tenez : elle s\'arrête à la 2e erreur, ou quand vous le décidez. Votre cadence est gardée pour chaque réglage : la fois suivante, vous repartez de là.'),
           h('div', { class: 'reglages' },
             select(l, 'cible', optionsCibles()),
             select(l, 'chiffres', CHIFFRES_RYTHME, Number),

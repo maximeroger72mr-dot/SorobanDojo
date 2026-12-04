@@ -269,6 +269,7 @@ export function diagnostiquer(ex, reponse) {
   if (ex.decimales || ex.virgules) return diagnostiquerDecimal(ex, reponse);
   if (ex.type === 'mul') return diagnostiquerMultiplication(ex, reponse);
   if (ex.type === 'div') return diagnostiquerDivision(ex, reponse);
+  if (!ex.lignes) return []; // placement, etc. : expliqué par son propre écran
   return diagnostiquerColonne(ex, reponse);
 }
 
@@ -281,7 +282,16 @@ export function diagnostiquer(ex, reponse) {
  * @returns {{ ligne:number, motifs:string[], raison:string } | null}
  */
 export function localiserErreur(ex, reponse) {
-  if (ex.type !== 'addsub' || ex.negatif) return null;
+  if (ex.type !== 'addsub' || ex.negatif || !Number.isFinite(reponse)) return null;
+  // 0.52 (audit des exercices 0.51) : une colonne décimale se localise sur ses lignes entières
+  // (`echelles` : la ligne sans la virgule, toutes au même nombre de décimales) ; avant, la moindre
+  // réponse fausse levait « Entier naturel attendu » et figeait l'exercice (pd-1, ticket, planche).
+  if (ex.decimales) {
+    const k = 10 ** ex.decimales;
+    if (!ex.echelles || ex.echelles.length !== ex.lignes.length) return null;
+    const entiere = { ...ex, decimales: 0, echelles: undefined, lignes: ex.lignes.map((l, i) => ({ ...l, n: ex.echelles[i] })), resultat: Math.round(ex.resultat * k) };
+    return localiserErreur(entiere, Math.round(reponse * k));
+  }
   const u = unSeulChiffre(reponse - ex.resultat);
   const occ = occurrencesColonne(ex.lignes);
   const candidats = [];

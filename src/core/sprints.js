@@ -31,6 +31,20 @@ export function tirerReste(precedent = null) {
   }
 }
 
+/**
+ * 0.52 (audit des exercices 0.51) : division réflexe, la table à l'envers. « 56 ÷ 7 » ou « 7 × ? = 56 » :
+ * c'est le chiffre du quotient, cherché à chaque étape d'une division au soroban.
+ */
+export function tirerDivisionReflexe(precedent = null) {
+  for (;;) {
+    const b = entier(2, 9);
+    const q = entier(2, 9);
+    if (precedent && precedent.b === b && precedent.q === q) continue;
+    const trou = alea() < 0.35;
+    return { b, q, produit: b * q, texte: trou ? `${b} × ? = ${b * q}` : `${b * q} ÷ ${b}`, attendu: q, correction: `${b} × ${q} = ${b * q}` };
+  }
+}
+
 /** La réponse tapée (« 74 », « 7 4 », « 7r4 », « 7 reste 4 ») vaut-elle quotient puis reste ? */
 export const resteJuste = (q, texte) => String(texte).replace(/\D/g, '') === q.attendu;
 
@@ -103,8 +117,8 @@ export const tranches = (chiffres) => Math.ceil(chiffres / 3);
 /** Durée d'affichage de départ (secondes) : 0,9 s par tranche. */
 export const dureeEclairDepart = (chiffres) => Math.round(90 * tranches(chiffres)) / 100;
 export const dureeEclairMin = (chiffres) => Math.round(25 * tranches(chiffres)) / 100;
-/** Durée suivante : −10 % après deux réussites de suite, +20 % après une erreur. */
+/** Durée suivante : −10 % après trois réussites de suite (deux avant la 0.52 : équilibre vers 78 %, désormais 84 %), +20 % après une erreur. */
 export function dureeEclairSuivante(duree, chiffres, juste, serie) {
-  const d = juste ? (serie > 0 && serie % 2 === 0 ? duree * 0.9 : duree) : duree * 1.2;
+  const d = juste ? (serie > 0 && serie % 3 === 0 ? duree * 0.9 : duree) : duree * 1.2;
   return Math.round(Math.min(dureeEclairDepart(chiffres) * 1.5, Math.max(dureeEclairMin(chiffres), d)) * 100) / 100;
 }

@@ -3,7 +3,7 @@
  * Tout se fait sur son soroban ; seul le chronomètre compte (voir ui/drill.js).
  */
 
-import { catalogueDrills, drillRepetition, drillPerso, CLASSEMENT, VALIDATIONS_DRILL, tempsClassement, classement, chiffresDrill, tempsPlausible, tempsJustesDrill } from '../core/drills.js';
+import { catalogueDrills, drillRepetition, drillPerso, CLASSEMENT, VALIDATIONS_DRILL, validationsDrill, CHIFFRES_UNE_VALIDATION, tempsClassement, classement, chiffresDrill, tempsPlausible, tempsJustesDrill } from '../core/drills.js';
 import { enregistrerSession, proposerRecord, proposerMeilleurScore, progression, etatDrill, noterDrill, supprimerRecord } from '../core/progression.js';
 import { drillOuvert, prerequisDrill, drillValide, estValide } from '../core/parcours.js';
 import { SOUS_PALIERS } from '../core/curriculum.js';
@@ -97,7 +97,7 @@ export default {
       const drills = catalogueDrills();
       const groupes = [...new Set(drills.map((d) => d.groupe))];
       el.append(h('h1', {}, 'Drills de gestes'),
-        h('p', { class: 'discret' }, `Des suites classiques à faire sur votre soroban, chronométrées. Elles se suivent du plus simple au plus long : un drill est validé après ${VALIDATIONS_DRILL} passages justes sous le temps bronze, et ouvre le suivant. Revenez-y ensuite pour décrocher l'argent, l'or et le platine.`));
+        h('p', { class: 'discret' }, `Des suites classiques à faire sur votre soroban, chronométrées. Elles se suivent du plus simple au plus long : un drill est validé après ${VALIDATIONS_DRILL} passages justes sous le temps bronze (un seul au-delà de ${CHIFFRES_UNE_VALIDATION} chiffres), et ouvre le suivant. Les drills des grands amis s'ouvrent dès la leçon des grands amis ; les défis sont facultatifs. Revenez-y ensuite pour décrocher l'argent, l'or et le platine.`));
       const prog = progression();
       for (const g of groupes.filter((x) => x !== 'Même nombre répété')) {
         el.append(h('h2', {}, g), h('div', { class: 'liste-paliers' }, drills.filter((d) => d.groupe === g).map((d) => {
@@ -106,7 +106,7 @@ export default {
           const rec = record(d.id);
           const cl = rec ? classement(d, rec.dureeMs) : null;
           const pre = prerequisDrill(prog, d);
-          const chaine = drills.filter((x) => !x.entree);
+          const chaine = drills.filter((x) => !x.entree && !x.defi);
           const precedent = chaine[chaine.indexOf(d) - 1];
           let statut;
           if (!ouvert) {
@@ -114,7 +114,7 @@ export default {
               : pre.familles.length ? `demande : ${pre.familles.map((f) => NOMS_FAMILLES[f]).join(', ')}` : `après « ${precedent?.titre} »`;
           }
           else if (valide) statut = `validé${rec ? ` · record ${formaterDuree(rec.dureeMs)}` : ''}`;
-          else statut = `à valider : ${etatDrill(d.id).validations} / ${VALIDATIONS_DRILL} sous ${formaterDuree(tempsClassement(d, 'bronze'))}`;
+          else statut = `${d.defi ? 'défi : ' : 'à valider : '}${etatDrill(d.id).validations} / ${validationsDrill(d)} sous ${formaterDuree(tempsClassement(d, 'bronze'))}`;
           return h('button', { class: `ligne-palier${valide ? ' valide' : ''}`, disabled: !ouvert, onclick: () => changer(() => ecran(d)) },
             h('span', { class: `icone etat-${valide ? 'fait' : ouvert ? 'ouvert' : 'ferme'}` }, valide ? '✓' : ouvert ? '○' : '·'), h('span', { class: 'titre' }, d.titre),
             cl ? badgeClassement(cl.id, cl.nom) : null,
@@ -161,7 +161,7 @@ export default {
         h('h1', {}, d.titre), h('p', {}, d.description),
         h('p', { class: 'classement-objectifs' }, CLASSEMENT.map((c) => badgeClassement(c.id, `${c.nom} ≤ ${formaterDuree(tempsClassement(d, c.id))}`)),
           d.perso ? h('span', { class: 'discret' }, o.tousLes ? ` · sous-total affiché toutes les ${o.tousLes} lignes` : '')
-            : h('span', { class: 'discret' }, ` · validation : ${VALIDATIONS_DRILL} passages justes sous le temps bronze (${Math.min(etatDrill(d.id).validations, VALIDATIONS_DRILL)} / ${VALIDATIONS_DRILL})`)),
+            : h('span', { class: 'discret' }, ` · validation : ${validationsDrill(d) > 1 ? `${validationsDrill(d)} passages justes` : 'un passage juste'} sous le temps bronze (${Math.min(etatDrill(d.id).validations, validationsDrill(d))} / ${validationsDrill(d)})`)),
         !d.perso && record(d.id) ? h('p', { class: 'discret' }, `Record : ${formaterDuree(record(d.id).dureeMs)}. `,
           h('button', { class: 'lien', onclick: async () => { if (confirm('Supprimer ce record ? Le prochain passage juste deviendra votre record.')) { await supprimerRecord(`drill-${d.id}`); changer(() => ecran(d, o)); } } }, 'Supprimer ce record')) : null);
       const drill = creerDrill(el, d, {
@@ -197,8 +197,8 @@ export default {
           const suivant = CLASSEMENT[CLASSEMENT.findIndex((c) => c.id === cl?.id) + 1];
           const message = !juste ? 'Résultat faux : ce passage ne compte pas. Reprenez lentement, avec les points de contrôle.'
             : !cl ? `Juste, mais au-dessus du temps bronze (${formaterDuree(tempsClassement(d, 'bronze'))}) : encore un peu de rythme.`
-              : !avant && n >= VALIDATIONS_DRILL ? `${cl.nom} ! Drill validé : le suivant est ouvert.`
-                : !avant ? `${cl.nom} ! Passage validé (${n} / ${VALIDATIONS_DRILL}).`
+              : !avant && n >= validationsDrill(d) ? `${cl.nom} ! Drill validé${d.defi ? '' : ' : le suivant est ouvert'}.`
+                : !avant ? `${cl.nom} ! Passage validé (${n} / ${validationsDrill(d)}).`
                   : `${cl.nom}.${suivant ? ` Prochain objectif : ${suivant.nom.toLowerCase()} en ${formaterDuree(tempsClassement(d, suivant.id))}.` : ' Le meilleur classement !'}`;
           return h('div', { class: 'ligne', style: 'margin-top:8px' },
             cl ? badgeClassement(cl.id, cl.nom) : null,

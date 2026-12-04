@@ -75,10 +75,23 @@ export function rendreEnonce(ex, o = {}) {
     ex.lignes.map((l, i) => h('tr', { class: `${o.surLigne ? 'cliquable' : ''}${o.surligne === i ? ' ligne-probable' : ''}`, onclick: o.surLigne ? () => o.surLigne(i) : null },
       o.numeros ? h('td', { class: 'num' }, i + 1) : null,
       h('td', { class: 'signe' }, i === 0 ? '' : signe(l.op)),
-      h('td', { class: 'nombre' }, formaterNombre(l.n)),
+      h('td', { class: 'nombre' }, nombreAligne(l.n, ex.decimales)),
       st ? h('td', { class: 'sous-total' }, `= ${formaterNombre(st[i])}`) : null,
       rappel(l, i),
       o.surLigne ? h('td', { class: 'jouer' }, '▶') : null)));
+}
+
+/**
+ * 0.52 : un nombre d'une colonne décimale, aligné sur la VIRGULE (les colonnes sont alignées à droite :
+ * on complète, en invisible, les décimales qui manquent ; 3 955 devient « 3 955,00 » dont « ,00 » ne
+ * se voit pas). Avant, l'unité de 3 955 tombait sous le dixième de 28,1.
+ */
+export function nombreAligne(n, decimales = 0) {
+  const s = formaterNombre(n);
+  if (!decimales) return s;
+  const v = s.indexOf(',');
+  const manque = v < 0 ? `,${'0'.repeat(decimales)}` : '0'.repeat(Math.max(0, decimales - (s.length - v - 1)));
+  return manque ? [s, h('span', { class: 'decimales-vides', 'aria-hidden': 'true' }, manque)] : s;
 }
 
 /** Texte court d'un exercice (pour les listes et le bilan). */

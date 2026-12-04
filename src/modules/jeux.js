@@ -13,8 +13,9 @@
 import { analyserOperation, genererColonneVariee, creerMemoire, sousTotaux } from '../core/generateur.js';
 import { proposerResultat, calculUnites, chiffreUnites, estimation } from '../core/controles.js';
 import { analyserMotif, famille } from '../core/motifs.js';
-import { famillesApprises, motifsAppris, chiffresAppris } from '../core/parcours.js';
-import { tirerReste, resteJuste, tirerComplement, complementJuste, tirerArrondi, arrondiJuste, tirerGrandNombre, dureeEclairDepart, dureeEclairSuivante } from '../core/sprints.js';
+import { famillesApprises, motifsAppris, chiffresAppris, estValide } from '../core/parcours.js';
+import { SOUS_PALIERS } from '../core/curriculum.js';
+import { tirerReste, resteJuste, tirerDivisionReflexe, tirerComplement, complementJuste, tirerArrondi, arrondiJuste, tirerGrandNombre, dureeEclairDepart, dureeEclairSuivante } from '../core/sprints.js';
 import { progression, enregistrerSession, proposerMeilleurScore, noterReponse, modifierReglages } from '../core/progression.js';
 import { lireReponse } from '../core/nombres.js';
 import { Soroban } from '../core/soroban.js';
@@ -33,6 +34,7 @@ export const JEUX = [
   { id: 'survie', titre: 'Survie anzan', description: 'De tête : la chaîne s\'allonge d\'un nombre à chaque réussite, jusqu\'à l\'erreur.' },
   { id: 'chasse', titre: 'Chasse à l\'erreur', description: 'Un sous-total faux est caché dans la colonne : trouvez la ligne, soroban en main.' },
   { id: 'reste', titre: 'Division avec reste', description: '53 ÷ 7 : combien de fois, et combien il reste ? Le réflexe à avoir avant de diviser. 60 secondes.' },
+  { id: 'divreflexe', titre: 'Division réflexe', description: '56 ÷ 7, ou 7 × ? = 56 : la table à l\'envers, celle qui donne chaque chiffre du quotient. 60 secondes.' },
   { id: 'eclair', titre: 'Lecture éclair', description: 'Un grand nombre s\'affiche un instant : posez-le sur votre soroban, puis tapez-le. La lecture par tranches de 3 chiffres.' },
   { id: 'arrondi', titre: 'Arrondi éclair', description: 'Un nombre avec une décimale de trop : arrondissez au millième ou à l\'unité, sans vous tromper de rang. 60 secondes.' },
   { id: 'verif', titre: 'Juste ou faux ? (見直し)', description: 'Une colonne et un résultat : juste ou faux, SANS refaire le calcul, par les unités et l\'ordre de grandeur. 60 secondes.' },
@@ -40,14 +42,21 @@ export const JEUX = [
 ];
 
 /** Meilleur score d'un jeu (texte court), pour les cartes et l'accueil. */
+let survieChiffres = 1;
+
 export function recordJeu(id) {
   const r = progression().records;
   if (id === 'geste') return r['jeu-geste'] ? `record ${r['jeu-geste'].points} gestes` : null;
   if (id === 'complement') return ['5', '10', '100'].filter((m) => r[`jeu-complement-${m}`]).map((m) => `à ${m} : ${r[`jeu-complement-${m}`].points}`).join(' · ') || null;
-  if (id === 'survie') return r['jeu-survie'] ? `record ${r['jeu-survie'].points} nombres` : null;
+  if (id === 'survie') {
+    // 0.52 : un record par réglage (chiffres, durée) ; l'ancien record unique était à 1 chiffre.
+    const recs = Object.entries(r).filter(([k]) => k.startsWith('jeu-survie-')).map(([k, v]) => { const [, c, d] = k.match(/^jeu-survie-(\d+)c-(.+)$/) ?? []; return c ? `${c} chiffre${c > 1 ? 's' : ''} à ${Number(d).toLocaleString('fr-FR')} s : ${v.points}` : null; }).filter(Boolean);
+    if (r['jeu-survie'] && !r[`jeu-survie-1c-${r['jeu-survie'].duree}`]) recs.unshift(`1 chiffre${r['jeu-survie'].duree ? ` à ${Number(r['jeu-survie'].duree).toLocaleString('fr-FR')} s` : ''} : ${r['jeu-survie'].points}`);
+    return recs.length ? `Records (nombres enchaînés) : ${recs.join(' · ')}` : null;
+  }
   if (id === 'verif') return r['jeu-verif'] ? `record ${r['jeu-verif'].points} points` : null;
   if (id === 'chasse') return r['jeu-chasse'] ? `record ${r['jeu-chasse'].points} / 10` : null;
-  if (id === 'reste' || id === 'arrondi') return r[`jeu-${id}`] ? `record ${r[`jeu-${id}`].points} points` : null;
+  if (id === 'reste' || id === 'arrondi' || id === 'divreflexe') return r[`jeu-${id}`] ? `record ${r[`jeu-${id}`].points} points` : null;
   if (id === 'negatif') return [2, 4, 8].filter((c) => r[`jeu-negatif-${c}`]).map((c) => `${c} tiges : ${r[`jeu-negatif-${c}`].points}`).join(' · ') || null;
   if (id === 'eclair') { const d = progression().reglages?.eclair ?? {}; return Object.keys(d).sort((a, b) => a - b).map((c) => `${c} chiffres : ${d[c].toLocaleString('fr-FR')} s`).join(' · ') || null; }
   return null;
@@ -72,7 +81,7 @@ export default {
       el.append(h('h1', {}, 'Jeux'),
         h('p', { class: 'discret' }, 'Des jeux courts, qui entraînent chacun une compétence précise du soroban. Uniquement avec les gestes que vous avez appris.'),
         // « Le bon geste » n'a de sens qu'avec au moins deux gestes à choisir (petits amis appris).
-        h('div', { class: 'cartes' }, JEUX.filter((j) => j.id !== 'survie' && (j.id !== 'geste' || famillesApprises(progression()).has('petit') || progression().reglages?.decouverte)).map((j) => h('button', { class: 'carte-hub', onclick: () => changer({ geste, complement, survie, chasse, reste, eclair, arrondi, negatif, verif }[j.id]) },
+        h('div', { class: 'cartes' }, JEUX.filter((j) => j.id !== 'survie' && (j.id !== 'geste' || famillesApprises(progression()).has('petit') || progression().reglages?.decouverte)).map((j) => h('button', { class: 'carte-hub', onclick: () => changer({ geste, complement, survie, chasse, reste, divreflexe, eclair, arrondi, negatif, verif }[j.id]) },
           h('strong', {}, j.titre), h('span', {}, j.description), recordJeu(j.id) ? h('span', { class: 'carte-info' }, recordJeu(j.id)) : null))));
       return null;
     }
@@ -319,6 +328,18 @@ export default {
       });
     }
 
+    // 0.52 : division réflexe (table à l'envers).
+    function divreflexe() {
+      return sprint({
+        cle: 'divreflexe', titre: 'Division réflexe', retourVers: accueil, titreRetour: 'Jeux', rejouer: divreflexe, aide: 'quotient',
+        consigne: 'Le chiffre du quotient, sans soroban : 56 ÷ 7 → 8 ; 7 × ? = 56 → 8. C\'est la question qu\'on se pose à chaque chiffre d\'une division : la table de multiplication à l\'envers.',
+        tirer: (prec) => tirerDivisionReflexe(prec),
+        rendre: (q) => q.texte,
+        juste: (q, texte) => { const r = lireReponse(texte); return r === null ? null : r === q.attendu; },
+        correction: (q) => q.correction,
+      });
+    }
+
     // Arrondi : au millième ou à l'unité.
     function arrondi() {
       return sprint({
@@ -438,13 +459,18 @@ export default {
 
     // ------------------------------------------------------------ survie anzan
     function survie() {
-      const choix = h('div', { class: 'ligne' }, [2.5, 2, 1.5, 1].map((d) => h('button', { class: d === 2 ? 'btn principal' : 'btn', onclick: () => changer(() => chaine(d)) }, `${d.toLocaleString('fr-FR')} s par nombre`)));
+      // 0.52 : 1, 2 ou 3 chiffres, jusqu'au nombre de chiffres des leçons d'anzan validées.
+      const max = progression().reglages?.decouverte ? 3 : Math.max(1, ...SOUS_PALIERS.filter((sp) => sp.type === 'anzan' && estValide(progression(), sp.id)).map((sp) => sp.chiffres ?? 1));
+      let chiffres = Math.min(max, survieChiffres);
+      const selCh = h('select', { onchange: (e) => { chiffres = Number(e.target.value); survieChiffres = chiffres; } }, [1, 2, 3].map((c) => h('option', { value: c, disabled: c > max }, `${c} chiffre${c > 1 ? 's' : ''}${c > max ? ' (après une leçon d\'anzan à ' + c + ' chiffres)' : ''}`)));
+      selCh.value = String(chiffres);
+      const choix = h('div', { class: 'ligne' }, selCh, [2.5, 2, 1.5, 1].map((d) => h('button', { class: d === 2 ? 'btn principal' : 'btn', onclick: () => changer(() => chaine(d, chiffres)) }, `${d.toLocaleString('fr-FR')} s par nombre`)));
       el.append(retour(), h('h1', {}, 'Survie anzan'),
-        h('p', { class: 'discret' }, 'De tête, sans soroban (doigts dans l\'air). On commence à 2 nombres à 1 chiffre ; chaque réussite en ajoute un. La première erreur arrête la partie : votre score est la plus longue chaîne réussie.'),
+        h('p', { class: 'discret' }, 'De tête, sans soroban (doigts dans l\'air). On commence à 2 nombres ; chaque réussite en ajoute un. La première erreur arrête la partie : votre score est la plus longue chaîne réussie. Un record par réglage.'),
         choix, h('p', { class: 'discret' }, recordJeu('survie') ?? 'Pas encore de record.'));
       return null;
     }
-    function chaine(duree) {
+    function chaine(duree, chiffres = 1) {
       const appris = motifsAppris(progression());
       const amis = [...appris].filter((c) => !c.endsWith(':direct'));
       const memoire = creerMemoire(4);
@@ -453,7 +479,7 @@ export default {
       let perdu = false;
       el.append(h('button', { class: 'lien', onclick: () => changer(survie) }, '← Survie anzan'), h('h1', {}, 'Survie anzan'));
       const serie = creerSerie(el, {
-        generer: () => ({ ...genererColonneVariee({ chiffres: 1, lignes: longueur, autorises: appris, cibles: amis.length ? amis : famille('direct'), premierCourt: true }, memoire), motifs: undefined, flash: { duree, image: 0 } }),
+        generer: () => ({ ...genererColonneVariee({ chiffres, lignes: longueur, autorises: appris, cibles: amis.length ? amis : famille('direct'), premierCourt: chiffres === 1 }, memoire), motifs: undefined, flash: { duree, image: 0 } }),
         nombre: Infinity,
         defi: true,
         compteur: () => `chaîne de ${longueur} nombres`,
@@ -461,9 +487,10 @@ export default {
         surExercice: (res) => { if (res.juste) { meilleure = longueur; longueur += 1; } else perdu = true; },
         surFin: async (b) => {
           serie.detruire();
-          await enregistrerSession({ module: 'jeux', mode: 'survie', reglages: { duree }, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
-          const record = await proposerMeilleurScore('jeu-survie', meilleure, { duree });
-          el.append(bilan(`${meilleure} nombres`, [`Plus longue chaîne réussie à ${duree.toLocaleString('fr-FR')} s par nombre.`, record ? 'Nouveau record !' : recordJeu('survie')], () => chaine(duree)), listeErreurs(b.resultats) ?? '');
+          await enregistrerSession({ module: 'jeux', mode: 'survie', reglages: { duree, chiffres }, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
+          const ancien = chiffres === 1 && progression().records['jeu-survie']?.duree === duree ? progression().records['jeu-survie'].points : 0;
+          const record = meilleure > ancien && await proposerMeilleurScore(`jeu-survie-${chiffres}c-${duree}`, meilleure, { duree, chiffres });
+          el.append(bilan(`${meilleure} nombres`, [`Plus longue chaîne réussie à ${duree.toLocaleString('fr-FR')} s par nombre, ${chiffres} chiffre${chiffres > 1 ? 's' : ''}.`, record ? 'Nouveau record !' : recordJeu('survie')], () => chaine(duree, chiffres)), listeErreurs(b.resultats) ?? '');
         },
       });
       return () => serie.detruire();

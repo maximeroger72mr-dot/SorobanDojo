@@ -190,6 +190,12 @@ export function tigesFausses(lu, attendu) {
 }
 
 export const VALIDATIONS_DRILL = 2;
+/**
+ * 0.52 (audit des exercices 0.51) : au-delà de 150 chiffres, UN passage juste sous le bronze suffit (deux
+ * passages sans faute d'un drill de 160 à 190 chiffres, c'était la moitié des essais ratés pour rien).
+ */
+export const CHIFFRES_UNE_VALIDATION = 150;
+export const validationsDrill = (d) => (d && chiffresDrill(d) > CHIFFRES_UNE_VALIDATION ? 1 : VALIDATIONS_DRILL);
 export const tempsClassement = (d, id) => Math.round(CLASSEMENT.find((c) => c.id === id).s * poidsDrill(d)) * 1000;
 /** Meilleur classement obtenu pour un temps (null : plus lent que bronze). */
 export function classement(d, dureeMs) {
@@ -281,19 +287,23 @@ export function catalogueDrills() {
       `Ajouter ${neuf(a).toLocaleString('fr-FR')}, retirer ${neuf(b).toLocaleString('fr-FR')}, et ainsi de suite jusqu'au bout, puis le chemin inverse jusqu'à 0. Les petits amis tombent sans arrêt.`,
       operationsPendule(a, b)));
   }
-  liste.push(drill('tour-petits', 'Le tour des petits amis (pendules 4/3, 3/2, 2/1)', avant,
-    'Le grand drill avant les grands amis : les trois pendules à la suite, les 8 petits amis, retour à 0.',
-    [...operationsPendule(4, 3), ...operationsPendule(3, 2), ...operationsPendule(2, 1)]));
+  // 0.52 : le tour (621 chiffres, plus de 12 minutes au bronze) devient un DÉFI facultatif : il ne ferme
+  // plus la suite des drills (ses trois pendules, eux, restent dans la chaîne).
+  liste.push({ ...drill('tour-petits', 'Défi : le tour des petits amis (pendules 4/3, 3/2, 2/1)', avant,
+    'Défi d\'endurance facultatif : les trois pendules à la suite, les 8 petits amis, retour à 0. Il n\'ouvre ni ne ferme rien.',
+    [...operationsPendule(4, 3), ...operationsPendule(3, 2), ...operationsPendule(2, 1)]), defi: true });
   // 123456789 et ses variantes progressives : 1, 12, 123… ajoutés 9 fois.
   const base = '123456789';
   for (let k = 2; k <= 9; k++) {
     const n = Number(base.slice(0, k));
+    // 0.52 : le premier drill des grands amis s'ouvre par les leçons (grands amis appris), sans attendre
+    // la fin de la chaîne des petits amis.
     const d = drill(`123-${k}`, `${n.toLocaleString('fr-FR')} × 9 fois`, 'Avec les grands amis',
       k < 9
         ? `Variante courte du grand drill, sur ${k} tige${k > 1 ? 's' : ''} : ajouter ${n.toLocaleString('fr-FR')} neuf fois.`
         : 'Le drill classique : ajouter 123 456 789 neuf fois. Tous les amis interviennent sur toutes les tiges.',
       repeter(n, 9));
-    liste.push(d);
+    liste.push(k === 2 ? { ...d, ouvreGroupe: true } : d);
   }
   liste.push(drill('123-9-ar', '123 456 789 × 9 fois, puis retour à 0', 'Le grand drill et ses variantes',
     'Aller-retour complet : ajouter 123 456 789 neuf fois, puis le retirer neuf fois.',

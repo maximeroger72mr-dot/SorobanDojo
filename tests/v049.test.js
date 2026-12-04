@@ -99,7 +99,7 @@ test('0.49 : lecture éclair : pièges dosés, erreurs classées, affichage qui 
   const avant = e.duree;
   e = apresLecture(e, false);
   assert.ok(e.duree > avant);
-  assert.equal(apresDetection(12, true), 11);
+  assert.equal(apresDetection(12, true), 11.5);
   assert.equal(apresDetection(5, true), 5);
   assert.equal(apresDetection(12, false), 14);
 });

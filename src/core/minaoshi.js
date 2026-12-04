@@ -18,7 +18,7 @@
 
 import { alea } from './hasard.js';
 
-export const LECTURE = { chiffresMin: 3, chiffresMax: 10, chiffresDepart: 3, dureeDepart: 2000, dureeMin: 500, dureeMax: 3000, accelere: 0.9, ralentit: 1.25, seuilChiffre: 1200, justesPourChiffre: 3, fautesPourRecul: 2 };
+export const LECTURE = { chiffresMin: 3, chiffresMax: 10, chiffresDepart: 3, dureeDepart: 2000, dureeMin: 500, dureeMax: 3000, accelere: 0.93, ralentit: 1.3, seuilChiffre: 1200, justesPourChiffre: 3, fautesPourRecul: 2 };
 export const DETECTION = { secondesDepart: 20, secondesMin: 5, secondesMax: 25 };
 /** Version du format des séances enregistrées : les niveaux d'avant (0.49, trop durs) ne sont pas repris. */
 export const VERSION_VERIFICATION = 2;
@@ -91,7 +91,8 @@ export function apresLecture(etat, juste) {
 
 /** Détection : secondes par colonne pour la suivante. */
 export function apresDetection(secondes, juste) {
-  return juste ? Math.max(DETECTION.secondesMin, secondes - 1) : Math.min(DETECTION.secondesMax, secondes + 2);
+  // 0.52 : −0,5 s par bonne réponse (au lieu de −1 s) contre +2 s par erreur : équilibre vers 80 % de justes.
+  return juste ? Math.max(DETECTION.secondesMin, secondes - 0.5) : Math.min(DETECTION.secondesMax, secondes + 2);
 }
 
 /**

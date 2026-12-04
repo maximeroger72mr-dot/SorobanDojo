@@ -7,7 +7,9 @@
  * Toutes les T secondes, le surligneur descend et la ligne passée disparaît : si les doigts ont
  * du retard sur les yeux, la ligne est perdue. À la fin, on tape le résultat.
  *
- * 3 colonnes justes d'affilée : le lièvre accélère de 10 %. Une erreur : il ralentit de 10 %.
+ * 3 colonnes justes d'affilée : le lièvre accélère de 5 %. Une erreur : il ralentit de 10 %. (0.52 : 10 % à
+ * l'accélération plaçait l'équilibre vers 75 % de colonnes justes ; à 5 %, vers 85 %, ce qu'il faut pour
+ * automatiser.) Au format du grade (`pas` 3 %) : +3 % par colonne juste, −12 % par erreur.
  * La course ne s'arrête qu'à la DEUXIÈME erreur, ou quand l'élève le décide (« Arrêter ») : tant
  * qu'on tient, on continue. La cadence atteinte est rendue à chaque colonne (surCadence), pour
  * que la course suivante sur le même réglage reparte de là au lieu de repartir de zéro.
@@ -26,7 +28,8 @@ import { lireReponse } from '../core/nombres.js';
 import { Metronome } from './metronome.js';
 import { h, raccourcis, formaterNombre, remplir } from './dom.js';
 
-const ACCELERATION = 0.9;
+const ACCELERATION = 0.95;
+const RALENTISSEMENT = 0.9;
 export const CADENCE_MIN = 0.5;
 export const CADENCE_MAX = 6;
 const borne = (x) => Math.min(CADENCE_MAX, Math.max(CADENCE_MIN, Math.round(x * 100) / 100));
@@ -42,7 +45,7 @@ const sec = (x) => `${x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maxi
  * @param {number} [o.erreursMax=2] la course s'arrête à cette erreur
  * @param {number} [o.colonnes]      nombre de colonnes au plus (par défaut : sans limite)
  * @param {boolean} [o.fixe]         cadence imposée : ni accélération ni ralentissement (sprint de surcharge)
- * @param {number} [o.pas]           accélération (et ralentissement) relative : 10 % par défaut, 3 % au format du grade (0.39)
+ * @param {number} [o.pas]           accélération relative (le ralentissement est 4 fois plus fort) : 3 % au format du grade (0.39)
  * @param {number} [o.serie]         colonnes justes d'affilée pour accélérer : 3 par défaut, 1 au format du grade
  * @param {number} [o.chiffresMax]   longueurs mêlées de o.chiffres à o.chiffresMax chiffres (dan, 0.40)
  * @param {number} [o.accelLigne]    variante : la cadence raccourcit de cette part à chaque ligne de la colonne (0.40)
@@ -164,7 +167,7 @@ export function creerLievre(conteneur, o) {
     } else {
       serie = 0;
       erreurs += 1;
-      if (!o.fixe) cadence = borne(cadence / (o.pas != null ? 1 - o.pas : ACCELERATION));
+      if (!o.fixe) cadence = borne(cadence / (o.pas != null ? 1 - 4 * o.pas : RALENTISSEMENT));
       retour.className = 'retour erreur';
       remplir(retour, h('span', { class: 'grand-signe' }, '✗'), ` Le résultat était ${formaterNombre(col.resultat)}.${o.fixe ? '' : ` Le lièvre ralentit : ${sec(cadence)} par ligne.`}`,
         erreurs < erreursMax ? ` Encore ${erreursMax - erreurs} erreur${erreursMax - erreurs > 1 ? 's' : ''} permise${erreursMax - erreurs > 1 ? 's' : ''} : on continue.` : '');

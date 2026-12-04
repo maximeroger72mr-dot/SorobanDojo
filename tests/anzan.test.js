@@ -92,12 +92,12 @@ test('cadence : les échéances ne dérivent pas d\'un élément à l\'autre', a
 
 test('dictée sur soroban, à son niveau : pas plus de chiffres que dans les leçons validées', async () => {
   const { paliersSoroban, PALIERS_DICTEE_SOROBAN, libellePalier: lib } = await import('../src/core/dicteeAnzan.js');
-  assert.ok(paliersSoroban(1).every((p) => p.chiffres === 1) && paliersSoroban(1).length === 4);
-  assert.equal(paliersSoroban(2).length, 8);
+  assert.ok(paliersSoroban(1).every((p) => p.chiffres === 1) && paliersSoroban(1).length === 6);
+  assert.equal(paliersSoroban(2).length, 11);
   assert.equal(paliersSoroban(10).length, PALIERS_DICTEE_SOROBAN.length);
   assert.ok(paliersSoroban(6).length < PALIERS_DICTEE_SOROBAN.length && Math.max(...PALIERS_DICTEE_SOROBAN.map((p) => p.chiffres)) === 10, '0.40.2 : paliers jusqu\'à 10 chiffres');
-  assert.equal(palierSuivant(7, 5, 5, paliersSoroban(2).length), 7, 'on ne dépasse pas le dernier palier ouvert');
-  assert.match(lib(4, PALIERS_DICTEE_SOROBAN), /5 nombres à 2 chiffres/);
+  assert.equal(palierSuivant(10, 5, 5, paliersSoroban(2).length), 10, 'on ne dépasse pas le dernier palier ouvert');
+  assert.match(lib(6, PALIERS_DICTEE_SOROBAN), /5 nombres à 2 chiffres/);
 });
 
 test('voix : les voix naturelles passent devant, le français de France avant les autres', async () => {

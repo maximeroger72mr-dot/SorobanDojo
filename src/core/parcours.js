@@ -11,7 +11,7 @@ import { SOUS_PALIERS, PALIERS, familleLecon, pisteDe, evaluerLecon } from './cu
 import { diagnosticTablesFait, produitsARetravailler } from './tables.js';
 import { systemeChoisi, genererSujet, SYSTEMES } from './epreuves.js';
 import { famille, nomMotif, TOUS_LES_MOTIFS } from './motifs.js';
-import { catalogueDrills, famillesDrill, VALIDATIONS_DRILL, tigesDrill, clesDrill, tempsClassement as tempsClassementDrill } from './drills.js';
+import { catalogueDrills, famillesDrill, validationsDrill, tigesDrill, clesDrill, tempsClassement as tempsClassementDrill } from './drills.js';
 import { evaluer, plateau, plateauFiche, mediane, MIN_ESSAIS, NIVEAUX, formaterVitesse, formaterCadence, lundi as lundiDe, unites as unitesEx } from './maitrise.js';
 import { gradeDan, prochainDan } from './dan.js';
 import { gradeDanZenkoren, prochainNiveau, CLE_DAN_ZENKOREN, NIVEAUX_DAN_ZENKOREN } from './danZenkoren.js';
@@ -162,7 +162,11 @@ export function famillesApprises(d) {
 
 /** Ce qu'un drill demande et que l'élève n'a pas encore appris (ex. ['grand', 'cascade']). */
 export const manqueDrill = (d, drill) => famillesDrill(drill).filter((f) => !famillesApprises(d).has(f));
-export const drillValide = (d, id) => (d.drills?.[id]?.validations ?? 0) >= VALIDATIONS_DRILL;
+let drillsParId = null;
+export const drillValide = (d, id) => {
+  drillsParId ??= new Map(catalogueDrills().map((x) => [x.id, x]));
+  return (d.drills?.[id]?.validations ?? 0) >= validationsDrill(drillsParId.get(id));
+};
 
 /**
  * Leçon qui enseigne un geste direct : +1 à +4 → « Ajouter 1 à 4 », −1 à −4 → « Retirer 1 à 4 »,
@@ -188,8 +192,8 @@ const faisable = (d, drill) => { const p = prerequisDrill(d, drill); return !p.f
 export function drillOuvert(d, drill) {
   if (d.reglages?.decouverte || drillValide(d, drill.id)) return true;
   if (!faisable(d, drill)) return false;
-  if (drill.entree) return true;
-  const chaine = catalogueDrills().filter((x) => !x.entree);
+  if (drill.entree || drill.defi || drill.ouvreGroupe) return true;
+  const chaine = catalogueDrills().filter((x) => !x.entree && !x.defi);
   const i = chaine.findIndex((x) => x.id === drill.id);
   return i <= 0 || drillValide(d, chaine[i - 1].id);
 }

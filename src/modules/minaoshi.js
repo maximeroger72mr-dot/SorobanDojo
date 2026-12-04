@@ -139,7 +139,7 @@ export default {
         h('div', { class: 'carte' },
           h('p', {}, h('strong', {}, 'La méthode, sans refaire la colonne. '), 'Deux contrôles de quelques secondes, dans cet ordre :'),
           h('div', { class: 'ligne', style: 'align-items:flex-start;gap:24px' }, colonneHTML(exemple.col, exemple.propose), etapesControles(exemple.col, exemple.propose)),
-          h('p', { class: 'discret' }, `Ensuite, ${parts.detection} colonnes : J si le résultat est juste, F s'il est faux. ${depart.secondes} secondes par colonne au départ, une de moins à chaque bonne réponse.`),
+          h('p', { class: 'discret' }, `Ensuite, ${parts.detection} colonnes : J si le résultat est juste, F s'il est faux. ${depart.secondes.toLocaleString('fr-FR')} secondes par colonne au départ, une demi-seconde de moins à chaque bonne réponse, deux de plus après une erreur.`),
           h('button', { class: 'btn principal', onclick: () => jouer() }, 'Commencer ', h('kbd', {}, 'Entrée'))));
       const sansDebut = raccourcis({ Enter: () => jouer() });
       nettoyer = () => sansDebut();
@@ -267,7 +267,7 @@ export default {
         h('p', {}, h('strong', {}, 'Lecture : '), `${res.lecture.justes} / ${res.lecture.total} ; la prochaine fois, ${pl(res.lecture.niveau.chiffres, 'chiffre')} affichés ${formaterDuree(res.lecture.niveau.duree)}.`,
           err.length ? ` Erreurs : ${err.map(([t, n]) => `${NOMS_LECTURE[t]} (${n})`).join(', ')}.` : ''),
         err.length && err[0][1] >= 2 ? h('p', { class: 'discret' }, CONSEILS_LECTURE[err[0][0]]) : null,
-        h('p', {}, h('strong', {}, 'Juste ou faux : '), `${res.detection.justes} / ${res.detection.total} bien jugés ; ${res.detection.secondes} s par colonne la prochaine fois.`),
+        h('p', {}, h('strong', {}, 'Juste ou faux : '), `${res.detection.justes} / ${res.detection.total} bien jugés ; ${res.detection.secondes.toLocaleString('fr-FR')} s par colonne la prochaine fois.`),
         rappel ? h('div', {}, h('p', {}, h('strong', {}, 'Ce qu\'il fallait regarder, sur votre dernière erreur :')),
           h('div', { class: 'ligne', style: 'align-items:flex-start;gap:16px' }, colonneHTML(rappel.col, rappel.propose), etapesControles(rappel.col, rappel.propose))) : null,
         f ? h('p', {}, h('strong', {}, 'Mini-feuille : '), `${f.justesALaFin} / ${f.total} justes à la fin, en ${f.utilise} s sur ${f.secondes}. `,
