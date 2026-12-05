@@ -126,6 +126,8 @@ const cliquerTexte = (w, sel, texte) => w.evaluate(([s, t]) => { const b = [...d
     await controler(w, `leçon ${id}`, 'Leçons guidées');
     const onglets = await w.$$('#ecran .segments button');
     for (let k = 0; k < onglets.length && k < 4; k++) {
+      // 0.56 : l'entraînement replie l'en-tête dès son ouverture (mode concentration) : Échap le rouvre.
+      await w.keyboard.press('Escape');
       await (await w.$$('#ecran .segments button'))[k]?.click().catch(() => {});
       await controler(w, `leçon ${id}, onglet ${k + 1}`, 'Leçons guidées');
     }
