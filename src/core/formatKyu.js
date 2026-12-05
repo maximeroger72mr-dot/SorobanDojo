@@ -36,7 +36,7 @@ export function reserveKyu(g, type) {
  * Volume AU FORMAT du kyū visé, par semaine : colonnes de planche au format exact de son
  * mitorizan (mêmes chiffres, mêmes lignes) et × ÷ « au format du kyū », plus les épreuves et
  * examens blancs de ce grade. Aucune comparaison avec un volume « normal » : aucune source
- * sérieuse ne publie le volume des élèves japonais (voir AUDIT-PARCOURS-0.36.md).
+ * sérieuse ne publie le volume des élèves japonais (voir docs/historique/AUDIT-PARCOURS-0.36.md).
  * @returns {{ grade: object, semaines: Array<{ semaine: string, colonnes: number, operations: number }> }}
  */
 export function volumeAuFormat(d, date, nbSemaines = 6) {

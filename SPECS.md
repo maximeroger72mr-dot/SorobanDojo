@@ -1014,7 +1014,7 @@ Audit de la 0.35.1, puis corrections. Sources des examens : règlement de 日本
 
 ## Version 0.37.0
 
-Suites de `AUDIT-PARCOURS-0.36.md`.
+Suites de `docs/historique/AUDIT-PARCOURS-0.36.md`.
 
 - **Toutes les formes de × et ÷ des sujets vues en leçon** (B-1), adaptées au grade :
   5e (3 × 3, 4 × 2, ÷ 5 chiffres au total ; nouvelle leçon `p8-5a`), 4e (4 × 3, 5 × 2,
@@ -1039,7 +1039,7 @@ Suites de `AUDIT-PARCOURS-0.36.md`.
 
 ## Version 0.38.0
 
-Suites de `PLAN-ACTION-0.38.md` (deux audits externes de la 0.37.0). Lots 1 à 6 validés.
+Suites de `docs/historique/PLAN-ACTION-0.38.md` (deux audits externes de la 0.37.0). Lots 1 à 6 validés.
 
 - **Lot 1, bugs confirmés.**
   - Anzan : le tirage et les mini-tests équilibrent les gestes **mesurés en anzan**

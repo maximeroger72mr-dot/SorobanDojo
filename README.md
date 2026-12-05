@@ -2,17 +2,16 @@
 
 Application de bureau (Electron) pour adultes débutants, entièrement en français.
 
-## Utiliser l'application (sans rien installer)
+## Télécharger
 
-Page **Releases** du dépôt, « Dernière version » (reconstruite automatiquement à chaque envoi sur `main`) :
+Tout est dans **un seul endroit** : la publication [« Soroban : à télécharger »](https://github.com/maximeroger72mr-dot/SorobanDojo/releases/tag/derniere-version), toujours à jour (reconstruite à chaque mise à jour de `main`). Elle contient exactement deux fichiers :
 
 | Fichier | Pour qui | Comment |
 |---|---|---|
-| `Soroban.html` | tout le monde | double-clic : s'ouvre dans le navigateur. Progression gardée dans ce navigateur. |
-| `Soroban-…-Windows.exe` | Windows | double-clic, aucune installation. Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » : *Informations complémentaires* → *Exécuter quand même* (l'application n'est pas signée). |
-| `Soroban-…-Mac.dmg` | Mac | ouvrir, glisser Soroban dans Applications. Premier lancement : clic droit → *Ouvrir* (ou Réglages système → Confidentialité et sécurité → *Ouvrir quand même*). |
+| [`Soroban-…-Windows.exe`](https://github.com/maximeroger72mr-dot/SorobanDojo/releases/tag/derniere-version) | Windows | double-clic, aucune installation. Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » : *Informations complémentaires* → *Exécuter quand même* (l'application n'est pas signée). |
+| [`Soroban.html`](https://github.com/maximeroger72mr-dot/SorobanDojo/releases/download/derniere-version/Soroban.html) | tout le monde | double-clic : s'ouvre dans le navigateur. Progression gardée dans ce navigateur. |
 
-`Soroban.html` n'est plus dans le dépôt : il est publié dans la release « derniere-version » (ou se reconstruit avec `npm run html`).
+Les fichiers ne sont pas dans le code du dépôt (un .exe de plusieurs dizaines de Mo par version l'alourdirait) : ils sont construits et publiés automatiquement.
 
 ## Développer
 
@@ -239,4 +238,4 @@ Une erreur n'est attribuée à un geste que si le résultat le prouve (écart de
 - **Multiplication** : la retenue qui déborde à gauche des deux tiges d'un produit est signalée dans toutes les explications ; l'index gauche ne bouge pas.
 - **Dictée** : « à mon niveau » (paliers automatiques, pas plus de chiffres que dans les leçons validées) ; la meilleure voix française installée est choisie d'office.
 
-Voir `SPECS.md` (cahier des charges) et `AUDIT-PARCOURS.md` (audit du parcours).
+Voir `SPECS.md` (cahier des charges) et `docs/historique/` (anciens audits du parcours).
