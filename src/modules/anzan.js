@@ -19,7 +19,7 @@ const memoire = creerMemoire(6);
 const memoirePhoto = creerMemoire(6);
 import { genererMultiplication } from '../core/multiplication.js';
 import { famille } from '../core/motifs.js';
-import { motifsAppris } from '../core/parcours.js';
+import { motifsAppris, anzanAdapte } from '../core/parcours.js';
 import { progression, enregistrerSession, noterReponse, proposerMeilleurScore, reglagesUtilisateur, modifierReglages, flashRates, noterFlashRate, retirerFlashRate } from '../core/progression.js';
 import { parler, taire } from '../ui/voix.js';
 import { lireReponse } from '../core/nombres.js';
@@ -94,11 +94,21 @@ export default {
     };
     const zoneReglages = h('div', { class: 'reglages' });
     const zone = h('div', {});
+    // 0.56 (audit visuel, P2-6 et P2-7) : une phrase, puis l'action conseillée en un clic (« À mon niveau »,
+    // la marche du moment, comme dans la séance) ; les réglages libres et les explications ensuite.
+    const a = anzanAdapte(progression(), 2);
+    const monNiveau = h('div', { class: 'carte action-conseillee' },
+      h('div', {}, h('strong', {}, 'À mon niveau : '), `${a.termes} nombre${a.termes > 1 ? 's' : ''} à ${a.chiffres} chiffre${a.chiffres > 1 ? 's' : ''}, ${String(Math.round(a.duree * 100) / 100).replace('.', ',')} s par nombre`, h('span', { class: 'discret' }, ` · ${a.raison}`)),
+      h('button', { class: 'btn principal', onclick: () => app.aller('anzan', { mode: a.mode, chiffres: a.chiffres, termes: a.termes, duree: a.duree, questions: a.questions, palierAnzan: a.palierAnzan, auto: true }) }, 'Commencer à mon niveau →'));
     el.append(h('h1', {}, 'Flash anzan'),
-      h('p', {}, 'Entraînement LIBRE du calcul de tête : vous choisissez le mode, le nombre de chiffres et la vitesse. Pour apprendre pas à pas (avec mini-tests et révisions), suivez plutôt la piste guidée : ',
-        h('button', { class: 'lien', onclick: () => app.aller('lecons', { piste: 'anzan' }) }, 'Apprendre › Anzan et visualisation'), '. À l\'oreille : ',
-        h('button', { class: 'lien', onclick: () => app.aller('dictee', { support: 'tete' }) }, 'la dictée anzan, par paliers'), '. Pour se mesurer : les épreuves d\'anzan, dans Se mesurer › Grades.'),
-      h('p', { class: 'discret' }, 'Voyez les boules bouger, et faites les gestes avec les doigts dans l\'air. Progression conseillée : photo du soroban et tenir une image, puis flash avec image (nette, estompée, légère), puis flash. Allongez la chaîne de nombres AVANT de réduire le temps d\'affichage ; si l\'image se brouille, revenez à moins de nombres. Le mitori-anzan entraîne sans le stress du défilement.'),
+      h('p', {}, 'Le calcul de tête en libre : vous choisissez le mode, les chiffres et la vitesse.'),
+      monNiveau,
+      h('details', { class: 'comment-ca-marche' }, h('summary', {}, 'Comment ça marche ?'),
+        h('p', {}, 'Pour apprendre pas à pas (avec mini-tests et révisions), suivez plutôt la piste guidée : ',
+          h('button', { class: 'lien', onclick: () => app.aller('lecons', { piste: 'anzan' }) }, 'Apprendre › Anzan et visualisation'), '. À l\'oreille : ',
+          h('button', { class: 'lien', onclick: () => app.aller('dictee', { support: 'tete' }) }, 'la dictée anzan, par paliers'), '. Pour se mesurer : les épreuves d\'anzan, dans Se mesurer › Grades.'),
+        h('p', { class: 'discret' }, 'Voyez les boules bouger, et faites les gestes avec les doigts dans l\'air. Progression conseillée : photo du soroban et tenir une image, puis flash avec image (nette, estompée, légère), puis flash. Allongez la chaîne de nombres AVANT de réduire le temps d\'affichage ; si l\'image se brouille, revenez à moins de nombres. Le mitori-anzan entraîne sans le stress du défilement.')),
+      h('h2', { class: 'titre-reglages' }, 'Personnaliser'),
       zoneReglages, zone);
 
     function afficherReglages() {
@@ -152,7 +162,7 @@ export default {
         elements.push(h('label', {}, h('input', { type: 'checkbox', checked: reglages.soustractions, onchange: (e) => { reglages.soustractions = e.target.checked; } }), ' avec soustractions'));
       }
       elements.push(select('questions', [[5, '5 questions'], [10, '10 questions']]),
-        h('button', { class: 'btn principal', onclick: () => lancer() }, 'Commencer ', h('kbd', {}, 'Entrée')));
+        h('button', { class: 'btn', onclick: () => lancer() }, 'Commencer ', h('kbd', {}, 'Entrée')));
       // 0.43 : les flash ratés, à reprendre (les 10 plus anciens d'abord, à leur vitesse).
       const rates = flashRates();
       if (rates.length) {
@@ -165,6 +175,10 @@ export default {
     function lancer(fileRejeu = null) {
       nettoyerMode?.();
       remplir(zone);
+      // 0.56 (audit visuel) : pendant l'exercice, les réglages et les explications se replient (bouton
+      // « Réglages ») : le flash tient dans l'écran, même en 1366 × 768.
+      el.classList.add('en-exercice');
+      el.closest('main')?.scrollTo?.({ top: 0 });
       const r = fileRejeu
         ? { ...reglages, mode: 'flash', fileRejeu, questions: fileRejeu.length, auto: false, profil: 'constant', distractVisuel: false, distractVoix: false, chiffres: Math.max(...fileRejeu.map((x) => x.chiffres ?? 1)), termes: Math.max(...fileRejeu.map((x) => x.nombres ?? x.lignes.length)) }
         : { ...reglages };
@@ -580,7 +594,9 @@ export default {
 
       majBouton('Commencer');
       const sansRaccourcis = raccourcis({ Enter: () => { if (etat !== 'flash') action(); } });
-      if (params.auto) action();
+      // 0.56 (audit visuel) : un seul « Commencer » : le flash part dès qu'on le lance (avant, un second
+      // bouton « Commencer » attendait sous un écran vide).
+      action();
       return () => { vivant = false; ecran.classList.remove('plein'); distraire(false); taire(); sansRaccourcis(); vue?.detruire(); };
     }
 

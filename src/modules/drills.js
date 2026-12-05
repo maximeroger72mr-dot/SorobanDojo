@@ -62,11 +62,11 @@ export default {
           h('div', { class: 'ligne', style: 'margin-top:8px' }, h('button', { class: 'btn principal', onclick: () => changer(ecranRetenir) }, 'Retenir (sans chrono)'))) : null,
         h('p', { class: 'discret' }, 'Réponse à taper le plus vite possible. La vitesse des produits fait celle des multiplications et des divisions. Chaque erreur coûte 3 secondes dans le défi des 81.'),
         h('div', { class: 'ligne' },
-          h('button', { class: 'btn principal', onclick: () => changer(() => ecranTables('81')) }, `Les 81 produits${rec81 ? ` (record ${formaterDuree(rec81.dureeMs)})` : ''}`),
+          h('button', { class: aRetenir.length ? 'btn' : 'btn principal', onclick: () => changer(() => ecranTables('81')) }, `Les 81 produits${rec81 ? ` (record ${formaterDuree(rec81.dureeMs)})` : ''}`),
           h('button', { class: 'btn', onclick: () => changer(() => ecranTables('lents')) }, produitsARetravailler(statsTables()).length ? `Mes produits à retravailler (${produitsARetravailler(statsTables()).length})` : 'Mes 20 produits les plus lents'),
         ),
         h('h3', {}, 'Criblage et acharnement'),
-        h('p', { class: 'discret' }, `Criblage : les 36 produits de base (2 × 2 à 9 × 9) en ${CRIBLAGE_S} secondes, pour repérer ceux qui accrochent. Acharnement : vos ${ACHARNEMENT.produits} pires produits seulement ; un produit faux ou lent revient ${ACHARNEMENT.retour} questions plus tard ; chacun est acquis à ${ACHARNEMENT.suite} réponses justes sur les 4 dernières sous son seuil (80 % de son temps habituel, entre ${ACHARNEMENT.rapide.toLocaleString('fr-FR')} et ${ACHARNEMENT.lent.toLocaleString('fr-FR')} s). Le chrono s'arrête à la première touche.`),
+        h('details', { class: 'comment-ca-marche' }, h('summary', {}, 'Comment ça marche ?'), h('p', { class: 'discret' }, `Criblage : les 36 produits de base (2 × 2 à 9 × 9) en ${CRIBLAGE_S} secondes, pour repérer ceux qui accrochent. Acharnement : vos ${ACHARNEMENT.produits} pires produits seulement ; un produit faux ou lent revient ${ACHARNEMENT.retour} questions plus tard ; chacun est acquis à ${ACHARNEMENT.suite} réponses justes sur les 4 dernières sous son seuil (80 % de son temps habituel, entre ${ACHARNEMENT.rapide.toLocaleString('fr-FR')} et ${ACHARNEMENT.lent.toLocaleString('fr-FR')} s). Le chrono s'arrête à la première touche.`)),
         h('div', { class: 'ligne' },
           h('button', { class: 'btn', onclick: () => changer(() => ecranRapide('criblage')) }, `Criblage · ${CRIBLAGE_S} s${progression().records['tables-criblage'] ? ` (record ${progression().records['tables-criblage'].points} / 36)` : ''}`),
           h('button', { class: 'btn', onclick: () => changer(() => ecranRapide('acharnement')) }, `Acharnement : ${piresProduits(statsTables(), ACHARNEMENT.produits, exclus()).map(([a, b]) => `${a} × ${b}`).join(', ')}`)),
@@ -100,7 +100,8 @@ export default {
       const drills = catalogueDrills();
       const groupes = [...new Set(drills.map((d) => d.groupe))];
       el.append(h('h1', {}, 'Drills de gestes'),
-        h('p', { class: 'discret' }, `Des suites classiques à faire sur votre soroban, chronométrées. Elles se suivent du plus simple au plus long : un drill est validé après ${VALIDATIONS_DRILL} passages justes sous le temps bronze (un seul au-delà de ${CHIFFRES_UNE_VALIDATION} chiffres), et ouvre le suivant. Les drills des grands amis s'ouvrent dès la leçon des grands amis ; les défis sont facultatifs. Revenez-y ensuite pour décrocher l'argent, l'or et le platine.`));
+        h('p', {}, 'Des suites classiques à faire sur votre soroban, chronométrées, du plus simple au plus long.'),
+        h('details', { class: 'comment-ca-marche' }, h('summary', {}, 'Comment ça marche ?'), h('p', { class: 'discret' }, `Elles se suivent du plus simple au plus long : un drill est validé après ${VALIDATIONS_DRILL} passages justes sous le temps bronze (un seul au-delà de ${CHIFFRES_UNE_VALIDATION} chiffres), et ouvre le suivant. Les drills des grands amis s'ouvrent dès la leçon des grands amis ; les défis sont facultatifs. Revenez-y ensuite pour décrocher l'argent, l'or et le platine.`)));
       const prog = progression();
       for (const g of groupes.filter((x) => x !== 'Même nombre répété')) {
         el.append(h('h2', {}, g), h('div', { class: 'liste-paliers' }, drills.filter((d) => d.groupe === g).map((d) => {

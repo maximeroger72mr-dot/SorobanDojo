@@ -13,7 +13,7 @@ import {
 } from '../core/progression.js';
 import { telechargerExport } from '../ui/exporter.js';
 import { VERSION_APPLI } from '../core/version.js';
-import { selecteursTheme } from '../ui/theme.js';
+import { selecteursTheme, appliquerTheme } from '../ui/theme.js';
 import { ouvrirDialogue } from '../ui/panneauDemo.js';
 import { h } from '../ui/dom.js';
 import { SYSTEMES } from '../core/epreuves.js';
@@ -29,7 +29,12 @@ export const COMMENT_CA_MARCHE = [
 
 /** Apparence : thème graphique et mode clair / sombre . */
 function sectionApparence() {
-  return h('div', {}, h('h2', {}, 'Apparence'), h('div', { class: 'reglages' }, ...selecteursTheme()));
+  // 0.56 (audit visuel) : grande colonne (les nombres en très grand pendant les séries) et chrono masqué
+  // pendant l'apprentissage (il reste dans les épreuves, les défis et les jeux).
+  const coche = (cle, texte, titre) => h('label', { title: titre }, h('input', { type: 'checkbox', checked: !!reglagesUtilisateur()[cle], onchange: async (e) => { await modifierReglages({ [cle]: e.target.checked }); appliquerTheme(); } }), ` ${texte}`);
+  return h('div', {}, h('h2', {}, 'Apparence'), h('div', { class: 'reglages' }, ...selecteursTheme(),
+    coche('grandeColonne', 'Grande colonne', 'Pendant les séries, les nombres en très grand au centre de l\'écran. Les feuilles et les examens gardent leur taille réelle.'),
+    coche('chronoMasque', 'Masquer le chrono pendant l\'apprentissage', 'Le temps reste mesuré ; il s\'affiche toujours dans les épreuves, les défis et les jeux.')));
 }
 
 /** Sauvegarde : export (fichier, presse-papiers) et import (remplacer ou fusionner). */

@@ -82,6 +82,8 @@ export function encadreDiagnostic(filtre = null, max = 2) {
  * @param {(ex) => boolean} [o.doigteForce]  vrai : doigté affiché d'office (filet d'une leçon à phases, 0.40)
  * @param {(ex) => boolean} [o.horsReference]  vrai : colonne hors du format de référence (0.40) : ses
  *   temps n'entrent pas dans l'historique des gestes
+ * @param {() => (number|null)} [o.record]  0.56 : meilleur temps par chiffre de la leçon (s) : battu, il est
+ *   signalé après la réponse (jamais pendant le calcul)
  * @param {() => ({ spc: number }|null)} [o.voix]  0.43 : colonnes LUES à voix haute (yeux sur le soroban),
  *   à `spc` secondes par chiffre ; le temps de ces colonnes n'est pas mesuré (justesse et volume seulement)
  */
@@ -123,17 +125,46 @@ export function creerSerie(conteneur, o) {
   // Annoncé aux lecteurs d'écran : juste / faux, résultat attendu.
   const retour = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });
   const zoneDiag = h('div', {});
-  const ligneSaisie = h('div', { class: 'ligne ligne-saisie' }, btnSigne, saisie, btnValider, btnBloque);
+  // 0.56 (audit visuel) : la saisie sous l'énoncé, les unités alignées (la réponse se tape à droite, sous
+  // la tige des unités) ; « Valider » à côté, hors de l'alignement.
+  const ligneSaisie = h('div', { class: 'ligne ligne-saisie' }, btnSigne, saisie);
+  const actionsSaisie = h('div', { class: 'ligne actions-saisie' }, btnValider, btnBloque);
+  // 0.56 : grande colonne (« téléprompteur ») : un réglage, retenu pour toutes les séries.
+  const caseGrande = h('input', { type: 'checkbox', checked: !!reglagesUtilisateur().grandeColonne });
+  caseGrande.addEventListener('change', async () => { await modifierReglages({ grandeColonne: caseGrande.checked }); document.documentElement.dataset.colonne = caseGrande.checked ? 'grande' : ''; saisie.focus(); });
+  const choixGrande = h('label', { class: 'mode-espace', title: 'Les nombres en très grand, au centre de l\'écran. Les feuilles et les examens gardent leur taille réelle.' }, caseGrande, ' Grande colonne');
+  // 0.56 : un record de vitesse battu, dit après la réponse, jamais pendant le calcul.
+  const flashRecord = h('span', { class: 'flash-record', role: 'status', 'aria-live': 'polite' });
   const racine = h('div', { class: 'serie' },
     // Options repliées : pendant le calcul, seuls la colonne, la saisie et un petit chrono restent.
-    h('div', { class: 'ligne' }, pastilles, h('span', { style: 'flex:1' }),
-      opts.defi ? null : h('details', { class: 'options-serie' }, h('summary', {}, 'Options'), h('div', { class: 'options-contenu' }, choixDoigte, choixMasque)),
-      fantome, chrono, compteur),
+    h('div', { class: 'ligne serie-entete' }, pastilles, h('span', { style: 'flex:1' }), flashRecord,
+      opts.defi ? null : h('details', { class: 'options-serie' }, h('summary', {}, 'Options'), h('div', { class: 'options-contenu' }, choixDoigte, choixMasque, choixGrande)),
+      fantome, chrono, chronoExo, compteur),
     course?.el ?? null,
-    // 0.49 : la correction s'affiche À CÔTÉ de l'énoncé sur un écran large (sous l'énoncé sinon) :
-    // l'œil compare la colonne et la correction sans descendre sous le pli.
-    h('div', { class: 'disposition-enonce' }, h('div', { class: 'colonne-enonce' }, zoneEnonce, ligneSaisie), h('div', { class: 'cote-enonce' }, chronoExo, retour)),
+    // 0.56 : une seule colonne, centrée : l'énoncé, la saisie, puis la correction juste dessous (l'œil
+    // ne fait plus l'aller-retour vers la droite).
+    h('div', { class: 'disposition-enonce' }, h('div', { class: 'colonne-enonce' },
+      h('div', { class: 'pile-calcul' }, zoneEnonce, h('span', { class: 'pile-vide' }), ligneSaisie, actionsSaisie), retour)),
     zoneAide, zoneDiag);
+  // 0.56 : un seul chrono. En épreuve (mini-test, examen) : le temps total, en avant ; sinon le temps du calcul.
+  if (opts.chrono && opts.defi) chronoExo.style.display = 'none';
+  // Pastilles : la série entière, à remplir (au plus 60 cases), juste ou faux par la couleur ET la forme.
+  if (Number.isFinite(opts.nombre) && opts.nombre <= 60) pastilles.append(...Array.from({ length: opts.nombre }, () => h('span', { class: 'pastille-res vide' })));
+  let recordAvant;
+  let minuterieRecord = null;
+  function signalerRecord(texte, detail) {
+    remplir(flashRecord, h('strong', {}, texte), ' ', detail);
+    flashRecord.classList.remove('visible');
+    void flashRecord.offsetWidth; // relance l'animation
+    flashRecord.classList.add('visible');
+    clearTimeout(minuterieRecord);
+    minuterieRecord = setTimeout(() => { flashRecord.classList.remove('visible'); remplir(flashRecord); }, 3000);
+  }
+  function marquerPastille(juste, titre) {
+    const p = h('span', { class: `pastille-res ${juste ? 'ok' : 'ko'}`, title: titre ?? (juste ? 'juste' : 'faux') }, juste ? '✓' : '✗');
+    const vide = pastilles.querySelector('.pastille-res.vide');
+    if (vide) vide.replaceWith(p); else pastilles.append(p);
+  }
   conteneur.append(racine);
   saisie.addEventListener('input', () => {
     if (phase === 'question' && dureeCalcul === null && saisie.value.trim()) {
@@ -172,8 +203,15 @@ export function creerSerie(conteneur, o) {
     saisie.style.display = sansSaisie ? 'none' : '';
     btnSigne.style.display = !sansSaisie && ex?.negatif ? '' : 'none';
     btnValider.style.display = sansSaisie ? 'none' : '';
-    if (phase === 'question') remplir(retour, h('span', { class: 'discret' }, ex?.flash ? '' : ex?.mental ? 'De tête, soroban rangé : voyez les boules bouger, puis tapez le résultat.' : 'Calculez sur votre soroban, puis Espace ou tapez directement le résultat : le chrono s\'arrête à la première touche.'));
+    // 0.56 : la consigne aux 3 premiers calculs, puis seulement après 10 s sans réponse.
+    const consigne = () => h('span', { class: 'discret' }, ex?.flash ? '' : ex?.mental ? 'De tête, soroban rangé : voyez les boules bouger, puis tapez le résultat.' : 'Calculez sur votre soroban, puis Espace ou tapez directement le résultat : le chrono s\'arrête à la première touche.');
+    clearTimeout(minuterieConsigne);
+    if (phase !== 'question') return;
+    remplir(retour, i < 3 ? consigne() : null);
+    const cible = ex;
+    if (i >= 3) minuterieConsigne = setTimeout(() => { if (ex === cible && phase === 'question' && dureeCalcul === null && !retour.textContent) remplir(retour, consigne()); }, 10000);
   }
+  let minuterieConsigne = null;
   let zoneLocalisationCourante = null;
   let timer = null;
   const debut = performance.now();
@@ -181,7 +219,7 @@ export function creerSerie(conteneur, o) {
 
   const majChrono = () => {
     const ecoule = performance.now() - debut;
-    if (opts.chrono) chrono.textContent = formaterDuree(ecoule);
+    if (opts.chrono && opts.defi) chrono.textContent = formaterDuree(ecoule);
     // Où en serait le fantôme à ce moment ? (on ne se mesure qu'à soi-même)
     if (course && phase !== 'fin') course.maj(resultats.length, ecoule);
     if (phase === 'question' && dureeCalcul === null && !flashEnCours && ex?.type !== 'tenir') majChronoExo(performance.now() - debutExercice);
@@ -202,9 +240,10 @@ export function creerSerie(conteneur, o) {
   }
   let objectifCourant = null;
   function majChronoExo(ms) {
+    // 0.56 : une ligne : « 15,4 s / 22,5 s » ; l'origine de l'objectif en info-bulle.
     remplir(chronoExo, ...[
-      h('div', { class: 'temps' }, formaterDuree(ms)),
-      objectifCourant ? h('div', { class: `objectif${ms / 1000 <= objectifCourant.s ? ' tenu' : ''}` }, `objectif ${formaterDuree(objectifCourant.s * 1000)}`, h('br'), `(${objectifCourant.nom})`) : null,
+      h('span', { class: 'temps' }, formaterDuree(ms)),
+      objectifCourant ? h('span', { class: `objectif${ms / 1000 <= objectifCourant.s ? ' tenu' : ''}`, title: `objectif : ${objectifCourant.nom}` }, ` / ${formaterDuree(objectifCourant.s * 1000)}`) : null,
     ].filter(Boolean));
   }
 
@@ -220,6 +259,7 @@ export function creerSerie(conteneur, o) {
 
   function suivant() {
     clearTimeout(timer);
+    if (recordAvant === undefined) recordAvant = opts.record?.() ?? null;
     if (i >= opts.nombre || opts.fin?.()) { terminer(); return; }
     // Un calcul qui a posé problème revient, sans le dire, une dizaine d'exercices plus tard.
     const rappel = aRevoir.findIndex((x) => x.a <= i);
@@ -487,7 +527,7 @@ export function creerSerie(conteneur, o) {
       const typeErreur = typeErreurOperation(ex, reponse);
       if (typeErreur) await noterErreurOperation(typeErreur, String(ex.type).startsWith('div'));
     }
-    pastilles.append(h('span', { class: `pastille-res ${juste ? 'ok' : 'ko'}`, title: juste ? 'juste' : `faux (${valeur(ex, ex.resultat)})` }, juste ? '✓' : '✗'));
+    marquerPastille(juste, juste ? 'juste' : `faux (${valeur(ex, ex.resultat)})`);
 
     const t = tempsParUnite(ex, dureeMs);
     if (!opts.defi && !opts.sansMemoireErreurs && ex.type === 'addsub' && !ex.flash && !ex.voix) {
@@ -524,6 +564,11 @@ export function creerSerie(conteneur, o) {
         : ` · objectif ${formaterDuree(objectifCourant.s * 1000)}`);
     }
     if (juste) {
+      // 0.56 : record de vitesse battu (secondes par chiffre, sur l'historique de la leçon) : un signal net, après coup.
+      if (recordAvant && t && ex.type === 'addsub' && !ex.voix && !aideUtilisee && t < recordAvant) {
+        signalerRecord(`Meilleur temps : ${Math.round(60 / t)} CPM`, `(avant ${Math.round(60 / recordAvant)})`);
+        recordAvant = t;
+      }
       retour.className = 'retour ok';
       remplir(retour, h('span', { class: 'grand-signe' }, '✓'), ` Juste : ${valeur(ex, ex.resultat)}`, temps, course ? course.ecart(resultats.length, performance.now() - debut) : null);
       phase = 'transition';
@@ -621,7 +666,7 @@ export function creerSerie(conteneur, o) {
     phase = 'traitement';
     const dureeMs = dureeCalcul;
     resultats.push({ ex, reponse: null, juste, dureeMs, aide: aideUtilisee, autoEvalue: true });
-    pastilles.append(h('span', { class: `pastille-res ${juste ? 'ok' : 'ko'}` }, juste ? '✓' : '✗'));
+    marquerPastille(juste);
     await noterReponse(juste);
     // Auto-évalué : volume oui, niveau et diagnostic des gestes non.
     await opts.surExercice?.({ juste, reponse: null, dureeMs, t: tempsParUnite(ex, dureeMs), aide: aideUtilisee, autoEvalue: true }, ex, i);
@@ -697,6 +742,8 @@ export function creerSerie(conteneur, o) {
     /** Arrête la série tout de suite (bilan via surFin), ex. quand le temps de l'arcade est écoulé. */
     terminer() { if (phase !== 'fin') { clearTimeout(timer); terminer(); } },
     detruire() {
+      clearTimeout(minuterieConsigne);
+      clearTimeout(minuterieRecord);
       phase = 'fin';
       if (ex?.voix) taire();
       clearTimeout(timer);

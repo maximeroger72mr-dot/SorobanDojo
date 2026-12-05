@@ -139,8 +139,10 @@ export default {
       const rec = records()[cle];
       remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, voir ? `← ${voir === 'marathon' ? 'Marathon' : 'Lièvre'}` : '← Rythme et endurance'),
         h('h1', {}, `Marathon : ${c.libelle}`),
-        h('p', { class: 'discret' }, `${r.chiffresMax ? `${r.chiffres} à ${r.chiffresMax} chiffres` : `${r.chiffres} chiffre${r.chiffres > 1 ? 's' : ''}`} · ${Number.isFinite(r.objectif) ? `${r.objectif} lignes` : 'sans fin'}${r.tranche && r.tranche !== 5 ? ` · sous-total toutes les ${r.tranche} lignes` : ''}${r.zeros ? ' · zéros internes' : ''}${r.variante === 'cascade' ? ' · soustractions en cascade' : ''}${rec ? ` · record : ${Number.isFinite(r.objectif) ? formaterDuree(rec.dureeMs) : `${rec.points} lignes`}` : ''}`),
+        // 0.56 (audit visuel, P3-6) : la 1re ligne (le départ) peut avoir un chiffre de plus que les autres.
+        h('p', { class: 'discret garder' }, `${r.chiffresMax ? `${r.chiffres} à ${r.chiffresMax} chiffres` : `lignes de ${r.chiffres} chiffre${r.chiffres > 1 ? 's' : ''} (départ à ${r.chiffres + 1} possible)`} · ${Number.isFinite(r.objectif) ? `${r.objectif} lignes` : 'sans fin'}${r.tranche && r.tranche !== 5 ? ` · sous-total toutes les ${r.tranche} lignes` : ''}${r.zeros ? ' · zéros internes' : ''}${r.variante === 'cascade' ? ' · soustractions en cascade' : ''}${rec ? ` · record : ${Number.isFinite(r.objectif) ? formaterDuree(rec.dureeMs) : `${rec.points} lignes`}` : ''}`),
         note ? h('p', { class: 'discret' }, note) : null);
+      el.classList.add('en-exercice'); // 0.56 : l'explication se replie, la colonne tient dans l'écran
       courant = creerMarathon(el, {
         contraintes: c,
         chiffres: r.chiffres,
@@ -206,6 +208,7 @@ export default {
         surcharge ? h('p', { class: 'consigne' }, `Une seule colonne, environ ${DUREE_SURCHARGE_S} secondes, à ${sec(r.cadence)} par ligne : ${pctSurcharge - 100} % plus vite que votre meilleur rythme sur ce geste${surcharge.allege ? ' (moins que d\'habitude : vos derniers sprints n\'ont pas tenu)' : ''}. Le but n'est pas d'avoir juste, mais de suivre : accrochez-vous au surligneur. Rien n'est noté sur votre carte de maîtrise.`) : null,
         note ? h('p', { class: 'discret' }, note) : null,
         r.cadence === 'auto' && gardee ? h('p', { class: 'discret' }, `Reprise à ${sec(cadence)} par ligne : vous vous étiez arrêté à ${sec(gardee)} sur ce réglage.`) : null);
+      el.classList.add('en-exercice');
       courant = creerLievre(el, {
         contraintes: c,
         chiffres: r.chiffres,

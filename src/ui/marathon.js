@@ -74,9 +74,11 @@ export function creerMarathon(conteneur, o) {
   const retour = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });
   const racine = h('div', { class: 'marathon' },
     h('div', { class: 'ruban-entete' }, compteur, infoJoker, h('span', { style: 'flex:1' }), chrono),
-    course?.el ?? null, consigne, zoneLignes,
-    h('div', { class: 'ligne' }, saisie, h('button', { class: 'btn principal', onclick: () => valider() }, 'Valider ', h('kbd', {}, 'Entrée'))),
-    retour);
+    course?.el ?? null, consigne,
+    // 0.56 (audit visuel) : la colonne au centre, le sous-total tapé sous la tige des unités.
+    h('div', { class: 'colonne-enonce' }, h('div', { class: 'pile-calcul' }, zoneLignes, h('span', { class: 'pile-vide' }),
+      h('div', { class: 'ligne ligne-saisie' }, saisie), h('div', { class: 'ligne actions-saisie' }, h('button', { class: 'btn principal', onclick: () => valider() }, 'Valider ', h('kbd', {}, 'Entrée')))),
+    retour));
   conteneur.append(racine);
   racine.dataset.enCours = '1';
 

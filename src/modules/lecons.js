@@ -70,6 +70,12 @@ import { PIEGES_LECON } from '../core/piegesCours.js';
 import { h, formaterDuree, remplir, raccourcis, formaterNombre } from '../ui/dom.js';
 import { alea } from '../core/hasard.js';
 
+/** 0.56 : meilleur temps par chiffre des colonnes justes récentes d'une leçon (10 au moins), sinon null. */
+export function meilleurTemps(hist = []) {
+  const t = hist.filter((x) => x.ok && x.t > 0).map((x) => x.t);
+  return t.length >= 10 ? Math.min(...t) : null;
+}
+
 /** Leçon précédente sur la même piste (soroban ou anzan). */
 export const precedente = (sp) => SOUS_PALIERS.slice(0, sp.ordre).reverse().find((x) => pisteDe(x) === pisteDe(sp)) ?? null;
 /** Leçon suivante sur la même piste. */
@@ -236,8 +242,11 @@ export default {
             h('button', { class: 'lien', onclick: () => { piste = null; changer(carte); } }, 'Voir tout le parcours →')));
       } else el.append(
         h('h1', {}, 'Leçons guidées'),
-        h('p', { class: 'discret' }, `Les calculs se font sur votre soroban ; l'application corrige et explique. Chaque étape : comprendre, s'entraîner (le compteur indique le volume d'ancrage), puis un mini-test de ${TEST.exercices} calculs (${TEST.reussitesMin} réussites exigées, 10 à 12 sur les colonnes très longues, et la vitesse de la leçon : l'argent, l'allure du grade qu'elle prépare après le 6e kyū).`),
-        h('p', { class: 'discret' }, 'Niveaux : bronze → argent (l\'allure du 6e kyū) → or (4e kyū) → platine (2e kyū). Après le 6e kyū, l\'argent d\'une leçon demande l\'allure du grade qu\'elle prépare (la vitesse de son mini-test), et l\'or 20 % de mieux. Un geste est acquis quand il est juste ET rapide ; le niveau se calcule sur vos 30 derniers exercices.'),
+        // 0.56 (audit visuel, P2-6) : une phrase ; le détail (mini-test, niveaux) replié.
+        h('p', {}, 'Sur votre soroban : comprendre le geste, s\'entraîner, puis un mini-test. L\'application corrige et explique.'),
+        h('details', { class: 'comment-ca-marche' }, h('summary', {}, 'Comment ça marche ?'),
+          h('p', { class: 'discret' }, `Les calculs se font sur votre soroban ; l'application corrige et explique. Chaque étape : comprendre, s'entraîner (le compteur indique le volume d'ancrage), puis un mini-test de ${TEST.exercices} calculs (${TEST.reussitesMin} réussites exigées, 10 à 12 sur les colonnes très longues, et la vitesse de la leçon : l'argent, l'allure du grade qu'elle prépare après le 6e kyū).`),
+          h('p', { class: 'discret' }, 'Niveaux : bronze → argent (l\'allure du 6e kyū) → or (4e kyū) → platine (2e kyū). Après le 6e kyū, l\'argent d\'une leçon demande l\'allure du grade qu\'elle prépare (la vitesse de son mini-test), et l\'or 20 % de mieux. Un geste est acquis quand il est juste ET rapide ; le niveau se calcule sur vos 30 derniers exercices.')),
       );
       const diag = encadreDiagnostic(null, 3);
       if (diag) el.append(diag);
@@ -784,6 +793,9 @@ export default {
           remplir(zoneTravail);
           if (mode === 'une') {
             let n = 0;
+            // 0.56 (audit visuel) : l'en-tête se replie dès le début de l'entraînement, et plus seulement à la
+            // première réponse : l'énoncé d'abord. Échap ou « Tout afficher » rouvre tout.
+            concentration(true);
             // Tranches de 10 exercices équilibrées : tous les gestes de la leçon y passent.
             const suivant = fluxEquilibre(sp, 10, () => poidsDe(sp));
             // 0.42 : mode précision (voir minitest.modePrecision) : seulement pour qui va vraiment vite
@@ -809,6 +821,7 @@ export default {
               },
               filtreDiagnostic: sp.autorises,
               evaluation: () => evaluerPalier(sp.id, famille(sp)),
+              record: () => meilleurTemps(etatPalier(sp.id).hist),
               doigteMasque: () => evaluerPalier(sp.id, famille(sp)).index >= 2,
               doigteForce: (ex) => ex?.phase === 'filet',
               horsReference: (ex) => (!!ex?.phase && ex.phase !== 'reference') || !!ex?.horsFormat,
@@ -816,8 +829,6 @@ export default {
               // volume d'entraînement, pas pour le niveau.
               surExercice: async (res, ex) => {
                 n += 1;
-                // 0.49 : à la première réponse, l'en-tête se replie (mode concentration).
-                if (n === 1) concentration(true);
                 if (!res.aide) await avancerRemediation(res.juste);
                 if (res.voix && voix.spc) {
                   voix.erreursSuite = res.juste ? 0 : voix.erreursSuite + 1;

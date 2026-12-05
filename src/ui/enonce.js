@@ -31,7 +31,9 @@ export function consigneArrondi(decimales) {
  */
 export function rendreEnonce(ex, o = {}) {
   // Denpyōzan : la consigne renvoie à la liasse (bordereaux et ligne à additionner).
-  if (ex.denpyo) return h('div', { class: `operation enonce-denpyo${o.compact ? ' compacte' : ''}` }, `Bordereaux ${ex.denpyo.debut} à ${ex.denpyo.fin}, ligne ${ex.denpyo.ligne}`);
+  // 0.56 (audit visuel) : la ligne à additionner en grand, la plage de bordereaux dessous (avant : une
+  // phrase en police de calcul, coupée sur deux lignes).
+  if (ex.denpyo) return h('div', { class: `enonce-denpyo${o.compact ? ' compacte' : ''}` }, h('div', { class: 'denpyo-ligne' }, `Ligne ${ex.denpyo.ligne}`), h('div', { class: 'denpyo-plage' }, `bordereaux ${ex.denpyo.debut} à ${ex.denpyo.fin}`));
   // Consigne de situation (ex. « Ticket de caisse : … ») au-dessus de l'énoncé.
   if (ex.consigne && !o.sansConsigne) {
     return h('div', {}, h('div', { class: 'consigne-situation' }, ex.consigne), rendreEnonce(ex, { ...o, sansConsigne: true }));

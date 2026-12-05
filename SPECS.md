@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.55.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.56.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.55 : 369 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.56 : 373 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,54 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.56.0 : refonte visuelle (audit visuel 0.55)
+
+Audit visuel et ergonomique (portable 1366 × 768, tablette, clair et sombre, daltonisme), plus les retours de
+l'élève sur ses captures (colonne trop chargée et pas assez centrée, feuille trop petite, marathon et denpyō).
+Tous les chantiers en une version.
+
+- **Écran d'exercice** (série) : une colonne centrée. L'énoncé, puis la saisie dessous, ALIGNÉS À DROITE (la
+  réponse se tape sous la tige des unités) ; « Valider » à côté ; la correction juste sous la saisie (avant :
+  450 px à droite). Un seul chrono : le temps du calcul (« 15,4 s / 22,5 s », l'origine de l'objectif en
+  info-bulle) ; en épreuve, le temps total seul. La consigne aux 3 premiers calculs, puis après 10 s sans
+  réponse. Les chiffres suivent la hauteur de l'écran (jusqu'à 3,6 rem ; colonnes longues entières).
+  Leçons : l'en-tête se replie dès le début de l'entraînement (avant : à la première réponse).
+- **Grande colonne** (réglage, Options de la série ou Réglages › Apparence) : façon téléprompteur, jusqu'à
+  5,2 rem. Les feuilles, l'examen et le denpyō gardent leur taille réelle. **Masquer le chrono pendant
+  l'apprentissage** (réglage) : le temps reste mesuré, et affiché en épreuve, défi et jeu.
+- **Progression d'une série** : une case par calcul, à remplir (pleine bleue : juste ; creuse vermillon :
+  faux ; grise : à venir). Les jauges deviennent des barres qui se remplissent. **Meilleur temps battu**
+  (leçons) : « Meilleur temps : 52 CPM (avant 48) », après la réponse, 3 s, jamais pendant le calcul ; sur les
+  colonnes justes récentes de la leçon (10 au moins).
+- **Feuilles** : chiffres à la taille des nombres (2,4 rem jusqu'à 4 chiffres, 1,6 rem au-delà de 12
+  caractères), cases élargies d'autant ; jusqu'à 1 500 px de large sur grand écran.
+- **Denpyō** : le bordereau en grand (2 rem), à gauche, qui reste en vue ; flèches et numéro dessous ; la ligne
+  du problème en cours repérée. Chaque problème : « Ligne 3 » en grand, « bordereaux 1 à 10 » dessous.
+- **Marathon** : la colonne au centre, le sous-total sous les unités ; l'explication repliée pendant la course ;
+  « lignes de 1 chiffre (départ à 2 possible) ».
+- **Flash anzan et dictée** : réglages et explications repliés pendant l'exercice (bouton « Réglages ») : le
+  flash tient dans l'écran en 1366 × 768. Un seul « Commencer » (avant : un second attendait sous un écran
+  vide). « À mon niveau » en un clic (la marche du moment, comme dans la séance) ; les réglages sous
+  « Personnaliser ».
+- **Séance** : la barre devient une ligne fine (« Séance ▬▬▬▬▭▭▭ 4 / 7 · Anzan ») ; pendant une étape,
+  « Aujourd'hui » reste actif dans le menu et le fil dit « Aujourd'hui › Séance du jour · étape 4 / 7 : … ».
+- **Accueil** : une ligne (« 15e kyū → 14e kyū · encore 4 leçons ») ; le mot du prof en 3 phrases (aujourd'hui,
+  pourquoi, la veille), le reste dans « En savoir plus » ; un **tableau de bord** : la barre vers le prochain kyū
+  (leçons faites sur exigées) et la vitesse des 8 dernières semaines au même format (chaque geste comparé à
+  lui-même : un geste plus lent qui arrive ne fait pas croire à un recul, `core/tableauBord.js`). L'objectif
+  lointain passe en bas. L'examen blanc à la place de la leçon : la raison de la leçon n'est plus dite (elle
+  contredisait « Aujourd'hui : l'examen blanc »). **Bilan de séance** en tuiles (exercices, justesse en barre,
+  minutes, records) et la liste de ce qui a progressé.
+- **Couleurs** : l'action principale en encre pleine ; le vermillon pour l'erreur et l'attention seulement ; le
+  juste en bleu (#005ea8 ; #7cc4ff en sombre), aussi la bonne tige du placement (le vert se confondait avec
+  le vermillon en protanopie et deutéranopie). Fond papier #faf9f6 et encre #141414 ; sombre #121212 et
+  #ebe9e4 (plus de noir et blanc purs). Option **fond crème** (Réglages › Apparence). Le menu garde la marque
+  vermillon. Niveaux (argent, or) : texte à l'encre, le métal sur une pastille.
+- **Cibles** : choix des tables en boutons bascule ; « ? » des feuilles à 28 px ; au doigt (écran tactile) :
+  cases de 26 px dans une ligne de 44 px, boutons et liens de 44 px. Touches lisibles dans les boutons.
+- **Pages de choix** : une phrase, puis « Comment ça marche ? » replié (Leçons, Drills, Tables, Flash anzan) ;
+  un seul bouton plein par écran (Tables : « Retenir » quand il y a des produits à retenir).
 
 ## Annexe D (0.47) — Les seuils et leur statut
 

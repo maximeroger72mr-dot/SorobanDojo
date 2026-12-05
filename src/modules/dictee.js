@@ -67,7 +67,7 @@ export default {
       if (m) selVoix.options[0].textContent = `Meilleure voix installée (${m.name})`;
       if (!voix.length) avertissement.textContent = 'Aucune voix française n\'a été trouvée sur cet ordinateur : la voix par défaut sera utilisée (Windows : Paramètres > Heure et langue > Voix ; Mac : Réglages > Accessibilité > Contenu énoncé).';
     });
-    const avertissement = h('p', { class: 'discret' }, voixDisponible() ? '' : 'La synthèse vocale n\'est pas disponible ici.');
+    const avertissement = h('p', { class: 'discret garder' }, voixDisponible() ? '' : 'La synthèse vocale n\'est pas disponible ici.');
     const indicateur = h('div', { class: 'flash-ecran dictee-ecran' }, '🔈');
     const progres = h('div', { class: 'pastilles' });
     const saisie = h('input', { type: 'text', inputmode: 'numeric', class: 'saisie-nombre', placeholder: 'Résultat', autocomplete: 'off', style: 'display:none' });
@@ -155,6 +155,9 @@ export default {
 
     async function action() {
       if (etat === 'repos' || etat === 'fin') {
+        // 0.56 (audit visuel) : réglages et explications repliés pendant la dictée : l'écran dit « écoutez ».
+        el.classList.add('en-exercice');
+        el.closest('main')?.scrollTo?.({ top: 0 });
         serie = { index: 0, justes: 0, dureeMs: 0, fautes: 0, suite: 0, descendu: false, enregistree: false };
         r = reglagesSerie();
         remplir(progres);

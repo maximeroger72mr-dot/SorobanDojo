@@ -23,17 +23,32 @@ import { h, formaterDuree, formaterNombre, remplir, raccourcis } from './dom.js'
  */
 function liasse(bordereaux) {
   let k = 0;
+  let visee = null; // 0.56 : la ligne du problème en cours, repérée d'un trait (entraînement)
   const corps = h('div', { class: 'bordereau' });
-  const afficher = () => remplir(corps, h('div', { class: 'bordereau-titre' }, `Bordereau ${k + 1} / ${bordereaux.length}`),
-    h('ol', {}, bordereaux[k].map((x) => h('li', {}, formaterNombre(x)))));
+  const numero = h('span', { class: 'numero-bordereau' });
+  const afficher = () => {
+    numero.textContent = `${k + 1} / ${bordereaux.length}`;
+    remplir(corps, h('div', { class: 'bordereau-titre' }, `Bordereau n° ${k + 1}`),
+      h('ol', {}, bordereaux[k].map((x, j) => h('li', { class: j + 1 === visee ? 'visee' : '' }, formaterNombre(x)))));
+  };
   const tourner = (pas) => { k = Math.max(0, Math.min(bordereaux.length - 1, k + pas)); afficher(); };
   afficher();
-  const el = h('div', { class: 'liasse', tabindex: '0', 'aria-label': 'Liasse de bordereaux' },
-    h('button', { class: 'btn', type: 'button', onclick: () => tourner(-1) }, '◀'), corps, h('button', { class: 'btn', type: 'button', onclick: () => tourner(1) }, '▶'),
+  // 0.56 (audit visuel) : le bordereau en grand, les flèches et le numéro dessous, comme une liasse qu'on feuillette.
+  const el = h('div', { class: 'liasse', tabindex: '0', 'aria-label': 'Liasse de bordereaux' }, corps,
+    h('div', { class: 'tourner' }, h('button', { class: 'btn', type: 'button', 'aria-label': 'Bordereau précédent', onclick: () => tourner(-1) }, '◀'), numero,
+      h('button', { class: 'btn', type: 'button', 'aria-label': 'Bordereau suivant', onclick: () => tourner(1) }, '▶')),
     h('span', { class: 'discret' }, 'Page suivante / précédente pour tourner'));
+  el.viser = (ligne) => { visee = ligne; afficher(); };
   el.addEventListener('keydown', (e) => { if (e.key === 'PageDown' || e.key === 'ArrowRight') { tourner(1); e.preventDefault(); } if (e.key === 'PageUp' || e.key === 'ArrowLeft') { tourner(-1); e.preventDefault(); } });
   document.addEventListener('keydown', (e) => { if (!el.isConnected) return; if (e.key === 'PageDown') { tourner(1); e.preventDefault(); } if (e.key === 'PageUp') { tourner(-1); e.preventDefault(); } });
   return el;
+}
+
+/** 0.56 : taille des chiffres et largeur des cases d'une feuille de colonnes, selon le plus long nombre (signe compris). */
+export function styleColonnes(car) {
+  const rem = car <= 6 ? 2.4 : car <= 8 ? 2.1 : car <= 11 ? 1.85 : 1.6;
+  const px = Math.round(car * rem * 16 * 0.62 + 40);
+  return `--taille-feuille: ${rem}rem; grid-template-columns: repeat(auto-fill, minmax(${Math.max(130, px)}px, 1fr))`;
 }
 
 /**
@@ -107,11 +122,13 @@ export function creerFeuille(conteneur, o) {
 
   const sectionsEl = o.sections.map((sec, si) => h('section', { class: 'section-feuille' },
     sec.titre ? h('h2', {}, sec.titre, sec.points ? h('span', { class: 'discret' }, ` · ${sec.points} point${sec.points > 1 ? 's' : ''} par problème`) : null) : null,
-    sec.liasse ? liasse(sec.liasse) : null,
+    sec.liasse ? (sec.liasseEl = liasse(sec.liasse)) : null,
     // Colonnes de grands nombres (10 chiffres au 1er kyū) : la case s'élargit avec le plus long
     // nombre, séparateurs et signe compris, pour que deux colonnes voisines ne se chevauchent pas.
+    // 0.56 (audit visuel) : les chiffres grossissent quand les nombres sont courts (2,4 rem jusqu'à 4 caractères,
+    // 1,6 rem au-delà de 12), et la case suit.
     h('div', { class: `grille-feuille ${sec.problemes[0]?.type === 'addsub' && !sec.liasse ? 'colonnes' : 'operations'}`,
-      style: sec.problemes[0]?.type === 'addsub' && !sec.liasse ? `grid-template-columns: repeat(auto-fill, minmax(${Math.max(130, 17 * Math.max(...sec.problemes.flatMap((ex) => (ex.lignes ?? []).map((l) => formaterNombre(l.n).length + 2))) + 44)}px, 1fr))` : null },
+      style: sec.problemes[0]?.type === 'addsub' && !sec.liasse ? styleColonnes(Math.max(...sec.problemes.flatMap((ex) => (ex.lignes ?? []).map((l) => formaterNombre(l.n).length + 2)))) : null },
       sec.problemes.map((ex) => {
         numero += 1;
         const avecReste = ex.reste !== undefined;
@@ -162,6 +179,8 @@ export function creerFeuille(conteneur, o) {
     else if (cases[i + 1]) cases[i + 1].input.focus();
     else demanderFin(c.inputReste ?? c.input);
   }));
+  // 0.56 : denpyō : la ligne du problème en cours est repérée sur le bordereau.
+  cases.forEach((c) => { if (c.ex.denpyo) c.input.addEventListener('focus', () => o.sections[c.section].liasseEl?.viser?.(c.ex.denpyo.ligne)); });
   cases[0]?.input.focus({ preventScroll: true });
   // La feuille se cale d'elle-même en haut de l'écran : on ne voit que la barre (titre, temps) et
   // les problèmes, quels que soient la taille de la fenêtre et ce qui précède (réglages, consignes).

@@ -74,15 +74,20 @@ export const app = {
     const ecran = ECRANS.find((e) => e.id === id) ?? seance;
     nettoyage?.();
     remplir(zone);
+    zone.className = 'contenu'; // 0.56 : « en-exercice » (posé par un module) ne survit pas à l'écran
     zone.parentElement.scrollTop = 0; // la zone défilante est <main>, autour du contenu centré
     nettoyage = ecran.monter(zone, app, params) ?? null;
     replierReglages(zone);
-    majFil(ecran, params);
     ecranCourant = ecran.id;
+    // 0.56 (audit visuel) : une étape de la séance du jour reste DANS la séance : « Aujourd'hui » reste
+    // actif dans le menu, et le fil dit « Aujourd'hui › Séance du jour · étape 3 / 7 : … ».
+    const etape = etapeSeance(ecran.id);
+    majFil(ecran, params, etape);
     majBarreSeance();
-    for (const b of nav.querySelectorAll('button[data-id]')) b.classList.toggle('actif', b.dataset.id === entreeDe(ecran.id));
+    const entree = etape ? 'seance' : entreeDe(ecran.id);
+    for (const b of nav.querySelectorAll('button[data-id]')) b.classList.toggle('actif', b.dataset.id === entree);
     // Section courante (codes couleur du thème « signalétique »).
-    document.body.dataset.section = entreeDe(ecran.id);
+    document.body.dataset.section = entree;
     app.majBadges();
   },
   /** Met à jour les pastilles du menu (ex. révisions dues, sur « Aujourd'hui »). */
@@ -114,7 +119,13 @@ function construireNavigation() {
  */
 const fil = h('nav', { class: 'fil-ariane', 'aria-label': 'Vous êtes ici', hidden: true });
 zone.before(fil);
-function majFil(ecran, params) {
+function majFil(ecran, params, etape = null) {
+  if (etape) {
+    fil.hidden = false;
+    remplir(fil, h('button', { class: 'lien', onclick: () => app.aller('seance') }, 'Aujourd\'hui'), h('span', { class: 'separateur', 'aria-hidden': 'true' }, '›'),
+      h('span', { class: 'etape-fil' }, `Séance du jour · étape ${etape.numero} / ${etape.total} : ${etape.titre}`));
+    return;
+  }
   const section = MENU.find((m) => m.ecran.id === entreeDe(ecran.id));
   if (!section || section.ecran === ecran) { fil.hidden = true; return; }
   fil.hidden = false;
@@ -133,6 +144,13 @@ function majFil(ecran, params) {
 const barreSeance = h('div', { class: 'barre-seance', hidden: true });
 zone.before(barreSeance);
 let ecranCourant = null;
+/** L'écran ouvert est-il l'étape en cours de la séance du jour ? { numero, total, titre } ou null. */
+function etapeSeance(id) {
+  let e = null;
+  try { e = id !== 'seance' ? etatSeance() : null; } catch (err) { console.error('Séance :', err); }
+  if (!e?.prochaine || e.prochaine.aller[0] !== id) return null;
+  return { numero: Math.min(e.total, e.faits + 1), total: e.total, titre: e.prochaine.titre };
+}
 function majBarreSeance() {
   // 0.40 : la barre de séance ne doit jamais empêcher un écran de s'afficher.
   let e = null;
@@ -142,8 +160,11 @@ function majBarreSeance() {
   // On est déjà sur l'étape à faire : on l'indique, et on propose la suivante.
   const ici = e.prochaine && e.prochaine.aller[0] === ecranCourant;
   const suivante = ici ? e.ensuite : e.prochaine;
+  // 0.56 (audit visuel) : une ligne fine, la séance en cases à remplir, plus un cadre de 56 px.
   remplir(barreSeance,
-    h('span', {}, h('strong', {}, 'Séance du jour'), ` · ${e.faits} / ${e.total} faits`, ici ? ` · en cours : ${e.prochaine.titre}` : ''),
+    h('span', { class: 'progres-seance', 'aria-label': `Séance du jour : ${e.faits} sur ${e.total} faits` },
+      h('strong', {}, 'Séance'), h('span', { class: 'cases-seance', 'aria-hidden': 'true' }, Array.from({ length: e.total }, (_, k) => h('span', { class: k < e.faits ? 'fait' : k === e.faits && ici ? 'en-cours' : '' }))),
+      ` ${e.faits} / ${e.total}`, ici ? h('span', { class: 'discret' }, ` · ${e.prochaine.titre}`) : ''),
     suivante
       ? h('button', { class: 'btn', onclick: () => app.aller(...suivante.aller) }, `${ici ? 'Ensuite' : 'Suivant'} : ${suivante.titre} →`)
       : ici ? h('button', { class: 'btn', onclick: () => app.aller('seance') }, 'Voir le plan')

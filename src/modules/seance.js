@@ -52,6 +52,7 @@ import { plateaux, chiffresAppris as chiffresApprisDe } from '../core/parcours.j
 import { h, formaterDuree, formaterPourcent, remplir } from '../ui/dom.js';
 import { avecInfobulles } from '../ui/termes.js';
 import { equilibreSemaine, planMois } from '../core/semaine.js';
+import { vitesseHebdo } from '../core/tableauBord.js';
 
 /** Secondes par exercice de leçon, d'après les dernières séries (25 s par défaut). */
 function secondesParExercice(d) {
@@ -697,7 +698,7 @@ export function plan(d, debut, seance0 = null) {
   garde.sort((a, b) => ORDRE_BLOCS.indexOf(a.blocSeance) - ORDRE_BLOCS.indexOf(b.blocSeance));
   const minutes = garde.reduce((t, it) => t + it.minutes, 0);
   const theme = themeDuJour(decision, examEssentiel ? exam : null, garde);
-  const mot = motDuProf(d, date, decision, { theme, difficiles, vitesse, examenHorsSeance: socleEnBonus ? 'socle' : !!exam && !examEssentiel, leconEnBonus: !!leconEnBonus && !leconEnBonus.fait });
+  const mot = motDuProf(d, date, decision, { theme, difficiles, vitesse, examenHorsSeance: socleEnBonus ? 'socle' : !!exam && !examEssentiel, examenAuPlan: !!exam && !!examEssentiel && !socleEnBonus, leconEnBonus: !!leconEnBonus && !leconEnBonus.fait });
   // Pour compléter (une fois l'objectif atteint) : ce qui n'a pas tenu, puis une planche, un flash
   // anzan, un jeu (et, si le temps restant est long, d'autres idées).
   const restant = Math.max(0, objectif - minutesAujourdhui() - garde.filter((it) => !it.fait).reduce((t, it) => t + it.minutes, 0));
@@ -954,14 +955,66 @@ function carteHebdo(d) {
 }
 
 /** Carte « Séance terminée » : chiffres, progrès, records, succès, et la suite pour demain. */
+/**
+ * 0.56 (audit visuel) : le tableau de bord de l'accueil : la marche vers le prochain kyū (leçons faites
+ * sur leçons exigées) et la vitesse des 8 dernières semaines, au même format (core/tableauBord.js).
+ */
+function carteTableauBord(d, jalon, app) {
+  const tuiles = [];
+  if (jalon?.total) {
+    const faites = jalon.total - jalon.restantes;
+    tuiles.push(h('div', { class: 'tuile-bord' },
+      h('div', { class: 'tuile-titre' }, `Vers le ${jalon.nom}`),
+      h('div', { class: 'tuile-valeur' }, `${faites} / ${jalon.total}`, h('span', { class: 'unite' }, ' leçons')),
+      h('div', { class: 'jauge', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': jalon.total, 'aria-valuenow': faites, 'aria-label': `Leçons du ${jalon.nom}` }, h('div', { style: `width:${Math.round((100 * faites) / jalon.total)}%` })),
+      h('div', { class: 'discret' }, jalon.restantes ? (jalon.jours ? `encore ${jalon.restantes}, environ ${jalon.jours} jours à ce rythme` : `encore ${jalon.restantes}`) : 'toutes faites : l\'examen vous attend')));
+  }
+  const v = vitesseHebdo(d, aujourdhui());
+  if (v) {
+    const pts = v.points;
+    const der = pts.at(-1).cpm;
+    const ecart = der - pts[0].cpm;
+    tuiles.push(h('div', { class: 'tuile-bord' },
+      h('div', { class: 'tuile-titre' }, `Vitesse · colonnes de ${v.lignes} lignes à ${v.chiffres} chiffre${v.chiffres > 1 ? 's' : ''}`),
+      h('div', { class: 'tuile-valeur' }, `${der}`, h('span', { class: 'unite' }, ' CPM'), h('span', { class: `ecart-bord${ecart > 0 ? ' mieux' : ''}` }, ecart ? ` ${ecart > 0 ? '+' : '−'}${Math.abs(ecart)} en ${pts.length - 1} sem.` : ' stable')),
+      sparkline(pts.map((x) => x.cpm), `CPM par semaine, au même format : ${pts.map((x) => x.cpm).join(', ')}`)));
+  }
+  if (!tuiles.length) return null;
+  return h('div', { class: 'carte tableau-bord' }, h('div', { class: 'tuiles-bord' }, tuiles),
+    h('button', { class: 'lien', onclick: () => app.aller('progression') }, 'Toute ma progression →'));
+}
+
+/** Petite courbe (sans axes) : la tendance d'un coup d'œil ; le dernier point marqué. */
+function sparkline(vals, titre) {
+  const L = 240; const H = 56; const m = 6;
+  const min = Math.min(...vals); const max = Math.max(...vals);
+  const x = (i) => m + (i / Math.max(1, vals.length - 1)) * (L - 2 * m);
+  const y = (v) => (max === min ? H / 2 : m + (1 - (v - min) / (max - min)) * (H - 2 * m));
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${L} ${H}`); svg.setAttribute('class', 'sparkline'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', titre);
+  const ligne = document.createElementNS(ns, 'polyline');
+  ligne.setAttribute('points', vals.map((v, i) => `${x(i)},${y(v)}`).join(' ')); ligne.setAttribute('class', 'trace');
+  const point = document.createElementNS(ns, 'circle');
+  point.setAttribute('cx', x(vals.length - 1)); point.setAttribute('cy', y(vals.at(-1))); point.setAttribute('r', 4); point.setAttribute('class', 'point');
+  svg.append(ligne, point);
+  return svg;
+}
+
 function carteBilan(bilan, d) {
   const succes = bilan.nouveauxSucces.map((id) => SUCCES.find((s) => s.id === id)?.nom).filter(Boolean);
+  // 0.56 (audit visuel) : le bilan en un coup d'œil : trois chiffres, la justesse en barre, puis ce qui a progressé.
+  const part = bilan.exercices ? bilan.justes / bilan.exercices : 0;
   return h('div', { class: 'carte bilan-seance' },
     h('h2', { style: 'margin-top:0' }, 'Séance du jour terminée'),
-    h('p', {}, `${bilan.exercices} exercice${bilan.exercices > 1 ? 's' : ''} · réussite ${formaterPourcent(bilan.justes, bilan.exercices)} · ${bilan.dureeMs >= 90000 ? `${Math.round(bilan.dureeMs / 60000)} min` : formaterDuree(bilan.dureeMs)} de pratique`),
-    h('ul', {},
-      bilan.progres.length ? bilan.progres.map((p) => h('li', {}, `▲ ${p}`)) : h('li', { class: 'discret' }, 'Pas de changement de niveau cette fois : la régularité finit toujours par payer.'),
-      bilan.records.length ? h('li', {}, `${bilan.records.length} record${bilan.records.length > 1 ? 's' : ''} personnel${bilan.records.length > 1 ? 's' : ''} battu${bilan.records.length > 1 ? 's' : ''}`) : null,
+    h('div', { class: 'tuiles-bord' },
+      h('div', { class: 'tuile-bord' }, h('div', { class: 'tuile-titre' }, 'Exercices'), h('div', { class: 'tuile-valeur' }, String(bilan.exercices))),
+      h('div', { class: 'tuile-bord' }, h('div', { class: 'tuile-titre' }, 'Justesse'), h('div', { class: 'tuile-valeur' }, formaterPourcent(bilan.justes, bilan.exercices)),
+        h('div', { class: 'jauge', role: 'img', 'aria-label': `${bilan.justes} justes sur ${bilan.exercices}` }, h('div', { style: `width:${Math.round(100 * part)}%` }))),
+      h('div', { class: 'tuile-bord' }, h('div', { class: 'tuile-titre' }, 'Pratique'), h('div', { class: 'tuile-valeur' }, bilan.dureeMs >= 90000 ? `${Math.round(bilan.dureeMs / 60000)}` : formaterDuree(bilan.dureeMs), bilan.dureeMs >= 90000 ? h('span', { class: 'unite' }, ' min') : null)),
+      bilan.records.length ? h('div', { class: 'tuile-bord' }, h('div', { class: 'tuile-titre' }, 'Records'), h('div', { class: 'tuile-valeur record' }, `${bilan.records.length}`, h('span', { class: 'unite' }, ` battu${bilan.records.length > 1 ? 's' : ''}`))) : null),
+    h('ul', { class: 'progres-bilan' },
+      bilan.progres.length ? bilan.progres.map((p) => h('li', { class: /: (Or|Platine)$/.test(p) ? 'monte haut' : 'monte' }, p)) : h('li', { class: 'discret' }, 'Pas de changement de niveau cette fois : la régularité finit toujours par payer.'),
       succes.length ? h('li', {}, `Succès : ${succes.join(', ')}`) : null),
     h('p', {}, h('strong', {}, conseilDemain(d))));
 }
@@ -1035,11 +1088,15 @@ export default {
       const examAuPlan = [...p.essentiel, ...p.bonus, p.seanceLongue].some((it) => it?.examen);
       const allerExamen = jalon && !jalon.restantes && !examAuPlan
         ? h('button', { class: 'lien', onclick: () => (jalon.officiel ? app.aller('epreuves', { grade: jalon.id }) : app.aller('examen', {})) }, `Passer le ${jalon.nom} →`) : null;
+      // 0.56 (audit visuel, P2-5) : une ligne : le grade, le suivant, ce qui reste. Une seule durée (celle du plan,
+      // plus bas) ; l'objectif lointain passe en bas de page.
+      const lg = libelleGrade(d);
+      const actuel = lg.valeur && !/^aucun/.test(lg.valeur) ? `${lg.valeur} → ` : '';
       const phrase = jalon
-        ? `Vous préparez le ${jalon.nom}${jalon.restantes ? ` · encore ${jalon.restantes} leçon${jalon.restantes > 1 ? 's' : ''}` : examAuPlan ? ' · les leçons sont faites : l\'examen vous attend dans le plan du jour' : ' · les leçons sont faites : l\'examen se passe quand vous voulez'}${jalon.jours ? ` (environ ${jalon.jours} jours à ce rythme)` : ''} · aujourd'hui : ${p.minutes} min. `
-        : `Aujourd'hui : ${p.minutes} min.`;
+        ? `${actuel}${jalon.nom}${jalon.restantes ? ` · encore ${jalon.restantes} leçon${jalon.restantes > 1 ? 's' : ''}` : examAuPlan ? ' · les leçons sont faites : l\'examen vous attend dans le plan du jour' : ' · les leçons sont faites : l\'examen se passe quand vous voulez'}${jalon.jours ? ` (environ ${jalon.jours} jours à ce rythme)` : ''}. `
+        : '';
       el.append(h('h1', {}, 'Séance du jour'),
-        h('p', { class: 'ou-jen-suis' }, phrase, allerExamen),
+        phrase || allerExamen ? h('p', { class: 'ou-jen-suis', title: lg.detail }, phrase, allerExamen) : null,
         h('div', { class: 'statut-jour' },
           // La série de jours, écrite sur un petit soroban.
           // 0.38.3 : la régularité se compte en SEMAINES tenues (5 jours sur 7) ; la série de jours
@@ -1049,8 +1106,7 @@ export default {
             h('strong', {}, `${tenues.semaines} semaine${tenues.semaines > 1 ? 's' : ''}`), ` tenue${tenues.semaines > 1 ? 's' : ''} · depuis lundi ${Math.min(tenues.cetteSemaine, 7)} / ${JOURS_SEMAINE_TENUE} jours${tenues.tenueCetteSemaine ? ' ✓' : ''}`),
           h('span', {}, h('strong', {}, `${Math.floor(minutes)} / `), choixObjectif, ' aujourd\'hui',
             h('span', { class: 'jauge mini', role: 'progressbar', 'aria-label': 'Temps de pratique aujourd\'hui', 'aria-valuetext': `${Math.floor(minutes)} minutes sur ${objectif}`, 'aria-valuemin': 0, 'aria-valuenow': Math.round(minutes), 'aria-valuemax': objectif },
-              h('span', { style: `width:${Math.min(100, (100 * minutes) / objectif)}%` }))),
-          h('span', { title: libelleGrade(d).detail }, 'Grade : ', h('strong', {}, libelleGrade(d).valeur))));
+              h('span', { style: `width:${Math.min(100, (100 * minutes) / objectif)}%` })))));
       // 0.41 : séance de secours : un jour chargé, 5 minutes (échauffement, une révision, quelques
       // colonnes) plutôt que rien ; la journée compte comme pratiquée.
       if (!bilan && minutes < 5) {
@@ -1080,7 +1136,7 @@ export default {
           h('p', { style: 'margin-top:0' }, h('strong', {}, 'Votre premier kyū officiel est à portée : le 10e kyū. '), 'Le mitorizan seul rapporte 100 points sur 200, et il en faut 60 : vos colonnes suffisent. La multiplication du sujet viendra avec les leçons suivantes ; passez-le quand vous voulez, sans attendre.'),
           h('button', { class: 'btn principal', onclick: () => app.aller('epreuves', { grade: '10', auto: true }) }, `Passer le 10e kyū (${g.prochain.minutes} min) →`)));
       }
-      el.append(carteObjectif(d, () => afficher(bilan)));
+      const objectifLointain = carteObjectif(d, () => afficher(bilan));
 
       // --- séance terminée aujourd'hui : bilan, puis « Et maintenant ? » (une planche, un flash
       //     anzan, un jeu), et le plan enroulé pour refaire un point si on veut.
@@ -1113,7 +1169,7 @@ export default {
           h('details', { class: 'carte plan-enroule' },
             h('summary', {}, h('strong', {}, `Séance du jour ✓`), h('span', { class: 'discret' }, ' : cliquez pour refaire un point')),
             h('div', { class: 'liste-paliers' }, p.essentiel.map((it, i) => ligne(it, i)))),
-          carteHebdo(d));
+          carteHebdo(d), objectifLointain);
         return;
       }
 
@@ -1139,11 +1195,16 @@ export default {
             `${seance ? 'Continuer' : 'Commencer'} : ${prochaine.titre} →`),
           h('div', { class: 'discret' }, prochaine.detail)));
       }
-      // Téléphone : les deux premiers points, le reste replié (ouvert d'office sur grand écran).
-      const [debut, suite] = [p.mot.slice(0, 2), p.mot.slice(2)];
-      const large = typeof window === 'undefined' || window.innerWidth > 700;
+      // 0.56 (audit visuel, P2-4) : 3 phrases au plus : ce qu'on fait aujourd'hui, pourquoi, puis la suivante ;
+      // le reste replié (« En savoir plus »), sur tous les écrans.
+      const mot = [...p.mot];
+      const raison = p.decision?.raison;
+      const kr = raison ? mot.indexOf(raison) : -1;
+      if (kr > 1) { mot.splice(kr, 1); mot.splice(1, 0, raison); }
+      const [debut, suite] = [mot.slice(0, 3), mot.slice(3)];
       el.append(h('div', { class: 'carte mot-prof' }, h('div', { class: 'mot-prof-titre' }, 'Le mot du prof'), debut.map((x) => h('p', {}, x)),
-        suite.length ? h('details', { class: 'mot-prof-suite', ...(large ? { open: true } : {}) }, h('summary', {}, `La suite (${suite.length})`), suite.map((x) => h('p', {}, x))) : null));
+        suite.length ? h('details', { class: 'mot-prof-suite' }, h('summary', {}, `En savoir plus (${suite.length})`), suite.map((x) => h('p', {}, x))) : null),
+      carteTableauBord(d, jalon, app));
       const entete = h('div', { class: 'ligne' },
         h('h2', { style: 'margin:0;flex:1' }, seance ? `Séance en cours depuis ${new Date(seance.debut).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · ${faits} / ${p.essentiel.length}` : 'Votre séance'),
         seance ? h('button', { class: 'lien', onclick: async () => { const b = await finirSeance(); afficher(b); } }, 'Finir maintenant et voir le bilan') : null);
@@ -1166,7 +1227,7 @@ export default {
         h('h3', { class: 'titre-plan' }, 'Pour compléter', h('span', { class: 'discret' }, resteMin > p.minutes ? ` : il vous reste du temps, piochez ici (une nouvelle planche remplace celle qui est faite)` : ' : si vous avez encore du temps')),
         h('div', { class: 'liste-paliers' }, p.bonus.map((it) => ligne(it, null))),
         h('p', { class: 'discret' }, `La séance se termine d'elle-même quand les ${p.essentiel.length} points de l'essentiel sont faits (${Math.floor(minutes)} min aujourd'hui, objectif ${objectif} min) : la liste est fixée au début de la séance, aucun exercice ne s'y ajoute en route. « Pour compléter » est facultatif.`)),
-        carteHebdo(d), carteSemaineMois(d));
+        carteHebdo(d), carteSemaineMois(d), objectifLointain);
     }
     afficher();
   },

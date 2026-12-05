@@ -482,3 +482,213 @@ html:root table.carte-maitrise td.a-verifier { outline: 2px dashed var(--conseil
   :root[data-theme] .serie table.colonne:not(.compacte), :root[data-theme] .serie .operation:not(.compacte) { font-size: 1.6rem; }
   :root[data-theme] .serie table.colonne.longue:not(.compacte) { font-size: 1.15rem; }
 }
+
+/* ================================================================ 0.56 : refonte visuelle (audit visuel 0.55)
+ * Rôles des couleurs séparés : l'ACTION en encre pleine, le vermillon pour l'erreur et l'attention
+ * seulement, le JUSTE en bleu (couple orange-bleu, sûr pour les daltoniens), le conseil du prof en bleu
+ * hors exercice. Fond papier et encre presque noire (clair), gris très foncé et encre claire (sombre) :
+ * un contraste fort sans halo. Option « fond crème ». Juste et faux restent codés AUSSI par la forme. */
+:root[data-theme="suisse"] {
+  --fond: #faf9f6; --surface: #faf9f6; --texte: #141414; --discret: #4d4d4d; --tres-discret: #6b6b6b;
+  --ligne: #141414; --ligne-forte: #141414; --ligne-douce: #d9d6cf; --piste: #e6e3dc; --survol: #efede8; --surligne: #ffe5dc;
+  --accent: #141414; --sur-accent: #faf9f6; --accent-texte: #b83200; --marque: #b83200;
+  --ok: #005ea8; --erreur: #b83200; --alerte: #b83200; --fond-alerte: #fff0eb; --ligne-alerte: #b83200; --donnees: #141414;
+  --focus: #141414;
+}
+:root[data-theme="suisse"][data-fond="creme"] { --fond: #fbf3e0; --surface: #fbf3e0; --survol: #f3e9d2; --piste: #eadfc6; --ligne-douce: #d8ccb0; }
+:root[data-theme="suisse"][data-mode="sombre"] {
+  --fond: #121212; --surface: #121212; --texte: #ebe9e4; --discret: #b5b3ae; --tres-discret: #8f8d89;
+  --ligne: #ebe9e4; --ligne-forte: #ebe9e4; --ligne-douce: #3a3a3a; --piste: #2e2e2e; --survol: #1f1f1f; --surligne: #3a1a0c;
+  --accent: #ebe9e4; --sur-accent: #121212; --accent-texte: #ff7a4d; --marque: #ff7a4d;
+  --ok: #7cc4ff; --erreur: #ff7a4d; --alerte: #ff7a4d; --fond-alerte: #2a1208; --ligne-alerte: #ff7a4d; --donnees: #ebe9e4;
+  --focus: #ebe9e4; --fond-soroban: #1a1a1a;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="suisse"][data-mode="auto"] {
+    --fond: #121212; --surface: #121212; --texte: #ebe9e4; --discret: #b5b3ae; --tres-discret: #8f8d89;
+    --ligne: #ebe9e4; --ligne-forte: #ebe9e4; --ligne-douce: #3a3a3a; --piste: #2e2e2e; --survol: #1f1f1f; --surligne: #3a1a0c;
+    --accent: #ebe9e4; --sur-accent: #121212; --accent-texte: #ff7a4d; --marque: #ff7a4d;
+    --ok: #7cc4ff; --erreur: #ff7a4d; --alerte: #ff7a4d; --fond-alerte: #2a1208; --ligne-alerte: #ff7a4d; --donnees: #ebe9e4;
+    --focus: #ebe9e4; --fond-soroban: #1a1a1a;
+  }
+}
+/* Le crème n'a de sens qu'en clair. */
+:root[data-theme="suisse"][data-mode="sombre"][data-fond="creme"] { --fond: #121212; --surface: #121212; --survol: #1f1f1f; --piste: #2e2e2e; --ligne-douce: #3a3a3a; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="suisse"][data-mode="auto"][data-fond="creme"] { --fond: #121212; --surface: #121212; --survol: #1f1f1f; --piste: #2e2e2e; --ligne-douce: #3a3a3a; }
+}
+/* La bonne tige (placement) en bleu « juste », plus en vert (confondu avec le vermillon par les daltoniens). */
+:root { --vert-tige: #005ea8; }
+html:root svg.soroban .tige.ok .boule:not(.active) { fill: #9cc7ea; }
+/* L'entrée active du menu garde la marque (vermillon) et son trait : c'est l'identité, pas une action. */
+:root[data-theme="suisse"] #navigation button.actif { color: var(--marque); }
+/* Sous-totaux d'aide : discrets (ils ne sont ni une action ni une erreur). */
+html:root table.colonne td.sous-total, html:root .drill-op .sous-total { color: var(--discret); }
+/* P3-3 : la touche dans un bouton, lisible. P3-4 : les statuts en texte, pas en police de calcul. */
+html:root kbd { opacity: 1; }
+html:root .ligne-palier .statut { font-family: var(--police); }
+/* P3-5 : niveaux : le texte à l'encre, la couleur du métal sur une pastille. */
+html:root .medaille.bronze, html:root .medaille.argent, html:root .medaille.or, html:root .medaille.platine { color: var(--texte); }
+html:root .medaille.bronze::before, html:root .medaille.argent::before, html:root .medaille.or::before, html:root .medaille.platine::before {
+  content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.3em; vertical-align: -0.05em; background: var(--bronze); }
+html:root .medaille.argent::before { background: var(--argent); }
+html:root .medaille.or::before { background: var(--or); }
+html:root .medaille.platine::before { background: var(--platine); }
+
+/* Jauges : une barre qui se remplit, plus une chaîne de losanges. */
+html:root .jauge, html:root .course-piste, html:root .fantome-barre, html:root .jauge-arcade {
+  -webkit-mask: none; mask: none; height: 8px; border-radius: 4px; background: var(--piste); overflow: hidden; }
+html:root .jauge > div, html:root .course-remplissage, html:root .fantome-barre > div, html:root .jauge-arcade > div { background: var(--texte); border-radius: 4px; transition: width 0.4s ease; }
+html:root .course-remplissage.fantome { background: var(--tres-discret); }
+html:root .jauge-arcade { height: 12px; }
+/* Série : une case par calcul, à remplir. Juste : pleine (bleu) ; faux : creuse (vermillon) ; à venir : grise. */
+html:root .pastilles { gap: 3px; align-items: center; flex-wrap: wrap; min-height: 12px; }
+html:root .pastille-res { font-size: 0; width: 16px; height: 8px; border-radius: 2px; -webkit-mask: none; mask: none; background: var(--ok); border: none; }
+html:root .pastille-res.ko { background: transparent; border: 2px solid var(--erreur); }
+html:root .pastille-res.vide { background: var(--piste); }
+
+/* ------------------------------------------------ écran d'exercice : une colonne centrée (P1-5 à P1-7) */
+.serie-entete { gap: 12px; margin-bottom: 4px; }
+.serie-entete .pastilles { flex: 0 1 auto; max-width: 62%; }
+:root[data-theme] .serie .chrono-exercice { margin: 0; min-width: 0; text-align: right; }
+:root[data-theme] .serie .chrono-exercice .temps { font-size: 1.05rem; color: var(--discret); }
+:root[data-theme] .serie .chrono-exercice .objectif { font-family: var(--police-perf); font-size: 1.05rem; color: var(--tres-discret); }
+:root[data-theme] .serie .chrono-exercice .objectif.tenu { color: var(--ok); }
+:root[data-theme] .serie .chrono-exercice.en-avant .temps { font-size: 1.8rem; color: var(--texte); }
+html[data-chrono="masque"] .serie .chrono-exercice:not(.en-avant) { visibility: hidden; }
+.serie .disposition-enonce { display: block; max-width: none; }
+.serie .colonne-enonce, .marathon .colonne-enonce {
+  display: flex; flex-direction: column; align-items: center; width: fit-content; min-width: min(30rem, 100%); max-width: min(46rem, 100%); margin: 6px auto 0; }
+.colonne-enonce > .retour { align-self: stretch; margin-top: 14px; }
+/* L'énoncé et la saisie alignés à droite (unités sous unités) ; « Valider » à côté, hors de l'alignement. */
+.pile-calcul { display: grid; grid-template-columns: minmax(12rem, auto) auto; column-gap: 14px; align-items: end; }
+.pile-calcul > :first-child { grid-column: 1; justify-self: end; }
+.pile-calcul > .pile-vide { grid-column: 2; }
+.pile-calcul > .ligne-saisie { grid-column: 1; justify-self: stretch; margin: 6px 0 0; flex-wrap: nowrap; }
+.pile-calcul > .actions-saisie { grid-column: 2; justify-self: start; margin: 6px 0 0; flex-wrap: nowrap; }
+:root[data-theme] .pile-calcul .saisie-nombre { width: 100%; min-width: 0; flex: 1 1 auto; text-align: right; padding-right: 8px; }
+:root[data-theme] .pile-calcul .saisie-nombre::placeholder { text-align: right; }
+/* Les chiffres grossissent avec la hauteur de l'écran ; les colonnes longues restent entières. */
+:root[data-theme] .serie .zone-enonce table.colonne:not(.compacte), :root[data-theme] .marathon table.colonne { font-size: clamp(1.6rem, 6.2vh, 3.6rem); line-height: 1.2; }
+:root[data-theme] .serie .zone-enonce table.colonne.longue:not(.compacte) { font-size: clamp(1.15rem, 3.9vh, 2.6rem); }
+:root[data-theme] .serie .zone-enonce .operation:not(.compacte) { font-size: clamp(1.8rem, 6vh, 3.4rem); }
+:root[data-theme] .serie .pile-calcul .saisie-nombre, :root[data-theme] .marathon .pile-calcul .saisie-nombre { font-size: clamp(1.5rem, 4.6vh, 2.6rem); }
+/* Grande colonne (réglage) : façon téléprompteur. */
+html[data-colonne="grande"]:root[data-theme] .serie .zone-enonce table.colonne:not(.compacte),
+html[data-colonne="grande"]:root[data-theme] .marathon table.colonne { font-size: clamp(2rem, 9vh, 5.2rem); }
+html[data-colonne="grande"]:root[data-theme] .serie .zone-enonce table.colonne.longue:not(.compacte) { font-size: clamp(1.4rem, 5.2vh, 3.4rem); }
+html[data-colonne="grande"]:root[data-theme] .serie .zone-enonce .operation:not(.compacte) { font-size: clamp(2.2rem, 8vh, 4.6rem); }
+/* Flash dans une série (anzan des leçons) : tout au centre. */
+.serie.flash-centre .pile-calcul { display: flex; flex-direction: column; align-items: center; }
+.serie.flash-centre .pile-calcul > :first-child { align-self: stretch; }
+.serie.flash-centre .pile-vide { display: none; }
+:root[data-theme] .serie.flash-centre .pile-calcul .saisie-nombre { width: 16rem; text-align: center; }
+.serie.flash-centre .colonne-enonce { width: 100%; max-width: none; }
+/* Un meilleur temps battu : un signal net, après la réponse, qui s'efface seul. */
+.flash-record { font-family: var(--police-perf); font-size: 1.15rem; color: var(--ok); opacity: 0; white-space: nowrap; }
+.flash-record.visible { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .flash-record.visible { animation: record-battu 3s ease forwards; }
+  @keyframes record-battu { 0% { opacity: 0; transform: scale(0.9); } 8% { opacity: 1; transform: scale(1.08); } 18% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+}
+
+/* ------------------------------------------------ marathon : au centre */
+.marathon .ruban-consigne { text-align: center; }
+.marathon .colonne-enonce > .retour { min-height: 2.6em; }
+
+/* ------------------------------------------------ feuilles : chiffres à la taille des nombres (P2-9 : plus large sur grand écran) */
+:root[data-theme] .contenu:has(.feuille) { max-width: min(1500px, 100%); }
+:root[data-theme] .grille-feuille.colonnes table.colonne.compacte { font-size: var(--taille-feuille, 1.625rem); }
+:root[data-theme] .grille-feuille.colonnes .probleme input { font-size: calc(var(--taille-feuille, 1.625rem) * 0.8); }
+html:root .grille-feuille.colonnes { gap: 14px 12px; }
+
+/* ------------------------------------------------ denpyō : le bordereau en grand, à côté des problèmes */
+.section-feuille:has(> .liasse) { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 0 32px; align-items: start; }
+.section-feuille:has(> .liasse) > h2 { grid-column: 1 / -1; }
+html:root .liasse { position: sticky; top: 76px; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px; margin: 4px 0 12px; }
+html:root .liasse .bordereau { min-width: 0; padding: 12px 18px 14px; border: 2px solid var(--texte); border-radius: 0; background: var(--surface); font-family: var(--police-chiffres); }
+html:root .liasse .bordereau-titre { font-family: var(--police); font-size: 0.95rem; color: var(--discret); }
+html:root .liasse .bordereau ol { font-size: 2rem; line-height: 1.35; padding-left: 2.1em; margin: 4px 0 0; }
+html:root .liasse .bordereau li::marker { font-size: 0.5em; color: var(--discret); }
+html:root .liasse .bordereau li.visee { background: var(--survol); box-shadow: none; outline: 2px solid var(--ligne-douce); }
+html:root .liasse .tourner { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+html:root .liasse .tourner .btn { min-width: 64px; min-height: 48px; font-size: 1.2rem; }
+html:root .liasse .numero-bordereau { font-family: var(--police-perf); font-size: 1.4rem; font-weight: 800; }
+html:root .liasse > .discret { font-size: 0.85rem; text-align: center; }
+.enonce-denpyo { text-align: left; align-self: stretch; }
+.enonce-denpyo .denpyo-ligne { font-size: 1.7rem; font-weight: 800; line-height: 1.15; }
+.enonce-denpyo .denpyo-plage { font-size: 0.95rem; color: var(--discret); }
+@media (max-width: 900px) {
+  .section-feuille:has(> .liasse) { display: block; }
+  html:root .liasse { position: static; }
+}
+
+/* ------------------------------------------------ flash anzan et dictée dans l'écran (P1-1, P1-2) */
+.contenu.en-exercice > .bouton-reglages { display: inline-block; }
+.contenu.en-exercice > .reglages:not(.ouvert), .contenu.en-exercice > p:not(.garder), .contenu.en-exercice > .zone-choix { display: none; }
+.contenu.en-exercice > h1 { font-size: 1.5rem; margin-bottom: 4px; }
+:root[data-theme] .contenu.en-exercice .flash-ecran.pur { height: min(58vh, 520px); }
+:root[data-theme] .contenu.en-exercice .dictee-ecran { font-size: clamp(4rem, 16vh, 9rem); height: min(38vh, 320px); }
+
+/* ------------------------------------------------ séance : une ligne fine (P1-8), la séance gardée dans le fil (P2-3) */
+html:root .barre-seance { border: none; border-bottom: 1px solid var(--ligne-douce); padding: 2px 0 6px; margin-bottom: 8px; font-size: 0.92rem; gap: 6px 14px; }
+html:root .barre-seance button.btn { padding: 3px 10px; font-size: 0.9rem; }
+.cases-seance { display: inline-flex; gap: 2px; margin: 0 6px 0 8px; vertical-align: middle; }
+.cases-seance > span { width: 14px; height: 6px; background: var(--piste); }
+.cases-seance > span.fait { background: var(--texte); }
+.cases-seance > span.en-cours { background: var(--conseil); }
+.fil-ariane .etape-fil { color: var(--texte); font-weight: 700; }
+body.concentration .barre-seance { margin-bottom: 4px; }
+
+/* ------------------------------------------------ cibles : 32 px à la souris, 44 px au doigt (P1-3, P1-4) */
+html:root .marque-doute { width: 28px; height: 28px; top: 0; right: 0; }
+.options-serie summary { padding: 4px 0; display: inline-block; }
+/* Choix des tables : des boutons bascule, plus des cases de 13 px. */
+html:root .choix-tables label.case-table { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 3rem; min-height: 38px; padding: 0 10px;
+  border: 1px solid var(--texte); cursor: pointer; font-family: var(--police-chiffres); font-weight: 600; user-select: none; }
+html:root .choix-tables label.case-table input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+html:root .choix-tables label.case-table:has(input:checked) { background: var(--texte); color: var(--fond); }
+html:root .choix-tables label.case-table:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (pointer: coarse) {
+  html:root input[type="checkbox"], html:root input[type="radio"] { width: 26px; height: 26px; }
+  html:root label:has(> input[type="checkbox"]), html:root label:has(> input[type="radio"]) { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+  html:root button, html:root .options-serie summary, html:root .bouton-reglages, html:root .mot-prof-suite summary { min-height: 44px; }
+  html:root button.lien, html:root .bouton-reglages { display: inline-flex; align-items: center; }
+  html:root .marque-doute { width: 44px; height: 44px; }
+  html:root .choix-tables label.case-table { min-height: 48px; min-width: 3.4rem; }
+}
+/* La case de saisie : 11 rem au moins, aussi large que la colonne au-dessus ; le focus, un trait discret
+   autour (le soulignement épais reste). */
+:root[data-theme] .pile-calcul .saisie-nombre { width: 11rem; min-width: 100%; }
+:root[data-theme] .saisie-nombre:focus-visible, :root[data-theme] .probleme input:focus-visible { outline: 2px solid var(--tres-discret); outline-offset: 3px; }
+:root[data-theme] .dictee-ecran { justify-content: center; text-align: center; }
+
+/* ------------------------------------------------ accueil : tableau de bord, bilan de séance (P2-4, P2-5) */
+.tuiles-bord { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 32px; margin: 4px 0 8px; }
+.tuile-bord { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tuile-bord .tuile-titre { font-size: 0.9rem; color: var(--discret); }
+:root[data-theme] .tuile-bord .tuile-valeur { font-family: var(--police-perf); font-size: 2.2rem; font-weight: 800; line-height: 1.05; }
+.tuile-bord .unite { font-family: var(--police); font-size: 1rem; font-weight: 400; color: var(--discret); }
+.tuile-bord .ecart-bord { font-family: var(--police); font-size: 0.95rem; font-weight: 600; color: var(--discret); }
+.tuile-bord .ecart-bord.mieux { color: var(--ok); }
+.tuile-bord .jauge { width: 100%; max-width: 320px; }
+.tableau-bord > .lien { font-size: 0.9rem; }
+svg.sparkline { width: 100%; max-width: 260px; height: 56px; }
+svg.sparkline .trace { fill: none; stroke: var(--texte); stroke-width: 2.5; stroke-linejoin: round; }
+svg.sparkline .point { fill: var(--ok); }
+.ou-jen-suis { margin-bottom: 6px; }
+.progres-bilan { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 4px; }
+.progres-bilan li.monte::before { content: ""; display: inline-block; width: 0.75em; height: 0.75em; margin-right: 8px; background: var(--ok); vertical-align: -0.05em; }
+.progres-bilan li.monte.haut::before { background: var(--or); }
+.tuile-valeur.record { color: var(--ok); }
+
+/* ------------------------------------------------ pages de choix : l'action conseillée d'abord, l'explication repliée (P2-6, P2-7) */
+html:root .action-conseillee { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; border-top: 2px solid var(--texte); padding: 12px 0; }
+html:root .action-conseillee > div { flex: 1 1 20rem; }
+details.comment-ca-marche { margin: 4px 0 14px; max-width: 70ch; }
+details.comment-ca-marche > summary { cursor: pointer; color: var(--discret); text-decoration: underline; text-underline-offset: 3px; width: fit-content; }
+details.comment-ca-marche[open] > summary { margin-bottom: 6px; }
+html:root h2.titre-reglages { font-size: 1.1rem; margin: 18px 0 8px; }
+.contenu.en-exercice > .action-conseillee, .contenu.en-exercice > details.comment-ca-marche, .contenu.en-exercice > h2.titre-reglages { display: none; }
+html:root input[type="checkbox"], html:root input[type="radio"] { width: 18px; height: 18px; vertical-align: -3px; accent-color: var(--texte); }
+@media (pointer: coarse) { html:root input[type="checkbox"], html:root input[type="radio"] { width: 26px; height: 26px; } }

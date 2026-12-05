@@ -218,7 +218,7 @@ export function prochainJalon(d, date) {
   const recentes = SOUS_PALIERS.filter((sp) => !sp.mental && (d.paliers[sp.id]?.valide ?? '') > depuis).length;
   const estime = restantes && recentes >= 2 ? Math.ceil(restantes / (recentes / 28)) : null;
   const dernier = chaine.findLast((y) => y.obtenu) ?? null;
-  return { id: x.id, officiel: !!x.officiel, nom: x.nom, court: x.court, palier: palierDe(x), restantes, jours: estime !== null && estime <= 60 ? estime : null, dernier: dernier ? { court: dernier.court, palier: palierDe(dernier) } : null };
+  return { id: x.id, officiel: !!x.officiel, nom: x.nom, court: x.court, palier: palierDe(x), restantes, total: x.lecons.length, jours: estime !== null && estime <= 60 ? estime : null, dernier: dernier ? { court: dernier.court, palier: palierDe(dernier) } : null };
 }
 
 /** Temps fixe : 2,5 s par chiffre + 3 s de lecture et d'écriture par colonne, arrondi à la minute. */

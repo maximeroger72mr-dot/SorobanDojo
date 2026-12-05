@@ -420,7 +420,7 @@ function bilanDuJour(d, date) {
  * @param {{ theme?: string, difficiles?: object[], vitesse?: boolean }} o
  */
 export function motDuProf(d, date, decision, o = {}) {
-  const { theme = null, difficiles = [], examenHorsSeance = false, leconEnBonus = false } = typeof o === 'object' && o ? o : {};
+  const { theme = null, difficiles = [], examenHorsSeance = false, leconEnBonus = false, examenAuPlan = false } = typeof o === 'object' && o ? o : {};
   const phrases = [];
   const absence = joursAbsence(d, date);
   const v = (cle, liste) => variante(date, cle, liste);
@@ -451,7 +451,9 @@ export function motDuProf(d, date, decision, o = {}) {
     if (j.taux < 0.8) phrases.push(`Aujourd'hui pour l'instant : ${pct} % de justes sur ${j.total} exercices. ${v('ralentir', ['Ralentissez : un geste juste et lent devient vite rapide, l\'inverse jamais.', 'Pause de 30 secondes, puis reprenez en lisant chaque ligne avant de poser.', 'Activez le rappel doigté (Options) le temps de retrouver des gestes sûrs.'])}`);
     else if (j.taux >= 0.95 && j.total >= 20) phrases.push(`Aujourd'hui : ${pct} % de justes sur ${j.total} exercices. ${v('accelerer', ['Vous pouvez vous autoriser à accélérer.', 'Le geste est sûr : gagnez du temps en lisant la ligne suivante pendant que la main finit.'])}`);
   }
-  if (decision.type !== 'lecon' || !theme) phrases.push(decision.raison);
+  // 0.56 (audit visuel) : l'examen blanc prend la place de la leçon : la raison de la leçon (« pas de nouvelle
+  // leçon aujourd'hui… ») contredisait « Aujourd'hui : l'examen blanc ».
+  if ((decision.type !== 'lecon' || !theme) && !examenAuPlan) phrases.push(decision.raison);
 
   // Les constats : la distance à l'or d'abord (quand on automatise), puis un ou deux autres.
   const constats = constatsDuJour(d, date, decision, difficiles);
