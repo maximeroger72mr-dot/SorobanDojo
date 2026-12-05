@@ -284,7 +284,8 @@ const cliquerTexte = (w, sel, texte) => w.evaluate(([s, t]) => { const b = [...d
   // Mode découverte coché dans Réglages, puis la leçon « Lire et poser un nombre » : la saisie apparaît.
   await aller(w, 'reglages');
   await w.waitForTimeout(150);
-  await w.check('#ecran input[type=checkbox]');
+  // (0.56 : l'Apparence a aussi ses cases : on vise celle du mode découverte)
+  await w.check('#ecran label:has-text("Mode découverte") input[type=checkbox]');
   await w.waitForTimeout(150);
   await w.evaluate(() => document.dispatchEvent(new CustomEvent('soroban:aller', { detail: ['lecons', { sousPalier: 'p0-2', onglet: 'entrainement' }] })));
   await controler(w, 'leçon lecture', 'Leçons guidées');
