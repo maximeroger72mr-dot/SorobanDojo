@@ -18,8 +18,9 @@
 import { matiereEntretien, matieresEntretien, maintienPur, activiteMaintien, NOMS_MATIERES } from './entretien.js';
 import { estimerCouts, NOMS_COUT } from './coutGestes.js';
 import { SOUS_PALIERS, familleLecon, evaluerLecon, chiffresColonne, pisteDe } from './curriculum.js';
-import { evaluer, NIVEAUX, mediane, semDominante, reussiteExigee } from './maitrise.js';
-import { famillesApprises, planObjectif, gestesLents, anzanAdapte, formatExamen, grade as gradeDe } from './parcours.js';
+import { evaluer, NIVEAUX, mediane, semDominante, reussiteExigee, detteEffective } from './maitrise.js';
+import { famillesApprises, planObjectif, gestesLents, anzanAdapte, formatExamen, grade as gradeDe, gradeAPreparer } from './parcours.js';
+import { GRADES } from './epreuves.js';
 import { nomMotif } from './motifs.js';
 import { examenDeLaSemaine, resultatSemaine, meilleurPrekyu } from './examen.js';
 import { GENERAUX, conseilsVitesse } from './conseils.js';
@@ -56,7 +57,96 @@ export function leconsSousArgent(d, avant = null) {
     .sort((a, b) => a.ev.index - b.ev.index || a.sp.ordre - b.sp.ordre).map((x) => x.sp);
 }
 /** Porte d'argent : au plus 20 jours de pratique avant d'avancer quand même. */
-export const JOURS_PORTE_ARGENT_MAX = 7; // 0.41 : 7 (avant 20)
+export const JOURS_PORTE_ARGENT_MAX = 7; // 0.41 : 7 (avant 20) ; 0.55 : filet de sécurité, la porte s'ouvre avant (porteLecon)
+
+/**
+ * 0.55 : le BADGE et la PORTE séparés. L'argent (90 % de justes) dit « vous maîtrisez » : il reste
+ * l'objectif, travaillé en rattrapage. La porte, qui bloque la leçon suivante, dit « vous pouvez avancer
+ * sans danger » : la justesse qui suffit pour l'examen préparé, avec une marge.
+ *  - Erreur par chiffre que tolère l'examen : 1 − seuil^(1 / chiffres d'un mitorizan) ; on en garde
+ *    MARGE_PORTE (en examen, on va plus vite et sous pression), rapportée aux chiffres d'une colonne de
+ *    la leçon. Jamais plus que l'argent. Au début du parcours, l'examen du 7e kyū (avant, 2 chiffres sur
+ *    5 lignes à 30 % de réussite : il ne dit rien). Colonnes de 15 chiffres : 75 % avant le 7e kyū,
+ *    87 % vers le 6e, 90 % (l'argent) à partir du 5e.
+ *  - Un geste de la leçon qui accroche (erreurs avérées ou probables sur LUI, voir maitrise.detteEffective) :
+ *    la porte reste fermée, c'est le moment de le corriger avant de construire dessus.
+ *  - Erreurs diffuses (lecture, tige, nombres longs) : la porte s'ouvre au seuil, ou après
+ *    COLONNES_PORTE colonnes faites sur la leçon pendant la porte (on compte le travail, pas les jours).
+ */
+export const MARGE_PORTE = 0.75;
+export const KYU_PORTE_MIN = 7;
+export const COLONNES_PORTE = 20;
+const SEUIL_GESTE = 2; // = progression.SEUIL_DIFFICULTE (un geste « en difficulté »)
+
+/** Kyū dont l'examen fixe la justesse de la porte (le kyū préparé, au plus bas le 7e). */
+export function kyuPorte(d) {
+  const g = gradeAPreparer(d);
+  const n = g ? Number(String(g.id).replace(/^j/, '')) : NaN;
+  return Number.isFinite(n) ? Math.min(KYU_PORTE_MIN, n) : null;
+}
+
+/** Justesse (part de colonnes justes) qui ouvre la porte d'une leçon. */
+export function reussitePorte(d, sp) {
+  const c = chiffresColonne(sp);
+  const argent = reussiteExigee(NIVEAUX[2], c);
+  const k = kyuPorte(d);
+  const g = k ? GRADES.find((x) => x.id === String(k)) : null;
+  if (!c || !g?.mitori) return argent;
+  const e = 1 - g.seuil ** (1 / (g.mitori.lignes * g.mitori.chiffres));
+  return Math.min(argent, Math.floor(1000 * (1 - MARGE_PORTE * e) ** c) / 1000);
+}
+
+/** Le geste de la leçon qui accroche (le plus endetté), ou null si les erreurs sont diffuses. */
+export function gesteAccroche(d, sp) {
+  return gestesLecon(sp).map((c) => ({ c, dette: detteEffective(d.motifs?.[c]) }))
+    .filter((x) => x.dette > SEUIL_GESTE).sort((a, b) => b.dette - a.dette)[0]?.c ?? null;
+}
+
+/**
+ * Colonnes faites sur une leçon après une date (la date exclue : le jour où la porte s'est fermée) : la
+ * leçon elle-même, ou un marathon sur ses gestes (l'automatisation d'une leçon trop lente).
+ */
+const surLecon = (sp) => (s) => (s.module === 'lecons' && s.reglages?.sousPalier === sp.id)
+  || (s.module === 'rythme' && s.reglages?.cibles?.length && s.reglages.cibles.every((c) => (sp.cibles ?? []).includes(c)));
+const colonnesApres = (d, sp, date) => d.sessions.filter((s) => s.date > date && surLecon(sp)(s)).reduce((t, s) => t + (s.total ?? 0), 0);
+
+/**
+ * Porte d'une leçon restée sous l'argent, fermée depuis `depuis` (date).
+ * @returns {{ ouverte:boolean, par?:'seuil'|'colonnes', geste?:string|null, seuil:number, reussite:number, reste?:number }}
+ */
+export function porteLecon(d, sp, depuis) {
+  const h = d.paliers[sp.id]?.hist ?? [];
+  const ev = evaluerLecon(h, sp);
+  const seuil = reussitePorte(d, sp);
+  const reussite = ev.reussite ?? 0;
+  const geste = gesteAccroche(d, sp);
+  if (geste) return { ouverte: false, geste, seuil, reussite };
+  // La vitesse, elle, reste celle de l'argent (déjà large : l'allure du grade, 3 s par geste au début).
+  const lent = evaluerLecon(h.map((x) => ({ ...x, ok: 1 })), sp).index < 2;
+  if (reussite >= seuil && !lent) return { ouverte: true, par: 'seuil', seuil, reussite };
+  const faites = depuis ? colonnesApres(d, sp, depuis) : 0;
+  if (faites >= COLONNES_PORTE) return { ouverte: true, par: 'colonnes', seuil, reussite };
+  return { ouverte: false, geste: null, lent: reussite >= seuil && lent, seuil, reussite, reste: COLONNES_PORTE - faites };
+}
+
+/**
+ * Ce qu'on fait derrière la porte : un geste qui accroche se travaille seul (marathon sur lui) ; des
+ * erreurs diffuses, à la leçon elle-même (ce sont ses colonnes qui comptent pour ouvrir la porte).
+ */
+const actionPorte = (sp, p) => (p.geste
+  ? { aller: ['rythme', { jeu: 'marathon', cibles: [p.geste], lignes: 30, auto: true }], cibles: [p.geste] }
+  : p.lent ? { ...ancrage(sp), cibles: sp.cibles }
+    : { aller: ['lecons', { sousPalier: sp.id, onglet: 'entrainement' }], cibles: sp.cibles });
+
+const detailPorte = (p) => (p.geste ? `le geste ${nomMotif(p.geste)} à corriger` : p.lent ? 'la vitesse à gagner' : `${Math.round(100 * p.reussite)} % de justes, ${Math.round(100 * p.seuil)} pour avancer`);
+
+/** Pourquoi on reste sur une leçon, et ce qui fait avancer, en clair (sans parler de porte). */
+function raisonPorte(sp, suivante, p) {
+  const pct = (x) => Math.round(100 * x);
+  if (p.geste) return `On consolide « ${sp.titre} » avant « ${suivante} » : le geste ${nomMotif(p.geste)} accroche encore. On le corrige avant d'en construire d'autres dessus.`;
+  if (p.lent) return `On automatise « ${sp.titre} » avant « ${suivante} » : la justesse y est, la vitesse pas encore. « ${suivante} » s'ouvre à l'allure de l'argent, ou après ${p.reste} colonne${p.reste > 1 ? 's' : ''} de plus sur ses gestes.`;
+  return `On consolide « ${sp.titre} » avant « ${suivante} » : ${pct(p.reussite)} % de justes, il en faut ${pct(p.seuil)}. « ${suivante} » s'ouvre dès ${pct(p.seuil)} %, ou après ${p.reste} colonne${p.reste > 1 ? 's' : ''} de plus sur cette leçon.`;
+}
 /**
  * 0.41 : combien de colonnes justes d'affilée faut-il pour passer en argent (ou au niveau visé) ?
  * Simulation sur la fenêtre des 30 derniers essais, au temps habituel. null : hors d'atteinte en 60.
@@ -186,10 +276,12 @@ export function decisionDuJour(d, date, prochain) {
     // 0.41 : 7 jours de pratique au plus ; ensuite la leçon suivante s'ouvre, et celle-ci reste en
     // rattrapage (5 min un jour sur deux, voir la séance). Avant, la porte se réarmait à chaque leçon :
     // jusqu'à 25 jours d'affilée sans rien de nouveau.
-    if (ev.essais >= 8 && ev.index < 2 && jours < JOURS_AUTOMATISATION_MAX) {
-      return { type: 'automatiser', titre: 'Automatiser', ...ancrage(derniere), sp: derniere, minutes: 10, cible: 'argent',
-        detail: `« ${derniere.titre} »`,
-        raison: `« ${derniere.titre} » est validée mais pas encore en argent : on l'automatise avant d'empiler. La leçon suivante attend l'argent (${JOURS_AUTOMATISATION_MAX - jours} jour${JOURS_AUTOMATISATION_MAX - jours > 1 ? 's' : ''} au plus).${resteEnClair(d, derniere)}` };
+    // 0.55 : la leçon suivante attend la PORTE (justesse du grade préparé, geste qui accroche), plus l'argent.
+    const porte = ev.essais >= 8 && ev.index < 2 && jours < JOURS_AUTOMATISATION_MAX ? porteLecon(d, derniere, d.paliers[derniere.id].valide) : null;
+    if (porte && !porte.ouverte) {
+      return { type: 'automatiser', titre: 'Automatiser', ...actionPorte(derniere, porte), sp: derniere, minutes: 10, cible: porte.lent ? 'argent' : 'porte', seuilPorte: porte.seuil, geste: porte.geste, porteArgent: !porte.lent,
+        detail: `« ${derniere.titre} » · ${detailPorte(porte)}`,
+        raison: raisonPorte(derniere, prochain.titre, porte) };
     }
     // Fin d'étape : avant d'ouvrir l'étape suivante, toutes ses leçons passent en or (la moins
     // avancée d'abord), pendant JOURS_AUTOMATISATION_MAX jours de pratique au plus. À l'intérieur
@@ -211,20 +303,18 @@ export function decisionDuJour(d, date, prochain) {
       }
     }
   }
-  // 0.40.18 : porte d'argent avant chaque NOUVELLE étape : toutes les leçons déjà faites au moins en
-  // argent (justesse 90 %) sur leur propre historique. Avant, une leçon restée en bronze passait
-  // inaperçue dès que ses gestes étaient en or ailleurs, ou quand la leçon suivante était celle
-  // d'anzan de la même étape (petits amis 2-3 chiffres à 77 % de justes, puis les grands amis).
+  // 0.40.18 : porte avant chaque NOUVELLE étape : les leçons déjà faites restées sous l'argent sur leur
+  // propre historique (même si leurs gestes sont en or ailleurs : la leçon mesure aussi la lecture des
+  // nombres longs, les tiges). 0.55 : elles bloquent jusqu'à la porte (porteLecon), plus jusqu'à l'argent.
   if (derniere && prochain && !prochain.mental && joursDepuisDerniereLecon(d, date) < JOURS_PORTE_ARGENT_MAX) {
     const nouvelleEtape = !SOUS_PALIERS.some((x) => x.palier?.id === prochain.palier?.id && LECON_SOROBAN(x) && d.paliers[x.id]?.valide);
-    const bas = nouvelleEtape ? leconsSousArgent(d, prochain) : [];
+    const bas = (nouvelleEtape ? leconsSousArgent(d, prochain) : []).map((sp) => ({ sp, p: porteLecon(d, sp, d.paliers[derniere.id].valide) })).filter((x) => !x.p.ouverte);
     if (bas.length) {
-      const sp = bas[0];
-      const ev = evaluerLecon(d.paliers[sp.id]?.hist ?? [], sp);
-      const pct = Math.round((ev.reussite ?? 0) * 100);
-      return { type: 'automatiser', titre: 'Automatiser', aller: ['lecons', { sousPalier: sp.id, onglet: 'entrainement' }], sp, minutes: 10, cible: 'argent', porteArgent: true, cibles: sp.cibles,
-        detail: `« ${sp.titre} » · porte d'argent : ${bas.length} leçon${bas.length > 1 ? 's' : ''} à repasser`,
-        raison: `Avant « ${prochain.palier?.titre ?? prochain.titre} », toutes les leçons déjà faites passent au moins en argent. « ${sp.titre} » est à ${pct} % de justes : il en faut ${Math.round(100 * reussiteExigee(NIVEAUX[2], chiffresColonne(sp)))}. Ses gestes, seuls, vont bien ; ce sont les nombres longs (lire, garder la tige) qui coûtent des erreurs.${resteEnClair(d, sp)}` };
+      const { sp, p } = bas[0];
+      const suivante = prochain.palier?.titre ?? prochain.titre;
+      return { type: 'automatiser', titre: 'Automatiser', ...actionPorte(sp, p), sp, minutes: 10, cible: p.lent ? 'argent' : 'porte', seuilPorte: p.seuil, geste: p.geste, porteArgent: !p.lent,
+        detail: `« ${sp.titre} » · ${detailPorte(p)}`,
+        raison: raisonPorte(sp, suivante, p) };
     }
   }
   if (prochain) {
@@ -413,7 +503,8 @@ export function constatsDuJour(d, date, decision, difficiles = []) {
   const motifs = d.motifs ?? {};
   const ev = (c) => evaluer(motifs[c]?.hist ?? []);
   // Distance à l'or de la leçon qu'on automatise.
-  if (decision.type === 'automatiser' && decision.sp && !decision.reprise) {
+  // (0.55 : pas pour la porte : la raison du jour dit déjà la justesse visée)
+  if (decision.type === 'automatiser' && decision.sp && !decision.reprise && decision.cible !== 'porte') {
     const n = niveauLecon(d, decision.sp);
     const or = NIVEAUX[decision.cible === 'argent' ? 2 : 3];
     const nomCible = decision.cible === 'argent' ? 'l\'argent' : 'l\'or';

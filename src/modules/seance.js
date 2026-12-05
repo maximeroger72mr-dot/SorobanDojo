@@ -332,7 +332,7 @@ export function plan(d, debut, seance0 = null) {
     const items = cibles.length && !decision.porteArgent
       ? exercicesBloc(d, date, { genres: [vitesse ? 'vitesse-isole' : 'volume-isole'], cibles, difficiles, minutes: partLecon, geste: seance?.gesteBloc, unParGeste: false })
       : [];
-    if (!items.length) items.push({ id: 'lecon', titre: decision.porteArgent ? `porte d'argent · ${decision.sp.titre}` : decision.sp?.titre ?? decision.titre, detail: decision.detail, minutes: partLecon, aller: decision.aller, fait: decisionFaite(decision) });
+    if (!items.length) items.push({ id: 'lecon', titre: decision.porteArgent ? `consolider · ${decision.sp.titre}` : decision.sp?.titre ?? decision.titre, detail: decision.detail, minutes: partLecon, aller: decision.aller, fait: decisionFaite(decision) });
     isolesBloc3 = items.filter((it) => it.genre?.endsWith('-isole')).length;
     items.forEach((it, i) => { exclus.push(it.id); essentiel.push({ ...it, titre: i ? it.titre : `${decision.titre} · ${it.titre}`, decision: i === 0, pourquoi: i ? it.pourquoi : `${decision.raison} ${it.pourquoi ?? ''}`.trim() }); });
   } else {
@@ -817,7 +817,7 @@ function themeDuJour(decision, exam, garde) {
   const premierAuto = garde.find((it) => it.blocSeance === 'lecon' && it.id);
   if (exam) return `Aujourd'hui : l'examen blanc, sur tout ce que vous savez${suite}.`;
   if (decision.type === 'lecon') return `Aujourd'hui : ${decision.titre === 'Nouvelle leçon' ? 'une nouvelle leçon' : 'la suite de la leçon'}, « ${decision.detail} »${suite}.`;
-  if (decision.type === 'automatiser') return `Aujourd'hui : ${decision.reprise ? 'réveiller' : 'automatiser'} « ${decision.sp.titre} »${decision.reprise ? '' : ` jusqu'à ${decision.cible === 'argent' ? 'l\'argent' : 'l\'or'}`}${premierAuto ? ` (${premierAuto.titre.split(' · ').slice(1).join(' · ') || premierAuto.titre})` : ''}${suite}.`;
+  if (decision.type === 'automatiser') return `Aujourd'hui : ${decision.reprise ? 'réveiller' : 'automatiser'} « ${decision.sp.titre} »${decision.reprise ? '' : ` jusqu'à ${decision.cible === 'porte' ? `${Math.round(100 * decision.seuilPorte)} % de justes` : decision.cible === 'argent' ? 'l\'argent' : 'l\'or'}`}${premierAuto ? ` (${premierAuto.titre.split(' · ').slice(1).join(' · ') || premierAuto.titre})` : ''}${suite}.`;
   return `Aujourd'hui : ${decision.titre ? `${decision.titre.toLowerCase()}, ${decision.detail}` : 'l\'entretien'}${suite}.`;
 }
 

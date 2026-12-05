@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.54.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.55.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.54 : 365 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.55 : 369 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2117,6 +2117,31 @@ examens et tests, tout exercice à vitesse imposée ralentit après des échecs 
 - **Non retenu** : l'examen blanc transformé en diagnostic quand la porte × ÷ est fermée (il garde son rôle de
   mesure ; les tables restent dans l'essentiel depuis la 0.53) ; une allure exigée en anzan (0.53).
 
+## Version 0.55.0 : le badge et la porte séparés
+
+Constat (sauvegarde d'élève, données gardées hors du dépôt) : plus aucune leçon proposée pendant des jours.
+Une ancienne leçon de 5 lignes à 3 chiffres restait à 80 % de justes ; la porte d'argent (90 %) gelait la
+nouvelle étape jusqu'à 7 jours de pratique. 90 % de colonnes de 15 chiffres, c'est 0,7 % d'erreur par
+chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépare les grades préparatoires.
+
+- **Le badge** (argent, 90 %) dit « vous maîtrisez » : inchangé, il reste l'objectif, travaillé en
+  rattrapage (séance, un jour sur deux).
+- **La porte** (ce qui bloque la leçon suivante) dit « vous pouvez avancer sans danger » (`porteLecon`) :
+  - justesse : l'erreur par chiffre que tolère l'examen du kyū préparé (seuil et format du mitorizan),
+    dont on garde 75 % (`MARGE_PORTE` : en examen, on va plus vite et sous pression), rapportée aux
+    chiffres d'une colonne de la leçon ; au plus bas le 7e kyū (`KYU_PORTE_MIN`), jamais plus que
+    l'argent. Colonnes de 15 chiffres : 75 % au début, 87 % vers le 6e kyū, 90 % à partir du 5e ;
+  - un geste de la leçon qui accroche (erreurs avérées ou probables, `detteEffective` > 2) garde la porte
+    fermée : il se travaille seul (marathon sur lui) avant qu'on construise dessus ;
+  - erreurs diffuses (lecture, tige, nombres longs) : la porte s'ouvre au seuil, ou après 20 colonnes
+    faites sur la leçon pendant la porte (`COLONNES_PORTE` : on compte le travail, pas les jours) ;
+  - la vitesse reste celle de l'argent ; les 7 jours de pratique restent un filet de sécurité.
+- S'applique aux deux portes « argent » : dans une étape (la dernière leçon validée) et avant une nouvelle
+  étape (les leçons déjà faites). La porte « or » de fin d'étape ne change pas (elle a déjà sa sortie au volume).
+- Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
+  s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
+  affirmé sans vérification.
+
 ## Annexe D (0.47) — Les seuils et leur statut
 
 SOURCÉ : règlement ou sujets modèles officiels (shuzan.jp). ÉLÈVE : choix de l'élève, après discussion.
@@ -2134,6 +2159,7 @@ CONCEPTION : choix de l'agent, sans source ; à recalibrer sur des données quan
 | Dette de vitesse : 3e échec pour la seule vitesse | `LENTEURS_AVANT_DETTE` | CONCEPTION (0.47, simulation) |
 | 2 mini-tests par jour | `MINI_TESTS_PAR_JOUR` | CONCEPTION, validé par l'élève (0.43) |
 | Porte × ÷ : 7 jours de pratique | `JOURS_PORTE_MULDIV` | ÉLÈVE (0.42) |
+| Porte d'une leçon : 75 % de l'erreur par chiffre du kyū préparé (7e au plus bas), geste endetté, 20 colonnes | `porteLecon` | ÉLÈVE (0.55) |
 | Révisions : J+1, 3, 7, 14, 30, 90 | `revision.js` | CONCEPTION (boîtes de Leitner classiques) |
 | Recul d'un geste : 15 % plus lent deux semaines de suite | `RECUL` | CONCEPTION |
 | Plateau : moins de 5 % de gain en 2 à 3 semaines | `maitrise.js` | CONCEPTION |
