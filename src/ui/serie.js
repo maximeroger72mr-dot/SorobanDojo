@@ -138,7 +138,8 @@ export function creerSerie(conteneur, o) {
   const racine = h('div', { class: 'serie' },
     // Options repliées : pendant le calcul, seuls la colonne, la saisie et un petit chrono restent.
     h('div', { class: 'ligne serie-entete' }, pastilles, h('span', { style: 'flex:1' }), flashRecord,
-      opts.defi ? null : h('details', { class: 'options-serie' }, h('summary', {}, 'Options'), h('div', { class: 'options-contenu' }, choixDoigte, choixMasque, choixGrande)),
+      opts.defi ? null : h('details', { class: 'options-serie' }, h('summary', {}, 'Options'), h('div', { class: 'options-contenu' }, choixDoigte, choixMasque, choixGrande,
+        h('p', { class: 'discret aide-chrono' }, 'Calculez sur votre soroban, puis Espace ou tapez directement le résultat : le chrono s\'arrête à la première touche. De tête : soroban rangé, voyez les boules bouger.'))),
       fantome, chrono, chronoExo, compteur),
     course?.el ?? null,
     // 0.56 : une seule colonne, centrée : l'énoncé, la saisie, puis la correction juste dessous (l'œil
@@ -203,15 +204,10 @@ export function creerSerie(conteneur, o) {
     saisie.style.display = sansSaisie ? 'none' : '';
     btnSigne.style.display = !sansSaisie && ex?.negatif ? '' : 'none';
     btnValider.style.display = sansSaisie ? 'none' : '';
-    // 0.56 : la consigne aux 3 premiers calculs, puis seulement après 10 s sans réponse.
-    const consigne = () => h('span', { class: 'discret' }, ex?.flash ? '' : ex?.mental ? 'De tête, soroban rangé : voyez les boules bouger, puis tapez le résultat.' : 'Calculez sur votre soroban, puis Espace ou tapez directement le résultat : le chrono s\'arrête à la première touche.');
-    clearTimeout(minuterieConsigne);
-    if (phase !== 'question') return;
-    remplir(retour, i < 3 ? consigne() : null);
-    const cible = ex;
-    if (i >= 3) minuterieConsigne = setTimeout(() => { if (ex === cible && phase === 'question' && dureeCalcul === null && !retour.textContent) remplir(retour, consigne()); }, 10000);
+    // 0.56.1 : plus de consigne sous la saisie (elle apparaissait en cours de calcul et gênait l'œil) :
+    // elle est dans « Options ». Sous la saisie, seulement la correction.
+    if (phase === 'question') remplir(retour);
   }
-  let minuterieConsigne = null;
   let zoneLocalisationCourante = null;
   let timer = null;
   const debut = performance.now();
@@ -742,7 +738,6 @@ export function creerSerie(conteneur, o) {
     /** Arrête la série tout de suite (bilan via surFin), ex. quand le temps de l'arcade est écoulé. */
     terminer() { if (phase !== 'fin') { clearTimeout(timer); terminer(); } },
     detruire() {
-      clearTimeout(minuterieConsigne);
       clearTimeout(minuterieRecord);
       phase = 'fin';
       if (ex?.voix) taire();

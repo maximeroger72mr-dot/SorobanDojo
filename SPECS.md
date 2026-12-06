@@ -1,6 +1,6 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.56.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.56.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
 le tableau ci-dessous. Au 0.56 : 373 tests, ESLint en CI (identifiants non définis, code mort), une simulation
@@ -2141,6 +2141,12 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.56.1 : plus rien n'apparaît sous la saisie pendant le calcul
+
+Retour de l'élève : la consigne « Calculez sur votre soroban, puis Espace… » s'affichait sous la saisie une à
+deux secondes après l'énoncé (et revenait après 10 s sans réponse), ce qui dérangeait l'œil. Elle est retirée de
+sous la saisie et rangée dans « Options » ; sous la saisie, seulement la correction.
 
 ## Version 0.56.0 : refonte visuelle (audit visuel 0.55)
 

@@ -692,3 +692,4 @@ html:root h2.titre-reglages { font-size: 1.1rem; margin: 18px 0 8px; }
 .contenu.en-exercice > .action-conseillee, .contenu.en-exercice > details.comment-ca-marche, .contenu.en-exercice > h2.titre-reglages { display: none; }
 html:root input[type="checkbox"], html:root input[type="radio"] { width: 18px; height: 18px; vertical-align: -3px; accent-color: var(--texte); }
 @media (pointer: coarse) { html:root input[type="checkbox"], html:root input[type="radio"] { width: 26px; height: 26px; } }
+.options-serie .aide-chrono { margin: 4px 0 0; max-width: 22rem; font-size: 0.85rem; }
