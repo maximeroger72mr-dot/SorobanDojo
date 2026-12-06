@@ -34,7 +34,7 @@ import { succesObtenus, SUCCES } from './succes.js';
 import { instantane, bilanSeance } from './bilan.js';
 import { exporter, lireExport, fusionner } from './sauvegarde.js';
 import { VERSION_APPLI, comparerVersions } from './version.js';
-import { SOUS_PALIERS, PALIERS, chiffresColonne, evaluerLecon, familleLecon } from './curriculum.js';
+import { SOUS_PALIERS, PALIERS, chiffresColonne, evaluerLecon, familleLecon, pisteDe } from './curriculum.js';
 import { apresFeuilleMarche } from './marches.js';
 import { alea } from './hasard.js';
 
@@ -122,10 +122,28 @@ function migrer(lu) {
 const LECONS_AJOUTEES = [['p0-2', 'p1-1'], ['p2-0', 'p2-1'], ['p3-0', 'p3-1'], ['p5-e', 'p6-a'], ['p5-e7', 'p5-e'], ['p5-e8', 'p5-e'],
   // 0.54 : marches ajoutées (audit des exercices 0.51)
   ['p4-5a', 'p4-5'], ['p5-3a', 'p5-3'], ['p8-5c', 'p9-3'], ['p8-8c', 'p9-5'], ['p9-t1', 'p9-1'], ['p9-t2', 'p9-1'], ['p9-t3', 'p9-2']];
-function rattraperLecons(d) {
+/**
+ * 0.56.2 : la leçon qui précède une leçon ajoutée, sur sa piste (sans les leçons à lire ni les autres
+ * leçons ajoutées). Le rattrapage n'a de sens que si elle est validée : la leçon « suivante » peut être
+ * sur une autre piste, ouverte en parallèle (1 × 1, p6-a, se fait avant la fin des colonnes ; la
+ * valider validait l'endurance p5-e, donc TOUS les gestes, grands amis en soustraction compris).
+ */
+const NOUVELLES = new Set(LECONS_AJOUTEES.map(([n]) => n));
+export function leconAvantAjout(id) {
+  const i = SOUS_PALIERS.findIndex((s) => s.id === id);
+  if (i < 0) return null;
+  const piste = pisteDe(SOUS_PALIERS[i]);
+  return SOUS_PALIERS.slice(0, i).filter((s) => pisteDe(s) === piste && s.type !== 'theorie' && !NOUVELLES.has(s.id)).at(-1)?.id ?? null;
+}
+export function rattraperLecons(d) {
   for (const [nouvelle, suivante] of LECONS_AJOUTEES) {
+    const avant = leconAvantAjout(nouvelle);
+    const pret = !avant || !!d.paliers?.[avant]?.valide;
+    const e = d.paliers?.[nouvelle];
+    // Réparation : une leçon rattrapée à tort (jamais pratiquée) se rouvre.
+    if (!pret && e?.rattrape && !(e.hist?.length) && !e.reps) { e.valide = null; delete e.rattrape; continue; }
     const v = d.paliers?.[suivante]?.valide;
-    if (v && !d.paliers[nouvelle]?.valide) d.paliers[nouvelle] = { reps: 0, justes: 0, hist: [], carte: null, ...d.paliers[nouvelle], valide: v, rattrape: true };
+    if (pret && v && !e?.valide) d.paliers[nouvelle] = { reps: 0, justes: 0, hist: [], carte: null, ...e, valide: v, rattrape: true };
   }
   return d;
 }

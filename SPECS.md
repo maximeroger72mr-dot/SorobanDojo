@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.56.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.56.2).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.56 : 373 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.56.2 : 376 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,21 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.56.2 : un geste jamais vu ne s'invite plus dans les planches
+
+Retour de l'élève : une planche « −2 petit ami » lui donnait un −2 par grand ami (806 − 21), qu'il n'avait jamais
+vu. Cause : le rattrapage des leçons ajoutées après coup (0.21) valide une leçon ajoutée quand la leçon qui la
+SUIT est validée. L'endurance p5-e était « suivie » de p6-a (1 × 1), qui se fait sur une autre piste, en
+parallèle des colonnes : valider 1 × 1 validait p5-e, p5-e7 et p5-e8, dont les cibles sont TOUS les gestes. Les
+planches (pièges), le lièvre et tout ce qui lit les gestes appris croyaient les grands amis en soustraction et
+les combinaisons acquis.
+
+- Le rattrapage exige maintenant que la leçon qui PRÉCÈDE la leçon ajoutée, sur sa piste (sans les leçons à
+  lire), soit validée (p5-e : p5-5).
+- Réparation au chargement : une leçon rattrapée à tort et jamais pratiquée se rouvre.
+- Contrôle : à chaque étape des colonnes (p1 à p5), planches « un geste » (seul, famille) et classiques, à 1,
+  2 et 3 chiffres, sur les gestes appris : 3 342 planches, aucune ligne hors acquis. Le générateur était sain.
 
 ## Version 0.56.1 : plus rien n'apparaît sous la saisie pendant le calcul
 
