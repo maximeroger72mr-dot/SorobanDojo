@@ -557,7 +557,7 @@ html:root .pastille-res.vide { background: var(--piste); }
 :root[data-theme] .serie .chrono-exercice.en-avant .temps { font-size: 1.8rem; color: var(--texte); }
 html[data-chrono="masque"] .serie .chrono-exercice:not(.en-avant) { visibility: hidden; }
 .serie .disposition-enonce { display: block; max-width: none; }
-.serie .colonne-enonce, .marathon .colonne-enonce {
+.serie .colonne-enonce, .marathon .colonne-enonce, .lievre-jeu .colonne-enonce {
   display: flex; flex-direction: column; align-items: center; width: fit-content; min-width: min(30rem, 100%); max-width: min(46rem, 100%); margin: 6px auto 0; }
 .colonne-enonce > .retour { align-self: stretch; margin-top: 14px; }
 /* L'énoncé et la saisie alignés à droite (unités sous unités) ; « Valider » à côté, hors de l'alignement. */
@@ -569,13 +569,14 @@ html[data-chrono="masque"] .serie .chrono-exercice:not(.en-avant) { visibility: 
 :root[data-theme] .pile-calcul .saisie-nombre { width: 100%; min-width: 0; flex: 1 1 auto; text-align: right; padding-right: 8px; }
 :root[data-theme] .pile-calcul .saisie-nombre::placeholder { text-align: right; }
 /* Les chiffres grossissent avec la hauteur de l'écran ; les colonnes longues restent entières. */
-:root[data-theme] .serie .zone-enonce table.colonne:not(.compacte), :root[data-theme] .marathon table.colonne { font-size: clamp(1.6rem, 6.2vh, 3.6rem); line-height: 1.2; }
+:root[data-theme] .serie .zone-enonce table.colonne:not(.compacte), :root[data-theme] .marathon table.colonne, :root[data-theme] .lievre-jeu table.colonne { font-size: clamp(1.6rem, 6.2vh, 3.6rem); line-height: 1.2; }
 :root[data-theme] .serie .zone-enonce table.colonne.longue:not(.compacte) { font-size: clamp(1.15rem, 3.9vh, 2.6rem); }
 :root[data-theme] .serie .zone-enonce .operation:not(.compacte) { font-size: clamp(1.8rem, 6vh, 3.4rem); }
-:root[data-theme] .serie .pile-calcul .saisie-nombre, :root[data-theme] .marathon .pile-calcul .saisie-nombre { font-size: clamp(1.5rem, 4.6vh, 2.6rem); }
+:root[data-theme] .serie .pile-calcul .saisie-nombre, :root[data-theme] .marathon .pile-calcul .saisie-nombre, :root[data-theme] .lievre-jeu .pile-calcul .saisie-nombre { font-size: clamp(1.5rem, 4.6vh, 2.6rem); }
 /* Grande colonne (réglage) : façon téléprompteur. */
 html[data-colonne="grande"]:root[data-theme] .serie .zone-enonce table.colonne:not(.compacte),
-html[data-colonne="grande"]:root[data-theme] .marathon table.colonne { font-size: clamp(2rem, 9vh, 5.2rem); }
+html[data-colonne="grande"]:root[data-theme] .marathon table.colonne,
+html[data-colonne="grande"]:root[data-theme] .lievre-jeu table.colonne { font-size: clamp(2rem, 9vh, 5.2rem); }
 html[data-colonne="grande"]:root[data-theme] .serie .zone-enonce table.colonne.longue:not(.compacte) { font-size: clamp(1.4rem, 5.2vh, 3.4rem); }
 html[data-colonne="grande"]:root[data-theme] .serie .zone-enonce .operation:not(.compacte) { font-size: clamp(2.2rem, 8vh, 4.6rem); }
 /* Flash dans une série (anzan des leçons) : tout au centre. */
@@ -593,8 +594,9 @@ html[data-colonne="grande"]:root[data-theme] .serie .zone-enonce .operation:not(
 }
 
 /* ------------------------------------------------ marathon : au centre */
-.marathon .ruban-consigne { text-align: center; }
-.marathon .colonne-enonce > .retour { min-height: 2.6em; }
+.marathon .ruban-consigne, .lievre-jeu .ruban-consigne { text-align: center; }
+.marathon .colonne-enonce > .retour, .lievre-jeu .colonne-enonce > .retour { min-height: 2.6em; }
+.lievre-jeu .ruban-entete { justify-content: center; }
 
 /* ------------------------------------------------ feuilles : chiffres à la taille des nombres (P2-9 : plus large sur grand écran) */
 :root[data-theme] .contenu:has(.feuille) { max-width: min(1500px, 100%); }

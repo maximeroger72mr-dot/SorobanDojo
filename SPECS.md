@@ -1,6 +1,6 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.56.2).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.56.3).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
 le tableau ci-dessous. Au 0.56.2 : 376 tests, ESLint en CI (identifiants non définis, code mort), une simulation
@@ -2141,6 +2141,13 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.56.3 : le lièvre en grand et au centre
+
+Retour de l'élève : la colonne du lièvre était petite et collée à gauche (oubliée par la refonte 0.56). Même
+disposition que le marathon : colonne centrée, chiffres à la taille de l'écran (et du réglage « Grande
+colonne »), résultat tapé sous la tige des unités, « Colonne suivante » et « Arrêter » à côté, correction
+dessous.
 
 ## Version 0.56.2 : un geste jamais vu ne s'invite plus dans les planches
 

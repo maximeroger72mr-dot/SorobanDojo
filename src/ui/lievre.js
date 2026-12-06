@@ -81,7 +81,10 @@ export function creerLievre(conteneur, o) {
   const racine = h('div', { class: 'lievre-jeu' },
     h('div', { class: 'ruban-entete' }, infoCadence, compteur),
     h('p', { class: 'ruban-consigne' }, 'Posez la ligne surlignée en lisant déjà la suivante. Le surligneur n\'attend pas : la ligne passée disparaît.'),
-    zone, h('div', { class: 'ligne' }, saisie, btn, btnArret), retour);
+    // 0.56.3 : comme le marathon, la colonne au centre, en grand, le résultat tapé sous la tige des unités.
+    h('div', { class: 'colonne-enonce' }, h('div', { class: 'pile-calcul' }, zone, h('span', { class: 'pile-vide' }),
+      h('div', { class: 'ligne ligne-saisie' }, saisie), h('div', { class: 'ligne actions-saisie' }, btn, btnArret)),
+    retour));
   conteneur.append(racine);
   const majBouton = (t) => { remplir(btn, t, ' ', h('kbd', {}, 'Entrée')); btn.style.display = t ? '' : 'none'; };
   const majEntete = () => {
