@@ -386,7 +386,8 @@ export function plan(d, debut, seance0 = null) {
   // 0.53 (audit des exercices 0.51) : tant que les TABLES ferment la porte de la multiplication, leurs
   // exercices restent dans l'essentiel (avant, seul le diagnostic y restait : « Tables (réflexe) » partait
   // en bonus, et un élève qui ne faisait que l'essentiel n'ouvrait jamais la piste × ÷).
-  const porteTables = !estValide(d, 'p6-0') && porteMulDiv(d, sousPalier('p6-0')).conditions.some((c) => !c.ok && /tables/.test(c.court));
+  // 0.56.6 : les tables ne ferment plus le « × 1 » (ouvert avec la leçon des tables validée), mais le « × 2 » (p6-3a).
+  const porteTables = !estValide(d, 'p6-3a') && porteMulDiv(d, sousPalier('p6-3a')).conditions.some((c) => !c.ok && /tables/.test(c.court));
   if ((multAtteinte || avantMult) && !diagnosticTablesFait(d.tables ?? {})) {
     // 0.48 : `garder` : la porte de toute la piste × ÷ ne part jamais dans « Pour compléter » (budget
     // dépassé, bloc de volume trop court, séance courte). L'audit 0.47 : un élève qui ne fait que
@@ -409,8 +410,8 @@ export function plan(d, debut, seance0 = null) {
       pourquoi: 'Trouver d\'emblée le bon chiffre du quotient, c\'est ce qui fera la vitesse des divisions par 2 chiffres.',
       fait: quotientFait, aller: ['drills', { quotient: true }] });
   } else if (porteTables && (multAtteinte || avantMult) && aRetravailler) {
-    essentiel.push({ titre: 'Tables (réflexe)', garder: true, detail: `20 produits : vos ${aRetravailler} produits à retravailler (porte de la multiplication : 2 au plus)`, minutes: 4,
-      pourquoi: 'La multiplication sur le soroban s\'ouvre quand il ne reste que 2 produits faux ou lents au plus : c\'est ce qui la tient fermée aujourd\'hui.',
+    essentiel.push({ titre: 'Tables (réflexe)', garder: true, detail: `20 produits : vos ${aRetravailler} produits à retravailler (porte de la multiplication par 2 chiffres : 2 au plus)`, minutes: 4,
+      pourquoi: 'La multiplication par 2 chiffres s\'ouvre quand il ne reste que 2 produits faux ou lents au plus : c\'est l\'une des conditions qui la tiennent fermée aujourd\'hui.',
       fait: tablesFaites, aller: ['drills', { tables: 'lents', auto: true }] });
   } else if (avantMult ? (tablesFaites || !vitesse || aRetravailler > 2) : multAtteinte && (aRetravailler || [2, 6].includes(jourSemaine) || tablesFaites)) {
     // 0.41 : avant la multiplication, chaque jour tant que plus de 2 produits restent faux ou lents :

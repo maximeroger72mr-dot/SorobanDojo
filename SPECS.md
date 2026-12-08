@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.56.5).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.56.6).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.56.5 : 378 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.56.6 : 380 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,24 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.56.6 : la multiplication « × 1 » s'ouvre avec les grands amis en addition
+
+Question de l'élève : pourquoi attendre les combinés (p5-1) et les cascades (p5-4) pour commencer la
+multiplication ? Mesuré (4 000 calculs par format, produits ajoutés dans l'ordre de etapesMultiplication) :
+part des calculs qui demandent au moins un combiné / une cascade / un grand ami : 2 × 1 : 3 % / 0 % / 15 % ;
+3 × 1 : 5 % / 1 % / 24 % ; 2 × 2 : 20 % / 7 % / 66 % ; 3 × 2 : 31 % / 15 % / 81 %. Proposition de l'élève, retenue :
+
+- p6-0 à p6-2 (placement et « × 1 ») : grands amis en addition (p3-1 à p3-4) validés et en argent (ou 7 jours
+  de pratique après), leçon des tables validée. Plus de diagnostic ni de limite de produits lents : les
+  tables lentes continuent de se travailler chaque jour dans la séance.
+- Tant que p5-1 et p5-4 ne sont pas validées, les exercices de multiplication écartent ceux qui demandent
+  un combiné ou une cascade (curriculum.mulInterdite, gestesMultiplication).
+- p6-3 et la suite (« × 2 ») : la porte complète, inchangée (combinés, cascades, diagnostic, 2 produits au
+  plus) ; l'étape « Tables (réflexe) » de la séance reste dans l'essentiel tant que les tables la ferment.
+- Division : inchangée.
+- Le 10e kyū n'en est pas accéléré (la séance donne la priorité aux colonnes tant qu'il en manque) ; le
+  « × 1 » devient possible en complément, et le 9e kyū (2 × 1 exigé) vient plus vite ensuite.
 
 ## Version 0.56.5 : le marathon garde le geste visé jusqu'au bout
 

@@ -25,7 +25,7 @@ test('0.41 : seuils de justesse par chiffre, inchangés pour les colonnes courte
 });
 
 test('0.41 : piste × ÷ : les tables d\'abord, puis la multiplication quand les gestes et les tables sont prêts', () => {
-  assert.equal(pisteDe(sp('p6-1a')), 'muldiv');
+  assert.equal(pisteDe(sp('p6-3a')), 'muldiv');
   assert.equal(pisteDe(sp('p5-6')), 'muldiv');
   assert.equal(pisteDe(sp('p5-e')), 'colonnes');
   const paliers = {};
@@ -34,7 +34,12 @@ test('0.41 : piste × ÷ : les tables d\'abord, puis la multiplication quand les
   assert.ok(porteMulDiv(d, sp('p6-a')).ok, 'les tables s\'ouvrent dès les grands amis');
   assert.ok(!porteMulDiv({ paliers: {} }, sp('p6-a')).ok, 'mais pas avant les paires qui font 10');
   assert.ok(porteMulDiv({ paliers: { 'p3-0': { valide: '2026-11-16' } } }, sp('p6-a')).ok, 'dès les paires qui font 10');
-  const p = porteMulDiv(d, sp('p6-1a'));
+  // 0.56.6 : le « × 1 » s'ouvre avec les grands amis en addition et la leçon des tables (sans diagnostic).
+  assert.ok(!porteMulDiv(d, sp('p6-1a')).ok, 'leçon des tables pas encore validée');
+  paliers['p6-a'] = { valide: '2026-11-05', hist: hist(30, 0, 1.2) };
+  for (const id of ['p6-0', 'p6-1a', 'p6-1', 'p6-2']) assert.ok(porteMulDiv(d, sp(id)).ok, `${id} : ${porteMulDiv(d, sp(id)).raisons.join(' | ')}`);
+  delete paliers['p6-a'];
+  const p = porteMulDiv(d, sp('p6-3a'));
   assert.ok(!p.ok && p.raisons.some((r) => /combinés/.test(r)) && p.raisons.some((r) => /diagnostic/.test(r)));
   assert.ok(p.court.length <= 4 && p.court.join(', ').length < 120, p.court.join(', '));
   for (const id of ['p5-1', 'p5-2', 'p5-3', 'p5-4', 'p6-a']) paliers[id] = { valide: '2026-11-10', hist: hist(30, 0, 1.2) };
@@ -42,9 +47,9 @@ test('0.41 : piste × ÷ : les tables d\'abord, puis la multiplication quand les
   d.tables[cleProduit(7, 8)] = { hist: [{ ok: 0, t: 3 }] };
   d.tables[cleProduit(6, 7)] = { hist: [{ ok: 0, t: 3 }] };
   d.tables[cleProduit(6, 8)] = { hist: [{ ok: 0, t: 3 }] };
-  assert.ok(!porteMulDiv(d, sp('p6-1a')).ok, '3 produits encore faux');
+  assert.ok(!porteMulDiv(d, sp('p6-3a')).ok, '3 produits encore faux');
   d.tables[cleProduit(6, 8)] = { hist: [{ ok: 1, t: 1.5 }] };
-  assert.ok(porteMulDiv(d, sp('p6-1a')).ok, porteMulDiv(d, sp('p6-1a')).raisons.join(' | '));
+  assert.ok(porteMulDiv(d, sp('p6-3a')).ok, porteMulDiv(d, sp('p6-3a')).raisons.join(' | '));
   assert.ok(famille('grand').length > 0);
 });
 

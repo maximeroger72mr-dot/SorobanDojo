@@ -65,22 +65,22 @@ function profil() {
 
 test('0.42 : porte × ÷ : l\'argent manquant n\'attend que 7 jours de pratique, la validation reste obligatoire', () => {
   const d = profil();
-  assert.ok(porteMulDiv(d, sp('p6-0')).ok);
+  assert.ok(porteMulDiv(d, sp('p6-3a')).ok);
   d.paliers['p5-4'] = { valide: '2026-11-20', hist: hist(30, 8, 1.5) }; // validée, sous l'argent
-  assert.ok(!porteMulDiv(d, sp('p6-0')).ok, 'sous l\'argent, validée hier');
+  assert.ok(!porteMulDiv(d, sp('p6-3a')).ok, 'sous l\'argent, validée hier');
   const jours = ['2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26'];
   d.sessions = jours.map((date) => ({ date, module: 'planches' }));
-  assert.ok(!porteMulDiv(d, sp('p6-0')).ok, '6 jours de pratique');
+  assert.ok(!porteMulDiv(d, sp('p6-3a')).ok, '6 jours de pratique');
   d.sessions.push({ date: '2026-11-27', module: 'planches' });
   assert.equal(JOURS_PORTE_MULDIV, 7);
-  assert.ok(porteMulDiv(d, sp('p6-0')).ok, '7 jours de pratique : on ouvre, la leçon part en rattrapage');
+  assert.ok(porteMulDiv(d, sp('p6-3a')).ok, '7 jours de pratique : on ouvre, la leçon part en rattrapage');
   delete d.paliers['p5-4'];
-  assert.ok(!porteMulDiv(d, sp('p6-0')).ok, 'non validée : toujours fermée');
+  assert.ok(!porteMulDiv(d, sp('p6-3a')).ok, 'non validée : toujours fermée');
   d.paliers['p5-4'] = { valide: '2026-11-20', hist: hist(30, 0, 1.2) };
   d.tables[cleProduit(7, 8)] = { hist: [{ ok: 0, t: 3 }] };
   d.tables[cleProduit(6, 7)] = { hist: [{ ok: 0, t: 3 }] };
   d.tables[cleProduit(6, 8)] = { hist: [{ ok: 0, t: 3 }] };
-  assert.ok(!porteMulDiv(d, sp('p6-0')).ok, 'les tables restent exigées, sans limite de temps');
+  assert.ok(!porteMulDiv(d, sp('p6-3a')).ok, 'les tables restent exigées, sans limite de temps');
 });
 
 test('0.42 : la piste suit les manques du prochain grade', () => {

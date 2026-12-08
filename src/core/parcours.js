@@ -386,6 +386,15 @@ export function anzanAdapte(d, minutes = 2) {
  * @returns {{ ok: boolean, raisons: string[] }}
  */
 export const GESTES_MUL = ['p3-1', 'p3-2', 'p3-3', 'p3-4', 'p5-1', 'p5-4'];
+/**
+ * 0.56.6 : placement et « × 1 » (p6-0 à p6-2) : les grands amis en addition suffisent (2 × 1 et 3 × 1 ne
+ * demandent un combiné que dans 3 à 5 % des calculs, une cascade dans 0 à 1 %, et le générateur les
+ * écarte tant qu'ils ne sont pas appris) ; la leçon des tables validée, les tables lentes continuant de
+ * se travailler (séance). « × 2 » (2 × 2 : 20 % de combinés, 7 % de cascades) et la division : la porte
+ * complète, inchangée.
+ */
+export const GESTES_MUL_1 = ['p3-1', 'p3-2', 'p3-3', 'p3-4'];
+const estMulParUn = (sp) => sp.type !== 'div' && sp.id !== 'p6-a' && sp.ordre < (SOUS_PALIERS.find((x) => x.id === 'p6-3a')?.ordre ?? -Infinity);
 export const GESTES_DIV = ['p4-1', 'p4-2', 'p4-3', 'p4-4', 'p4-5', 'p5-2', 'p5-4'];
 const niveauLeconCourt = (d, sp) => {
   const ev = evaluerLecon(d.paliers[sp.id]?.hist ?? [], sp);
@@ -465,11 +474,12 @@ export function porteMulDiv(d, sp) {
         cond(ok, valide ? `« ${x.titre} » en argent (ou ${JOURS_PORTE_MULDIV} jours de pratique après sa validation)` : `« ${x.titre} » validée`, quoi);
       }
     };
-    lecons(GESTES_MUL, 'gestes d\'addition');
+    const parUn = estMulParUn(sp);
+    lecons(parUn ? GESTES_MUL_1 : GESTES_MUL, 'gestes d\'addition');
     cond(estValide(d, 'p6-a'), 'la leçon des tables « 1 × 1 » validée', 'leçon des tables');
     const diag = diagnosticTablesFait(d.tables ?? {});
-    cond(diag, 'le diagnostic des 81 produits fait (Drills, Tables)', 'diagnostic des tables');
-    if (diag) {
+    if (!parUn) cond(diag, 'le diagnostic des 81 produits fait (Drills, Tables)', 'diagnostic des tables');
+    if (diag && !parUn) {
       const n = produitsARetravailler(d.tables ?? {}).length;
       cond(n <= 2, `les tables : 2 produits faux ou lents au plus (encore ${n})`, `${n} produits des tables à revoir`);
     }

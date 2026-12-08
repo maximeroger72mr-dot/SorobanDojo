@@ -34,7 +34,7 @@ import { succesObtenus, SUCCES } from './succes.js';
 import { instantane, bilanSeance } from './bilan.js';
 import { exporter, lireExport, fusionner } from './sauvegarde.js';
 import { VERSION_APPLI, comparerVersions } from './version.js';
-import { SOUS_PALIERS, PALIERS, chiffresColonne, evaluerLecon, familleLecon, pisteDe } from './curriculum.js';
+import { SOUS_PALIERS, PALIERS, chiffresColonne, evaluerLecon, familleLecon, pisteDe, definirExclusMul } from './curriculum.js';
 import { apresFeuilleMarche } from './marches.js';
 import { alea } from './hasard.js';
 
@@ -58,6 +58,9 @@ export function surSucces(fn) {
 }
 
 let donnees = vide();
+// 0.56.6 : multiplication « × 1 » ouverte avant les combinés et les cascades : ses exercices les écartent
+// tant que ces leçons ne sont pas validées (voir curriculum.mulInterdite).
+definirExclusMul(() => ({ mixte: !donnees.paliers?.['p5-1']?.valide, cascade: !donnees.paliers?.['p5-4']?.valide }));
 
 /** Date du jour au format AAAA-MM-JJ, en heure locale. */
 export function aujourdhui(d = new Date()) {

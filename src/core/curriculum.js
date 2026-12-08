@@ -31,13 +31,13 @@
  */
 
 import { D, famille, TOUS_LES_MOTIFS, analyserMotif } from './motifs.js';
-import { genererColonneVariee, creerMemoire, avecCasLimites, casLimitesActifs, estPiege } from './generateur.js';
+import { genererColonneVariee, creerMemoire, avecCasLimites, casLimitesActifs, estPiege, analyserOperation } from './generateur.js';
 import { genererColonneDirecte, genererColonneAmi, leconAmiSimple } from './colonnesDirectes.js';
 import { objectifGestes } from './phases.js';
 import { evaluer } from './maitrise.js';
 import {
   genererMultiplication, genererDivision, aideDivision, genererPlacement, genererPlacementDecimal,
-  genererColonneDecimale, genererMultiplicationDecimaleSimple, genererDivisionDecimaleExacte, genererDivisionDecimale, genererMultiplicationDecimale, genererMarche, avecZeroFinal } from './multiplication.js';
+  genererColonneDecimale, genererMultiplicationDecimaleSimple, genererDivisionDecimaleExacte, genererDivisionDecimale, genererMultiplicationDecimale, genererMarche, avecZeroFinal, etapesMultiplication } from './multiplication.js';
 import { alea } from './hasard.js';
 
 const DIRECT = famille('direct');
@@ -824,6 +824,35 @@ function sansNetRepete(sp, generer) {
   return ex;
 }
 
+/**
+ * 0.56.6 : gestes d'addition d'une multiplication sur le soroban (produits partiels ajoutés dans
+ * l'ordre de etapesMultiplication).
+ */
+export function gestesMultiplication(a, b) {
+  const { macros, nbTiges } = etapesMultiplication(a, b);
+  const motifs = new Set();
+  let v = 0;
+  for (const m of macros) {
+    if (!m.valeur) continue;
+    const r = analyserOperation(v, '+', m.valeur, nbTiges + 1);
+    r.motifs.forEach((x) => motifs.add(x));
+    v = r.resultat;
+  }
+  return motifs;
+}
+/**
+ * 0.56.6 : la multiplication « × 1 » s'ouvre avant les combinés (p5-1) et les cascades (p5-4) : tant
+ * qu'ils ne sont pas appris, ses exercices les écartent (3 à 5 % des 2 × 1 et 3 × 1). Fixé par
+ * progression.js : { mixte: bool, cascade: bool } (true : écarter).
+ */
+let exclusMul = () => ({ mixte: false, cascade: false });
+export function definirExclusMul(f) { exclusMul = f; }
+export const mulInterdite = (ex, excl = exclusMul()) => {
+  if (ex?.type !== 'mul' || !(excl.mixte || excl.cascade)) return false;
+  for (const m of gestesMultiplication(ex.a, ex.b)) if ((excl.mixte && m.endsWith(':mixte')) || (excl.cascade && m.startsWith('cascade'))) return true;
+  return false;
+};
+
 export function genererExercice(sp, poids = {}, ctx = {}) {
   // 0.44 : entraînement d'un COURS (ctx.pieges, voir modules/lecons.js) : ses pièges légèrement plus souvent
   // (generateur.estPiege, piegesLigne). Ni le mini-test, ni les révisions, ni les planches.
@@ -832,9 +861,13 @@ export function genererExercice(sp, poids = {}, ctx = {}) {
   if (!recentsMulDiv.has(sp.id)) recentsMulDiv.set(sp.id, []);
   const recents = recentsMulDiv.get(sp.id);
   let ex;
-  for (let i = 0; i < 60; i++) {
+  const excl = sp.type === 'mul' && !sp.mental ? exclusMul() : null;
+  let secours = null;
+  for (let i = 0; i < 200; i++) {
     ex = genererExerciceBrut(sp, poids, ctx);
-    if (!recents.includes(`${ex.a}|${ex.b}`)) break;
+    if (excl && mulInterdite(ex, excl)) { if (i === 199 && secours) ex = secours; continue; }
+    secours = ex;
+    if (!recents.includes(`${ex.a}|${ex.b}`) || i >= 60) break;
   }
   recents.push(`${ex.a}|${ex.b}`);
   if (recents.length > RECENTS_MULDIV) recents.shift();
