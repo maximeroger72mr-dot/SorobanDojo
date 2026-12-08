@@ -138,7 +138,9 @@ export function creerSerie(conteneur, o) {
   const racine = h('div', { class: 'serie' },
     // Options repliées : pendant le calcul, seuls la colonne, la saisie et un petit chrono restent.
     h('div', { class: 'ligne serie-entete' }, pastilles, h('span', { style: 'flex:1' }), flashRecord,
-      opts.defi ? null : h('details', { class: 'options-serie' }, h('summary', {}, 'Options'), h('div', { class: 'options-contenu' }, choixDoigte, choixMasque, choixGrande,
+      // 0.56.4 : « Options » toujours là (entraînement comme mini-test : le même écran) ; en épreuve, sans le
+      // rappel doigté, qui est une aide.
+      h('details', { class: 'options-serie' }, h('summary', {}, 'Options'), h('div', { class: 'options-contenu' }, opts.defi ? null : choixDoigte, choixMasque, choixGrande,
         h('p', { class: 'discret aide-chrono' }, 'Calculez sur votre soroban, puis Espace ou tapez directement le résultat : le chrono s\'arrête à la première touche. De tête : soroban rangé, voyez les boules bouger.'))),
       fantome, chrono, chronoExo, compteur),
     course?.el ?? null,
@@ -412,8 +414,9 @@ export function creerSerie(conteneur, o) {
     const vueImage = sorobanImage ? new SorobanVue(zoneImage, sorobanImage, { interactif: false }) : null;
     const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const interrompu = () => ex !== exo || phase === 'fin';
-    // Anzan sans image d'aide : plein écran, le nombre au centre exact de la fenêtre.
-    if (exo.type !== 'photo' && exo.type !== 'tenir' && opacite === 0) ecran.classList.add('plein');
+    // 0.56.4 : plus de plein écran quand l'image d'aide a disparu (entraînement sans image, mini-test) :
+    // l'écran changeait d'un calcul à l'autre (nombres plus petits, sans en-tête ni « Options »).
+    // Le flash reste toujours dans la page, au même endroit et à la même taille.
     await decompteFlash(ecran, 350);
     if (exo.type === 'photo') {
       // L'image seule, sans le nombre : on la « photographie ».
@@ -457,7 +460,6 @@ export function creerSerie(conteneur, o) {
       vueImage?.detruire();
       remplir(zoneEnonce, ecran);
     }
-    ecran.classList.remove('plein');
     if (interrompu()) return;
     ecran.textContent = '?';
     flashEnCours = false;

@@ -1061,7 +1061,8 @@ const chaines = new Map();
  *  - on ne redescend qu'après 2 erreurs sur les 4 dernières (une erreur isolée ne fait plus redescendre) ;
  *  - une difficulté à la fois : l'image revient, estompée, à chaque NOUVELLE longueur, et s'efface
  *    au fil des réussites à cette longueur (voir imageChaine) ;
- *  - à la reprise : la dernière longueur bien tenue (celle d'où l'on est monté), sans le « moins un ».
+ *  - à la reprise : la longueur atteinte si aucune erreur n'y a été faite (0.56.4), sinon la dernière
+ *    longueur bien tenue (celle d'où l'on est monté), sans le « moins un ».
  * @param {number} [sauvee]  dernière longueur tenue, sauvegardée pour cette leçon
  */
 export const CHAINE = { minColonnes: 6, justes: 5, sansImage: 3, erreurs: 2, fenetreErreurs: 4 };
@@ -1073,8 +1074,14 @@ export function chaineAnzan(sp, sauvee, empan = null, { sansImage = false } = {}
   const c = chaines.get(sp.id);
   return {
     get lignes() { return c.lignes; },
-    /** Longueur bien tenue (à sauvegarder pour la reprise). */
+    /** Longueur bien tenue. */
     get stable() { return c.stable; },
+    /**
+     * 0.56.4 : longueur où reprendre la prochaine fois (à sauvegarder). La longueur atteinte tant
+     * qu'aucune erreur n'y a été faite ; sinon la dernière bien tenue. Avant : toujours la dernière bien
+     * tenue, et l'élève monté à 3 nombres sans faute se retrouvait à 2 en rouvrant la leçon.
+     */
+    get reprise() { return c.res.some((x) => !x.ok) ? c.stable : c.lignes; },
     max: sp.lignes,
     /** Réussites à la longueur actuelle (pour l'image d'aide). */
     get justesLongueur() { return c.justesA[c.lignes] ?? 0; },

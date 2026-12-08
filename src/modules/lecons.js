@@ -839,7 +839,7 @@ export default {
                   majInfoVoix();
                 }
                 if (sp.type === 'anzan') {
-                  chaine.noter(res.juste, imageVue); memoriserChaine(sp.id, chaine.stable);
+                  chaine.noter(res.juste, imageVue); memoriserChaine(sp.id, chaine.reprise);
                   if (ex?.gestesAnzan && !res.aide && !res.autoEvalue) noterGestesAnzan(ex.gestesAnzan, res.juste);
                   if (!res.juste && sp.image && !reglagesUtilisateur().anzanSansImage && opaciteAnzan() <= 0.15) {
                     rappelImage = true;

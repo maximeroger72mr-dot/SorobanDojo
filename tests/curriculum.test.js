@@ -101,7 +101,9 @@ test('anzan : piste parallèle qui suit le soroban, chaîne qui s\'allonge, imag
   [1, 1, 1].forEach(() => c.noter(true, 0));
   assert.equal(c.lignes, 3, '6 justes sans image : on monte');
   assert.equal(c.stable, 2);
+  assert.equal(c.reprise, 3, '0.56.4 : montée sans erreur : on reprendra à 3');
   c.noter(true, 0.45); c.noter(false, 0.45);
+  assert.equal(c.reprise, 2, 'une erreur à cette longueur : on reprendra à la longueur bien tenue');
   assert.equal(c.lignes, 3, 'une erreur isolée : on reste');
   c.noter(false, 0.45);
   assert.equal(c.lignes, 2, 'deux erreurs sur quatre : on redescend');

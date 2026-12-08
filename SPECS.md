@@ -1,6 +1,6 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.56.3).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.56.4).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
 le tableau ci-dessous. Au 0.56.2 : 376 tests, ESLint en CI (identifiants non définis, code mort), une simulation
@@ -2141,6 +2141,19 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.56.4 : l'anzan des leçons garde le même écran ; la chaîne ne redescend plus sans faute
+
+Retours de l'élève sur la leçon d'anzan :
+- « Parfois j'ai le menu Options, parfois non. » Le flash passait en PLEIN ÉCRAN dès que l'image d'aide
+  avait disparu (après quelques réussites à une longueur, et toujours au mini-test) : écran vide, nombres plus
+  petits, sans en-tête ni « Options ». Le plein écran est retiré : le flash reste dans la page, au même
+  endroit et à la même taille. « Options » est aussi affiché au mini-test (sans le rappel doigté, une aide).
+  Le module Flash anzan garde son plein écran (choisi pour toute la partie, il ne change pas en cours).
+- « J'étais à 3 nombres et je redescends à 2 sans m'être trompé. » La reprise se faisait à la dernière
+  longueur BIEN TENUE (celle d'où l'on était monté) : monté à 3 sans faute, on rouvrait la leçon à 2. Elle se
+  fait maintenant à la longueur atteinte tant qu'aucune erreur n'y a été faite (sinon, comme avant, à la
+  dernière bien tenue). L'image d'aide revient de toute façon, estompée, à chaque reprise.
 
 ## Version 0.56.3 : le lièvre en grand et au centre
 
