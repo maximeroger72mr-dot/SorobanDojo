@@ -25,6 +25,7 @@ import { grade, drillEchauffement, gestesLents, verificationVitesse, anzanAdapte
 import { ENTRAINEMENTS_ERREUR } from '../core/diagnostic.js';
 import { GRADES_KYU as GRADES, minutesZenkoren, optionsChoisies } from '../core/epreuves.js';
 import { diagnosticTablesFait, produitsARetravailler } from '../core/tables.js';
+import { suiviTestTables } from '../core/testTables.js';
 import { produitsARetenir, programmeDuJour, MEMO } from '../core/memoTables.js';
 import { SUCCES } from '../core/succes.js';
 import { nomMotif, diagnosticPincee, gesteMotif } from '../core/motifs.js';
@@ -388,6 +389,7 @@ export function plan(d, debut, seance0 = null) {
   // en bonus, et un élève qui ne faisait que l'essentiel n'ouvrait jamais la piste × ÷).
   // 0.56.6 : les tables ne ferment plus le « × 1 » (ouvert avec la leçon des tables validée), mais le « × 2 » (p6-3a).
   const porteTables = !estValide(d, 'p6-3a') && porteMulDiv(d, sousPalier('p6-3a')).conditions.some((c) => !c.ok && /tables/.test(c.court));
+  const avantTables = essentiel.length; // 0.57 : l'étape « Tables » du jour (remplacée le jour du test)
   if ((multAtteinte || avantMult) && !diagnosticTablesFait(d.tables ?? {})) {
     // 0.48 : `garder` : la porte de toute la piste × ÷ ne part jamais dans « Pour compléter » (budget
     // dépassé, bloc de volume trop court, séance courte). L'audit 0.47 : un élève qui ne fait que
@@ -421,6 +423,19 @@ export function plan(d, debut, seance0 = null) {
     essentiel.push({ titre: 'Tables (réflexe)', detail: aRetravailler ? `20 produits : vos ${aRetravailler} produits à retravailler` : '20 produits, vos plus lents en priorité', minutes: 3,
       pourquoi: avantMult ? 'Les tables doivent sortir sans hésiter AVANT la multiplication : le jour venu, il ne restera que le placement à apprendre.' : 'En multiplication, chaque hésitation sur un produit se paie à chaque chiffre.',
       fait: tablesFaites, aller: ['drills', { tables: 'lents', auto: true }] });
+  }
+  // 0.57 : test des tables (36 produits) le jour où il est dû : il REMPLACE l'étape « Tables » (même
+  // durée, la séance ne s'allonge pas) ; jamais le diagnostic, qui passe d'abord.
+  const suiviT = suiviTestTables(d, date);
+  const testFait = fait((s) => s.module === 'drills' && s.mode === 'tables-test');
+  if ((suiviT?.du || (testFait && suiviT)) && diagnosticTablesFait(d.tables ?? {})) {
+    const remplace = essentiel.length > avantTables ? essentiel[avantTables] : null;
+    const etape = { titre: 'Test des tables', detail: testFait ? 'fait' : `les 36 produits, une fois chacun${suiviT.reprise ? ' (un produit est redevenu faux : le test reprend)' : ''}`,
+      minutes: remplace?.minutes ?? 2, garder: remplace?.garder ?? false,
+      pourquoi: 'Où en sont les tables : chaque semaine, puis un contrôle à un mois après deux réussites. Réussi avec 2 produits faux ou lents au plus.',
+      fait: testFait, aller: ['drills', { tables: 'test' }] };
+    if (remplace) essentiel.splice(avantTables, 1, etape);
+    else essentiel.push(etape);
   }
   // Erreurs de multiplication ou de division qui se RÉPÈTENT (placement, zéro, quotient,
   // arrondi, produit) : l'entraînement qui correspond, comme pour un geste faible.
@@ -979,6 +994,17 @@ function carteTableauBord(d, jalon, app) {
       h('div', { class: 'tuile-titre' }, `Vitesse · colonnes de ${v.lignes} lignes à ${v.chiffres} chiffre${v.chiffres > 1 ? 's' : ''}`),
       h('div', { class: 'tuile-valeur' }, `${der}`, h('span', { class: 'unite' }, ' CPM'), h('span', { class: `ecart-bord${ecart > 0 ? ' mieux' : ''}` }, ecart ? ` ${ecart > 0 ? '+' : '−'}${Math.abs(ecart)} en ${pts.length - 1} sem.` : ' stable')),
       sparkline(pts.map((x) => x.cpm), `CPM par semaine, au même format : ${pts.map((x) => x.cpm).join(', ')}`)));
+  }
+  // 0.57 : test des tables : dernier résultat et prochain test (rien une fois le suivi arrêté).
+  const tt = suiviTestTables(d, aujourdhui());
+  if (tt?.actif) {
+    const r = tt.dernier;
+    const jour = (x) => new Date(x).toLocaleDateString('fr-FR', { weekday: 'long' });
+    const quand = tt.du ? 'test aujourd\'hui' : `${r ? 'prochain' : 'premier'} test ${tt.prochain <= ajouterJours(aujourdhui(), 6) ? jour(tt.prochain) : `le ${new Date(tt.prochain).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}`;
+    tuiles.push(h('div', { class: 'tuile-bord' },
+      h('div', { class: 'tuile-titre' }, 'Tables'),
+      r ? h('div', { class: 'tuile-valeur' }, `${r.rapides ?? r.justes - r.lents} / ${r.total}`, h('span', { class: 'unite' }, ' justes et rapides')) : h('div', { class: 'tuile-valeur' }, '—'),
+      h('div', { class: 'discret' }, [r ? `${r.total - r.justes ? `${r.total - r.justes} faux · ` : ''}${r.lents} lent${r.lents > 1 ? 's' : ''}` : null, quand].filter(Boolean).join(' · '))));
   }
   if (!tuiles.length) return null;
   return h('div', { class: 'carte tableau-bord' }, h('div', { class: 'tuiles-bord' }, tuiles),

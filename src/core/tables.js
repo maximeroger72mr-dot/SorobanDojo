@@ -56,10 +56,21 @@ export function serieTable(n) {
 
 /** Seuil du diagnostic : un produit plus lent que 2,5 s (ou raté récemment) est à retravailler. */
 export const SEUIL_PRODUIT_S = 2.5;
+/**
+ * 0.57 : un temps lent du test des tables (essai marqué `test: 1`) ne compte que s'il n'est pas seul :
+ * le produit était déjà lent avant, ou le redevient ensuite (le test ne mesure chaque produit qu'une fois).
+ */
+export function tempsComptes(recents) {
+  const lent = (x) => x.ok && x.t != null && x.t > SEUIL_PRODUIT_S;
+  const autresLents = (x) => recents.some((y) => y !== x && lent(y));
+  return recents.filter((x) => x.ok && !(x.test && lent(x) && !autresLents(x))).map((x) => x.t);
+}
 const etatProduit = (stats, a, b) => {
   const recents = (stats[cleProduit(a, b)]?.hist ?? []).slice(-6);
-  const temps = recents.filter((x) => x.ok).map((x) => x.t).sort((x, y) => x - y);
-  return { vu: recents.length > 0, mediane: temps.length ? temps[Math.floor(temps.length / 2)] : null, erreurs: recents.slice(-3).filter((x) => !x.ok).length };
+  const temps = tempsComptes(recents).sort((x, y) => x - y);
+  // Seul temps juste : un temps lent du test, écarté : ni lent, ni « jamais juste ».
+  const mediane = temps.length ? temps[Math.floor(temps.length / 2)] : recents.some((x) => x.ok) ? SEUIL_PRODUIT_S : null;
+  return { vu: recents.length > 0, mediane, erreurs: recents.slice(-3).filter((x) => !x.ok).length };
 };
 
 /**

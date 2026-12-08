@@ -695,3 +695,9 @@ html:root h2.titre-reglages { font-size: 1.1rem; margin: 18px 0 8px; }
 html:root input[type="checkbox"], html:root input[type="radio"] { width: 18px; height: 18px; vertical-align: -3px; accent-color: var(--texte); }
 @media (pointer: coarse) { html:root input[type="checkbox"], html:root input[type="radio"] { width: 26px; height: 26px; } }
 .options-serie .aide-chrono { margin: 4px 0 0; max-width: 22rem; font-size: 0.85rem; }
+
+/* ------------------------------------------------ 0.57 : test des tables, au centre et en grand */
+.test-tables { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 4vh auto 0; }
+:root[data-theme] .test-tables .operation { font-size: clamp(2.4rem, 9vh, 4.6rem); margin: 0; }
+:root[data-theme] .test-tables .saisie-nombre { width: 10rem; font-size: clamp(1.8rem, 6vh, 3rem); text-align: center; }
+.test-tables .retour { min-height: 1.6em; text-align: center; }

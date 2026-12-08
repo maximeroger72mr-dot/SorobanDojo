@@ -11,7 +11,9 @@ import { creerDrill } from '../ui/drill.js';
 import { badgeClassement } from '../ui/perles.js';
 import { creerSerie, listeErreurs } from '../ui/serie.js';
 import { serie81, serieTable, serieTables, produitLent, cleProduit, produitsARetravailler, serieCriblage, piresProduits, creerAcharnement, CRIBLAGE_S, ACHARNEMENT } from '../core/tables.js';
-import { noterProduit, statsTables, reglagesUtilisateur, noterVolume, modifierReglages, memoTables } from '../core/progression.js';
+import { noterProduit, statsTables, reglagesUtilisateur, noterVolume, modifierReglages, memoTables, enregistrerTestTables, aujourdhui } from '../core/progression.js';
+import { serieTestTables, suiviTestTables, TEST_TABLES } from '../core/testTables.js';
+import { SEUIL_PRODUIT_S } from '../core/tables.js';
 import { produitsARetenir, MEMO } from '../core/memoTables.js';
 import { creerRetenir } from '../ui/retenir.js';
 import { sprintQuotient, raisonnement, classementQuotient, CLASSEMENT_QUOTIENT, COUPLES_SPRINT, PENALITE_MS } from '../core/quotient.js';
@@ -54,9 +56,16 @@ export default {
       // 0.45 : produits souvent faux : à retenir d'abord, sans chrono (ils sortent des exercices de vitesse).
       const aRetenir = produitsARetenir(statsTables(), memoTables());
       // 0.53 : où en est la porte de la multiplication, côté tables.
-      const porte = estValide(progression(), 'p6-0') ? null : porteMulDiv(progression(), SOUS_PALIERS.find((x) => x.id === 'p6-0')).conditions.filter((c) => /tables/.test(c.court));
+      // 0.56.6 : les tables ne ferment plus que le « × 2 » (p6-3a).
+      const porte = estValide(progression(), 'p6-3a') ? null : porteMulDiv(progression(), SOUS_PALIERS.find((x) => x.id === 'p6-3a')).conditions.filter((c) => /tables/.test(c.court));
+      // 0.57 : test des tables (36 produits), chaque semaine puis à 1 mois.
+      const suivi = suiviTestTables(progression(), aujourdhui());
       el.append(h('h1', {}, 'Tables (九九)'),
-        porte?.length ? h('p', { class: 'carte' }, h('strong', {}, 'Porte de la multiplication : '), porte.every((c) => c.ok) ? 'les tables sont prêtes.' : porte.filter((c) => !c.ok).map((c) => c.texte).join(' ; ') + '.') : null,
+        suivi?.actif ? h('div', { class: 'carte' }, h('strong', {}, 'Test des tables : '),
+          suivi.dernier ? `dernier ${suivi.dernier.rapides ?? suivi.dernier.justes - suivi.dernier.lents} / ${suivi.dernier.total} justes et rapides (${suivi.dernier.reussi ? 'réussi' : 'pas encore'}) · ` : '',
+          suivi.du ? 'à faire aujourd\'hui.' : `prochain le ${new Date(suivi.prochain).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}.`,
+          h('div', { class: 'ligne', style: 'margin-top:8px' }, h('button', { class: suivi.du ? 'btn principal' : 'btn', onclick: () => changer(ecranTestTables) }, suivi.du ? 'Passer le test' : 'Le passer maintenant'))) : null,
+        porte?.length ? h('p', { class: 'carte' }, h('strong', {}, 'Porte de la multiplication par 2 chiffres : '), porte.every((c) => c.ok) ? 'les tables sont prêtes.' : porte.filter((c) => !c.ok).map((c) => c.texte).join(' ; ') + '.') : null,
         aRetenir.length ? h('div', { class: 'carte pourquoi' }, h('strong', {}, `À retenir (${aRetenir.length}) : `), aRetenir.map((c) => c.replace('x', ' × ')).join(' · '), '. ',
           `Souvent faux : la vitesse n'y peut rien, il faut d'abord les mettre en mémoire. Sans chrono, avec un repère pour chacun ; ils sont retirés des exercices de vitesse jusqu'à être retenus (justes du premier coup ${MEMO.jours} jours différents).`,
           h('div', { class: 'ligne', style: 'margin-top:8px' }, h('button', { class: 'btn principal', onclick: () => changer(ecranRetenir) }, 'Retenir (sans chrono)'))) : null,
@@ -255,6 +264,77 @@ export default {
     }
 
     /**
+     * 0.57 : test des tables. Les 36 produits de base, chacun une fois, dans le désordre ; pas de limite
+     * de temps globale ; le temps compté s'arrête à la première touche ; la réponse est validée dès que
+     * le bon nombre de chiffres est tapé. Réussi : au plus 2 produits faux ou lents (au-dessus de 2,5 s).
+     */
+    function ecranTestTables() {
+      const liste = serieTestTables();
+      const reponses = [];
+      let ex = null;
+      let debutEx = 0;
+      let premiere = null;
+      let fini = false;
+      let attente = false;
+      const enonce = h('div', { class: 'operation estimation' });
+      const saisie = h('input', { type: 'text', inputmode: 'numeric', class: 'saisie-nombre', autocomplete: 'off', 'aria-label': 'Produit' });
+      const compteur = h('span', { class: 'compteur' });
+      const retour = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });
+      el.append(h('button', { class: 'lien', onclick: () => changer(catalogueTables) }, '← Tables'), h('h1', {}, 'Test des tables'),
+        h('p', { class: 'discret' }, `Les ${liste.length} produits de base, une fois chacun. Pas de limite de temps : chaque produit est chronométré jusqu'à votre première touche. Réussi avec au plus ${TEST_TABLES.fautesMax} produits faux ou plus lents que ${SEUIL_PRODUIT_S.toLocaleString('fr-FR')} s.`),
+        h('div', { class: 'ligne' }, h('span', { style: 'flex:1' }), compteur), h('div', { class: 'test-tables' }, enonce, saisie, retour));
+      const poser = () => {
+        ex = liste[reponses.length] ?? null;
+        if (!ex) { fin(); return; }
+        attente = false;
+        remplir(enonce, `${ex.a} × ${ex.b}`);
+        saisie.value = '';
+        saisie.disabled = false;
+        saisie.focus();
+        premiere = null;
+        debutEx = performance.now();
+        compteur.textContent = `${reponses.length + 1} / ${liste.length}`;
+      };
+      const valider = () => {
+        if (attente || fini || !ex) return;
+        const reponse = Number(saisie.value);
+        const juste = reponse === ex.resultat;
+        const t = ((premiere ?? performance.now()) - debutEx) / 1000;
+        attente = true;
+        saisie.disabled = true;
+        reponses.push({ a: ex.a, b: ex.b, juste, t, reponse });
+        retour.className = `retour ${juste ? 'ok' : 'erreur'}`;
+        remplir(retour, juste ? '✓' : `✗ ${ex.a} × ${ex.b} = ${ex.resultat}`);
+        setTimeout(poser, juste ? 150 : 1100);
+      };
+      saisie.addEventListener('keydown', (e) => { if (/^\d$/.test(e.key)) premiere ??= performance.now(); if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (saisie.value) valider(); } });
+      saisie.addEventListener('input', () => { if (ex && saisie.value.replace(/\D/g, '').length >= String(ex.resultat).length) valider(); });
+      async function fin() {
+        if (fini) return;
+        fini = true;
+        saisie.remove();
+        remplir(enonce);
+        remplir(retour);
+        const { resultat: r, suivi } = await enregistrerTestTables(reponses);
+        await enregistrerSession({ module: 'drills', mode: 'tables-test', total: r.total, justes: r.justes, dureeMs: Math.round(reponses.reduce((s, x) => s + x.t, 0) * 1000) });
+        const date = (x) => new Date(x).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+        const suite = suivi.etape === 'arrete' ? 'Contrôle à un mois réussi : les tables sont en place, le test s\'arrête. Il reprendra tout seul si un produit redevient faux.'
+          : suivi.etape === 'mois' ? `Deux tests réussis de suite : prochain contrôle dans un mois, le ${date(suivi.prochain)}.`
+            : r.reussi ? `Prochain test le ${date(suivi.prochain)} : encore une réussite, et il passe à un mois.` : `Prochain test le ${date(suivi.prochain)}.`;
+        const nom = (c) => c.replace('x', ' × ');
+        el.append(h('div', { class: 'carte bilan' },
+          h('div', { class: 'grand' }, `${r.rapides} / ${r.total}`),
+          h('p', {}, `justes et rapides · ${r.reussi ? 'test réussi' : `pas encore : ${r.fautes} produits faux ou lents, ${TEST_TABLES.fautesMax} au plus`}`),
+          r.rates.length ? h('p', {}, h('strong', {}, `Faux (${r.rates.length}) : `), r.rates.map(nom).join(' · '), r.rates.length > 1 ? '. Ils passent dans « À retenir », sans chrono, avec un repère.' : '. Il passe dans « À retenir », sans chrono, avec un repère.') : null,
+          r.lentsListe.length ? h('p', {}, h('strong', {}, `Lents (${r.lentsListe.length}) : `), r.lentsListe.map(nom).join(' · '), r.lentsListe.length > 1 ? '. Un temps lent isolé ne suffit pas : ils ne partent à retravailler que s\'ils l\'étaient déjà, ou le redeviennent.' : '. Un temps lent isolé ne suffit pas : il ne part à retravailler que s\'il l\'était déjà, ou le redevient.') : null,
+          h('p', { class: 'discret' }, suite),
+          h('div', { class: 'ligne' }, h('button', { class: 'btn principal', onclick: () => changer(catalogueTables) }, 'Toutes les tables'))));
+      }
+      poser();
+      return () => { fini = true; };
+    }
+
+    /**
      * Criblage (36 produits en 60 s) et acharnement (les 4 pires produits, en boucle). Le produit
      * s'affiche, on tape la réponse : elle est validée dès que le bon nombre de chiffres est tapé.
      * Le temps compté s'arrête à la PREMIÈRE touche (la frappe n'est pas du calcul).
@@ -442,7 +522,7 @@ export default {
       enonce: (c) => `${c.a} ÷ ${c.b}`, explication: (c) => raisonnement(c.a, c.b), classement: classementQuotient, bronzeMs: CLASSEMENT_QUOTIENT[0].s * COUPLES_SPRINT * 1000 });
 
     const direct = params.drill ? catalogueDrills().find((d) => d.id === params.drill) : null;
-    changer(params.quotient ? ecranQuotient : params.tables === 'retenir' ? ecranRetenir : params.tables === 'criblage' || params.tables === 'acharnement' ? () => ecranRapide(params.tables) : params.tables ? () => ecranTables(params.tables) : direct ? () => ecran(direct) : catalogue);
+    changer(params.quotient ? ecranQuotient : params.tables === 'test' ? ecranTestTables : params.tables === 'retenir' ? ecranRetenir : params.tables === 'criblage' || params.tables === 'acharnement' ? () => ecranRapide(params.tables) : params.tables ? () => ecranTables(params.tables) : direct ? () => ecran(direct) : catalogue);
     return () => nettoyer?.();
   },
 };

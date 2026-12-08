@@ -197,6 +197,23 @@ export default {
     const courbes = courbesAnzan(d);
     if (courbes) el.append(h('h2', {}, 'Anzan'), h('p', { class: 'discret' }, 'Chaque jour, la meilleure série réussie (au moins 80 % de justes) en flash : combien de nombres vous tenez de tête, et à quelle vitesse ils défilent.'), courbes);
 
+    // 0.57 : tests des tables, l'un après l'autre (justes et rapides sur 36, faux, lents).
+    const tests = d.testTables?.historique ?? [];
+    if (tests.length) {
+      const etape = { hebdo: 'chaque semaine', mois: 'contrôle à un mois', arrete: 'suivi arrêté (les tables sont en place)' }[d.testTables.etape] ?? '';
+      const nom = (c) => c.replace('x', ' × ');
+      el.append(h('h2', {}, 'Tables'),
+        h('p', { class: 'discret' }, `Test des 36 produits de base : réussi avec 2 produits faux ou lents au plus. Rythme : ${etape}.`),
+        h('table', { class: 'tableau tests-tables' },
+          h('thead', {}, h('tr', {}, h('th', {}, 'Date'), h('th', {}, 'Justes et rapides'), h('th', {}, 'Faux'), h('th', {}, 'Lents'), h('th', {}, ''))),
+          h('tbody', {}, [...tests].reverse().map((t) => h('tr', {},
+            h('td', {}, new Date(t.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })),
+            h('td', {}, `${t.rapides ?? t.justes - t.lents} / ${t.total}`),
+            h('td', { title: (t.rates ?? []).map(nom).join(', ') }, String(t.total - t.justes)),
+            h('td', { title: (t.lentsListe ?? []).map(nom).join(', ') }, String(t.lents)),
+            h('td', { class: t.reussi ? 'ok' : 'discret' }, t.reussi ? 'réussi' : 'pas encore'))))));
+    }
+
     // Succès
     const obtenus = Object.keys(d.succes ?? {});
     const prochains = prochainsSucces(obtenus);

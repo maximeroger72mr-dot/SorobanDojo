@@ -35,6 +35,7 @@ import { instantane, bilanSeance } from './bilan.js';
 import { exporter, lireExport, fusionner } from './sauvegarde.js';
 import { VERSION_APPLI, comparerVersions } from './version.js';
 import { SOUS_PALIERS, PALIERS, chiffresColonne, evaluerLecon, familleLecon, pisteDe, definirExclusMul } from './curriculum.js';
+import { evaluerTestTables, apresTestTables } from './testTables.js';
 import { apresFeuilleMarche } from './marches.js';
 import { alea } from './hasard.js';
 
@@ -159,7 +160,7 @@ export function rattraperLecons(d) {
 const FORMES = {
   sessions: 'liste', records: 'dico', motifs: 'dico', paliers: 'dico', reglages: 'dico', avis: 'liste', stats: 'dico', succes: 'dico',
   tables: 'dico', memoTables: 'dico', drills: 'dico', erreursColonnes: 'liste', volume: 'dico', vitesseFamilles: 'dico', feuilles: 'liste',
-  rythmes: 'liste', planches: 'liste', lecture: 'liste', verifications: 'liste', colonnesTemps: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste',
+  rythmes: 'liste', planches: 'liste', lecture: 'liste', testTables: 'dico', verifications: 'liste', colonnesTemps: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste',
 };
 const estDico = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 export function reparer(lu) {
@@ -1092,18 +1093,49 @@ export async function noterDrill(id) {
 // ------------------------------------------------------------------ tables de multiplication
 
 /** Note un produit de la table (temps en secondes). */
-export async function noterProduit(cle, juste, t, reponse = null) {
+export async function noterProduit(cle, juste, t, reponse = null, { test = false } = {}) {
   donnees.tables ??= {};
   const f = (donnees.tables[cle] ??= { essais: 0, erreurs: 0, hist: [] });
   f.essais += 1;
   if (!juste) f.erreurs += 1;
   ajouterEssai(f.hist, juste, t);
+  // 0.57 : essai du test des tables (un temps lent isolé n'y compte pas, voir tables.tempsComptes).
+  if (test) f.hist[f.hist.length - 1].test = 1;
   // 0.45 : les mauvaises réponses (les 10 dernières), pour montrer ce qu'on confond.
   if (!juste && Number.isFinite(reponse)) f.fausses = [...(f.fausses ?? []), reponse].slice(-10);
   await sauver();
 }
 
 export const statsTables = () => donnees.tables ?? {};
+
+/**
+ * 0.57 : test des tables fait : chaque produit noté dans les statistiques (essais marqués « test »), les
+ * produits faux envoyés « à retenir » (memoTables), le suivi avancé (core/testTables.js).
+ * @param {Array<{a, b, juste, t, reponse}>} reponses
+ * @returns {{ resultat, suivi }}
+ */
+export async function enregistrerTestTables(reponses, date = aujourdhui()) {
+  donnees.tables ??= {};
+  for (const r of reponses) {
+    const cle = r.a <= r.b ? `${r.a}x${r.b}` : `${r.b}x${r.a}`;
+    const f = (donnees.tables[cle] ??= { essais: 0, erreurs: 0, hist: [] });
+    f.essais += 1;
+    if (!r.juste) f.erreurs += 1;
+    ajouterEssai(f.hist, r.juste, r.t);
+    f.hist[f.hist.length - 1].test = 1;
+    if (!r.juste && Number.isFinite(r.reponse)) f.fausses = [...(f.fausses ?? []), r.reponse].slice(-10);
+  }
+  const resultat = evaluerTestTables(reponses);
+  donnees.memoTables ??= {};
+  for (const cle of resultat.rates) {
+    const m = donnees.memoTables[cle];
+    // Faux au test : à retenir (déjà en cours : on n'y touche pas ; retenu autrefois : on recommence).
+    if (!m || m.retenu) donnees.memoTables[cle] = { relance: date };
+  }
+  donnees.testTables = apresTestTables(donnees, resultat, date);
+  await sauver();
+  return { resultat, suivi: donnees.testTables };
+}
 
 /** 0.45 : produits à retenir (sans chrono) : état de chacun (vu, jours réussis à froid, retenu). */
 export const memoTables = () => donnees.memoTables ?? {};

@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.56.6).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.57.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.56.6 : 380 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.57 : 387 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,28 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.57.0 : le test des tables, chaque semaine puis à un mois
+
+Proposition de l'élève (core/testTables.js) :
+- **Contenu** : les 36 produits de base (2 × 2 à 9 × 9, sans la table par 1 : la liste de serieCriblage),
+  chacun une fois, dans le désordre et dans un sens tiré au hasard ; pas de limite de temps globale ; chaque
+  réponse chronométrée jusqu'à la première touche, validée dès que le bon nombre de chiffres est tapé. ~1 min 30.
+- **Réussi** : au plus 2 produits faux ou lents (au-dessus de SEUIL_PRODUIT_S, 2,5 s), comptés ensemble : le
+  critère de la porte du « × 2 ».
+- **Rythme** : départ 1 semaine après la leçon des tables (p6-a) ; réussi : encore 1 semaine ; 2 réussites de
+  suite : contrôle à 1 mois ; contrôle réussi : suivi arrêté. Un échec, à toute étape : 1 semaine, compteur à 0.
+- **Séance** : le jour du test, il REMPLACE l'étape « Tables » (même durée, même « garder ») ; jamais le
+  diagnostic des 81, qui passe d'abord. Les autres jours, rien ne change.
+- **Ce qu'il alimente** : un produit faux part « à retenir » (memoTables ; déjà en cours : inchangé ; retenu
+  autrefois : recommence). Les temps entrent dans les statistiques des tables, marqués `test` : un temps lent
+  du test ne compte pour « à retravailler » que si le produit était déjà lent, ou le redevient (tables.tempsComptes).
+- **Reprise** : après l'arrêt, un même produit faux 2 fois dans les exercices de tables (statistiques des
+  tables, toutes activités) relance le test hebdomadaire. Les multiplications ne disent pas encore quel produit
+  est faux : piste pour plus tard (diagnostiquerMultiplication, quand une seule explication est possible).
+- **Affichage** : tuile « Tables » du tableau de bord (justes et rapides, faux, lents, prochain test ; rien une
+  fois le suivi arrêté) ; dans Progression, le tableau des tests ; carte dans l'écran des tables.
+- **Données** : donnees.testTables = { etape, reussites, dernier, prochain, erreursArret, historique }.
 
 ## Version 0.56.6 : la multiplication « × 1 » s'ouvre avec les grands amis en addition
 
