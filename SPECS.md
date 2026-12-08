@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.56.4).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.56.5).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.56.2 : 376 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.56.5 : 378 tests, ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,22 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.56.5 : le marathon garde le geste visé jusqu'au bout
+
+Retour de l'élève : « les premières tranches ont le geste visé, puis ce n'est que du comblage (+9 −8 −1 +7 −5) ».
+Simulé (200 marathons de 40 lignes, grands amis en addition, 1 chiffre) : 0,37 geste visé par ligne à la 1re
+tranche, 0,10 à la 3e, 0,00 dès la 7e. Cause : chaque retenue monte la tige des dizaines ; arrivée à 4, la
+retenue suivante est un petit ami (+1 = +5 −4), non permis dans un marathon ciblé : plus aucun grand ami
+possible, et des lignes à 1 chiffre ne font plus bouger les dizaines. La ligne de dizaines de déblocage (0.40.13)
+ne servait qu'à la tige pleine (9). En soustraction, le total s'épuisait (sous 10) : plus rien à emprunter.
+
+- La ligne de dizaines débloque toute tige où la retenue (ou l'emprunt) n'est pas un geste permis (4 en
+  addition, 5 en soustraction sans les petits amis), et une tige vide en soustraction même sans rien au-dessus
+  (elle recharge les dizaines) ; jamais vers une autre tige bloquée.
+- Après : grands amis en addition 0,45 à 0,74 par ligne sur toutes les tranches ; +7 seul 0,44 à 0,51 (avant :
+  0,01 à la fin) ; grands amis en soustraction 0,41 à 0,53 (avant : 0,00 dès la 3e tranche) ; combinaisons
+  0,29 à 0,32 (avant : 0,01). Petits amis : inchangés (0,33 à 0,37).
 
 ## Version 0.56.4 : l'anzan des leçons garde le même écran ; la chaîne ne redescend plus sans faute
 

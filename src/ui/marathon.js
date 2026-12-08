@@ -203,7 +203,7 @@ export function creerMarathon(conteneur, o) {
       h('td', { class: 'nombre' }, formaterNombre(l.n)),
       o.doigte ? h('td', { class: 'doigte' }, '') : null,
       l.relance ? h('td', { class: 'relance', title: 'Ligne de relance (geste direct) : elle déplace le soroban pour que la suite ne tourne pas en rond.' }, 'relance') : null,
-      l.deblocage ? h('td', { class: 'relance', title: 'Ligne de dizaines : la tige au-dessus était pleine (ou vide), plus aucun grand ami n\'était possible sans cascade. Elle la débloque.' }, 'dizaines') : null))));
+      l.deblocage ? h('td', { class: 'relance', title: 'Ligne de dizaines : la tige des dizaines était dans un état où plus aucun geste visé n\'était possible (pleine, vide, ou demandant un geste pas au programme). Elle la débloque.' }, 'dizaines') : null))));
     consigne.textContent = premiere
       ? `Soroban à zéro : posez la 1re ligne, calculez les ${T} lignes, tapez le sous-total. Ensuite, on continue sans jamais remettre à zéro.`
       : 'Continuez sur le soroban tel qu\'il est (sans remettre à zéro), puis tapez le nouveau sous-total.';

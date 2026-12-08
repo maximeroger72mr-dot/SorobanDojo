@@ -814,12 +814,20 @@ export function ligneDizainesDeblocage(v, precedents, { chiffres, cibles, autori
   if ((!retenue && !emprunt) || precedents.at(-1)?.deblocage) return null;
   const p = 10 ** chiffres;
   const tige = Math.floor(v / p) % 10;
-  if (!((retenue && tige === 9) || (emprunt && tige === 0 && v >= 10 * p))) return null;
+  // 0.56.5 : bloquée aussi quand la retenue (+1) ou l'emprunt (−1) n'y est pas un geste permis : tige à 4
+  // sans les petits amis (+1 = +5 −4), à 5 pour un emprunt. Un marathon « grands amis en addition » s'y
+  // arrêtait après 2 ou 3 tranches : plus aucun geste visé jusqu'à la fin (0,00 par ligne dès la 6e tranche).
+  const permis = (op, t) => !autorises || autorises.has(cleDe(op, t, 1));
+  // Emprunts : une tige à 0 bloque aussi quand rien n'est posé au-dessus (le total s'est épuisé : une
+  // soustraction de grands amis finissait sous 10, plus rien à emprunter) : on recharge les dizaines.
+  const bloquee = (t) => (retenue && (t === 9 || !permis('+', t))) || (emprunt && (t === 0 || !permis('-', t)));
+  if (!bloquee(tige)) return null;
   const candidats = [];
   for (const op of ['+', '-']) {
     for (let k = 1; k <= 9; k++) {
       const a = analyserOperation(v, op, k * p, nbTiges);
       if (!a || a.resultat < 0 || !respecte(a.motifs, autorises) || Math.floor(a.resultat / p) % 10 === tige) continue;
+      if (bloquee(Math.floor(a.resultat / p) % 10)) continue;
       candidats.push({ op, n: k * p, resultat: a.resultat, motifs: a.motifs, deblocage: true, poids: a.motifs.some((m) => !m.endsWith(':direct')) ? 3 : 1 });
     }
   }
