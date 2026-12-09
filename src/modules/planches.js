@@ -13,6 +13,7 @@ import { genererPlanche, genererPlancheGeste, genererPlancheSpeciale, GENRES_PLA
 import { graineAleatoire, codeDepuisGraine } from '../core/hasard.js';
 import { TOUS_LES_MOTIFS, famille, nomMotif, analyserMotif, PINCEES } from '../core/motifs.js';
 import { enregistrerSession, proposerRecord, poidsAdaptatifs, motifsEnDifficulte, noterGestes, progression, memoriserPlanche, plancheMemorisee } from '../core/progression.js';
+import { gestesPermis } from '../core/permis.js';
 import { motifsAppris as motifsApprisDe, gestesLents, ancrageDuJour, estValide } from '../core/parcours.js';
 import { sousPalier } from '../core/curriculum.js';
 import { formatsPlanche, secondesParChiffre } from '../core/propositions.js';
@@ -39,9 +40,13 @@ const DIRECT = famille('direct');
 /** Motifs des leçons validées (plus les gestes directs). */
 export const motifsAppris = () => motifsApprisDe(progression());
 
-/** Contraintes strictes pour des gestes donnés : uniquement ces gestes et des gestes directs. */
+/**
+ * Contraintes strictes pour des gestes donnés : ces gestes et des gestes directs (0.58 : par la source
+ * unique core/permis.js ; pour une cascade, les acquis et les grands amis en plus : sans eux, le marathon
+ * de cascades ne formait aucune colonne, audit 0.57 A2-01).
+ */
 export function contraintesCibles(cibles) {
-  return { autorises: new Set([...DIRECT, ...cibles]), cibles, libelle: cibles.map(nomMotif).join(' + ') };
+  return { autorises: gestesPermis(motifsAppris(), cibles), cibles, libelle: cibles.map(nomMotif).join(' + ') };
 }
 
 /** Choix de cible proposés (planches, marathon, lièvre). */
@@ -108,13 +113,8 @@ export function contraintes(valeur) {
     cibles = [valeur];
     libelle = nomMotif(valeur);
   }
-  // Strict : uniquement les gestes directs et les amis choisis.
-  // 0.40.17 : cascades : une cascade naît d'un grand ami (ou d'une combinaison) qui tombe sur une tige
-  // à 9 (ou à 0), et il faut d'autres gestes pour y amener la tige : avec les seuls directs, aucune
-  // colonne ne se formait (planche toujours impossible). Tous les gestes appris y sont permis.
-  // (les grands amis toujours, même pas encore appris : sans eux, pas de cascade)
-  if (cibles.length && cibles.every((x) => x.startsWith('cascade'))) return { autorises: new Set([...DIRECT, ...motifsAppris(), ...famille('grand'), ...cibles]), cibles, libelle };
-  return { autorises: new Set([...DIRECT, ...cibles]), cibles, libelle };
+  // Strict : uniquement les gestes directs et les amis choisis (cascades : voir core/permis.js).
+  return { autorises: gestesPermis(motifsAppris(), cibles), cibles, libelle };
 }
 
 /**

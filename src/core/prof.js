@@ -19,7 +19,7 @@ import { matiereEntretien, matieresEntretien, maintienPur, activiteMaintien, NOM
 import { estimerCouts, NOMS_COUT } from './coutGestes.js';
 import { SOUS_PALIERS, familleLecon, evaluerLecon, chiffresColonne, pisteDe } from './curriculum.js';
 import { evaluer, NIVEAUX, mediane, semDominante, reussiteExigee, detteEffective } from './maitrise.js';
-import { famillesApprises, planObjectif, gestesLents, anzanAdapte, formatExamen, grade as gradeDe, gradeAPreparer } from './parcours.js';
+import { famillesApprises, planObjectif, gestesLents, anzanAdapte, formatExamen, grade as gradeDe, gradeAPreparer, blocageParcours } from './parcours.js';
 import { GRADES } from './epreuves.js';
 import { nomMotif } from './motifs.js';
 import { examenDeLaSemaine, resultatSemaine, meilleurPrekyu } from './examen.js';
@@ -325,7 +325,10 @@ export function decisionDuJour(d, date, prochain) {
   // Parcours terminé (0.38) : l'entretien se fait AU FORMAT de l'examen (avant : un marathon de
   // 30 lignes à 1 chiffre, sans rapport avec le niveau atteint). Le bloc de vitesse du jour, les
   // marches et l'examen complet de la semaine font le reste.
-  return entretienDuJour(d, date);
+  // 0.58 (audit 0.57 A4-02) : des leçons restent mais aucune n'est ouverte : le prof dit ce qui bloque.
+  const e = entretienDuJour(d, date);
+  const blocage = blocageParcours(d);
+  return blocage ? { ...e, titre: 'En attendant', attente: true, raison: `${blocage} En attendant : ${e.raison.replace(/^Entretien : /, '')}` } : e;
 }
 
 /**

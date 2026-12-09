@@ -9,6 +9,7 @@ import { MINUTES_BLANC_SPRINT, kyuPasse } from '../core/examen.js';
 import { manquantesEpreuve } from '../core/prerequis.js';
 import { avertirPrerequis } from '../ui/avertissement.js';
 import { GRADES, genererSujet, totalPoints, SYSTEMES, systemeChoisi, MINUTES_EPREUVE_ZENKOREN, JUSTES_EPREUVE_ZENKOREN, OPTIONS_KYU_ZENKOREN, MATIERES_OPTION_KYU, minutesZenkoren, optionsChoisies } from '../core/epreuves.js';
+import { epreuveDemontree } from '../core/permis.js';
 import { enregistrerSession, progression, proposerMeilleurScore, reglagesUtilisateur, modifierReglages, noterSessionDan } from '../core/progression.js';
 import { verdictAllure, allureGrade } from '../core/allure.js';
 import { GRADES_ANZAN, genererSujetAnzan, totalPointsAnzan } from '../core/epreuvesAnzan.js';
@@ -338,7 +339,7 @@ export default {
         surFin: (b) => {
           const reussi = b.points >= g.seuil * max;
           enregistrerSession({ module: 'epreuves', mode: g.id, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
-          proposerMeilleurScore(`epreuve-${g.id}`, b.points, { reussi, dureeMs: b.dureeMs });
+          proposerMeilleurScore(`epreuve-${g.id}`, b.points, { reussi, dureeMs: b.dureeMs, demontre: epreuveDemontree(b.resultats) });
           return h('div', { class: 'carte bilan' },
             h('div', { class: 'grand' }, `${b.points} / ${max} points`),
             h('p', { class: reussi ? 'retour ok' : 'retour erreur' }, reussi ? `Réussi (seuil ${Math.round(g.seuil * max)} points).` : `Pas encore : il faut ${Math.round(g.seuil * max)} points.`),
@@ -464,7 +465,7 @@ export default {
           // Seule l'épreuve complète compte pour le grade ; les sprints gardent leur propre record.
           // Un essai qui fait plus de points (avec plus de matières, par exemple) ne retire pas une
           // réussite déjà obtenue.
-          proposerMeilleurScore(cleRecord(g, section), b.points, { reussi: reussi || !!progression().records[cleRecord(g, section)]?.reussi, dureeMs: b.dureeMs, total: max });
+          proposerMeilleurScore(cleRecord(g, section), b.points, { reussi: reussi || !!progression().records[cleRecord(g, section)]?.reussi, dureeMs: b.dureeMs, total: max, demontre: epreuveDemontree(b.resultats) });
           const echecs = zen ? b.parSection.filter((x) => !okSection(x)) : [];
           return h('div', { class: 'carte bilan' },
             h('div', { class: 'grand' }, `${b.points} / ${max} points`),

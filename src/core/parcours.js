@@ -7,7 +7,7 @@
  * Fonctions pures : elles reçoivent les données de progression (voir progression.js).
  */
 
-import { SOUS_PALIERS, PALIERS, familleLecon, pisteDe, evaluerLecon } from './curriculum.js';
+import { SOUS_PALIERS, PALIERS, familleLecon, pisteDe, evaluerLecon, mulInterdite } from './curriculum.js';
 import { diagnosticTablesFait, produitsARetravailler } from './tables.js';
 import { systemeChoisi, genererSujet, SYSTEMES } from './epreuves.js';
 import { famille, nomMotif, TOUS_LES_MOTIFS } from './motifs.js';
@@ -96,6 +96,20 @@ export function kyuDeLecon(id) {
  * × ÷ restait fermée finissait les colonnes de 10 chiffres sans pouvoir passer un seul kyū.
  */
 export const AVANCE_COLONNES = 2;
+/** Prochaine leçon × ÷ (non validée) ; null si la piste est finie. */
+const prochaineMulDiv = (d) => SOUS_PALIERS.find((s) => !s.mental && pisteDe(s) === 'muldiv' && s.type !== 'theorie' && !estValide(d, s.id)) ?? null;
+/**
+ * 0.58 (audit 0.57 A4-02) : la piste × ÷ n'est fermée QUE par les tables (diagnostic, produits à revoir) ?
+ * Les colonnes avancent alors quand même : sinon, plafond des colonnes + porte des tables, ni l'une ni
+ * l'autre piste n'avançait (34 à 44 jours sans leçon en simulation), le temps que les tables passent.
+ */
+export function mulDivRetenueParTables(d) {
+  const sp = prochaineMulDiv(d);
+  if (!sp) return false;
+  const p = porteMulDiv(d, sp);
+  const manque = p.conditions.filter((c) => !c.ok);
+  return !p.ok && manque.length > 0 && manque.every((c) => /tables/.test(c.court));
+}
 export function plafondColonnes(d, sp) {
   if (!sp || sp.mental || pisteDe(sp) !== 'colonnes' || d.reglages?.decouverte) return { ok: true };
   const k = kyuDeLecon(sp.id);
@@ -103,6 +117,7 @@ export function plafondColonnes(d, sp) {
   const ref = k + AVANCE_COLONNES;
   const manque = PREREQUIS[ref].filter((id) => { const x = SOUS_PALIERS.find((y) => y.id === id); return x && pisteDe(x) === 'muldiv' && !estValide(d, id); });
   if (!manque.length) return { ok: true };
+  if (mulDivRetenueParTables(d)) return { ok: true, tablesSeules: true };
   return { ok: false, kyu: ref, manque, raison: `attend les × ÷ du ${ref}e kyū (encore ${manque.length} leçon${manque.length > 1 ? 's' : ''})` };
 }
 export const prerequis = (g) => PREREQUIS[g.id] ?? SOUS_PALIERS.filter((s) => !s.mental && !s.optionnel && s.type !== 'anzan' && s.type !== 'theorie').map((s) => s.id);
@@ -308,7 +323,10 @@ export function defiSemaine(d, date) {
   const sections = avecGraine(graine, () => {
     const memoire = creerMemoire(10);
     const s = [{ titre: 'Colonnes', problemes: Array.from({ length: mul || div ? 6 : 10 }, () => genererColonneVariee({ chiffres, lignes: 5, autorises: appris, cibles: amis.length ? amis : DIRECT }, memoire)) }];
-    if (mul) s.push({ titre: 'Multiplications', problemes: Array.from({ length: 2 }, () => genererMultiplication(...fMul)) });
+    // 0.58 (audit 0.57 A1-04) : comme les leçons, pas de multiplication à combiné ou à cascade pas encore appris.
+    const excl = { mixte: !estValide(d, 'p5-1'), cascade: !estValide(d, 'p5-4') };
+    const mulPermise = () => { let ex = genererMultiplication(...fMul); for (let k = 0; k < 200 && mulInterdite(ex, excl); k++) ex = genererMultiplication(...fMul); return ex; };
+    if (mul) s.push({ titre: 'Multiplications', problemes: Array.from({ length: 2 }, mulPermise) });
     if (div) s.push({ titre: 'Divisions', problemes: Array.from({ length: 2 }, () => genererDivision(...fDiv)) });
     return s;
   });
@@ -882,4 +900,25 @@ export function consolidationDuJour(d, date) {
     const ecart = (jour(date) - jour(v)) / 86400000;
     return ecart >= 2 && ecart <= 7;
   }) ?? null;
+}
+
+/**
+ * 0.58 (audit 0.57 A4-02) : des leçons restent, mais aucune n'est ouverte aujourd'hui : pourquoi, en clair
+ * (le prof ne dit plus « Entretien » comme si le parcours était fini). null si une leçon est ouverte ou si
+ * le parcours est fini.
+ */
+export function blocageParcours(d) {
+  const reste = (piste) => SOUS_PALIERS.find((s) => !s.mental && !s.optionnel && s.type !== 'theorie' && pisteDe(s) === piste && !estValide(d, s.id)) ?? null;
+  const c = reste('colonnes');
+  const m = reste('muldiv');
+  if (!c && !m) return null;
+  // La première leçon non validée de chaque piste a ses leçons d'avant validées : elle est ouverte, sauf
+  // plafond (colonnes) ou porte (× ÷). Une seule piste ouverte suffit : pas de blocage.
+  const pc = c ? plafondColonnes(d, c) : null;
+  const pm = m ? porteMulDiv(d, m) : null;
+  if (pc?.ok || pm?.ok) return null;
+  const raisons = [];
+  if (pc) raisons.push(`les colonnes ${pc.raison}`);
+  if (pm) raisons.push(`la ${m.type === 'div' || m.op === 'div' ? 'division' : 'multiplication'} attend : ${pm.court.join(', ')}`);
+  return raisons.length ? `Pas de nouvelle leçon pour l'instant : ${raisons.join(' ; ')}.` : null;
 }

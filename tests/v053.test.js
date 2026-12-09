@@ -23,9 +23,17 @@ test('0.53 : la piste colonnes ne prend pas plus de deux kyū d\'avance sur la p
   assert.match(p.raison, /× ÷ du 8e kyū/);
   assert.ok(plafondColonnes(d, sousPalier('p5-5')).ok, 'avant le 6e kyū, pas de plafond');
   // Les × ÷ du 8e kyū faits : p8-t1 s'ouvre ; p8-3 (4e kyū) attend encore ceux du 6e.
-  const d8 = { paliers: valides(PREREQUIS[8]), reglages: {} };
+  // (tables prêtes : les 81 produits justes et rapides, sinon le plafond se lève, voir 0.58 ci-dessous)
+  const tables = {};
+  for (let a = 1; a <= 9; a++) for (let b = a; b <= 9; b++) tables[`${a}x${b}`] = { essais: 3, erreurs: 0, hist: [{ ok: 1, t: 1.2 }, { ok: 1, t: 1.1 }, { ok: 1, t: 1.3 }] };
+  const d8 = { paliers: valides(PREREQUIS[8]), reglages: {}, tables };
   assert.ok(plafondColonnes(d8, sousPalier('p8-t1')).ok);
   assert.equal(plafondColonnes(d8, sousPalier('p8-3')).kyu, 6);
+  // 0.58 (audit 0.57 A4-02) : × ÷ retenues par les SEULES tables (4 produits à revoir) : les colonnes avancent.
+  const lents = { ...tables };
+  for (const c of ['6x7', '7x8', '6x8', '4x7']) lents[c] = { essais: 3, erreurs: 0, hist: [{ ok: 1, t: 3 }, { ok: 1, t: 3.2 }, { ok: 1, t: 2.9 }] };
+  const p8 = plafondColonnes({ ...d8, tables: lents }, sousPalier('p8-3'));
+  assert.ok(p8.ok && p8.tablesSeules, JSON.stringify(p8));
   assert.ok(plafondColonnes({ ...d, reglages: { decouverte: true } }, sousPalier('p9-2')).ok, 'mode découverte : tout ouvert');
   assert.ok(plafondColonnes(d, sousPalier('p6-1')).ok, 'la piste × ÷ n\'est pas plafonnée');
 });

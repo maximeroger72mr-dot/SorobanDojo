@@ -4,6 +4,7 @@
  * ne retire rien. Le ton est volontairement calme : un échec à un examen est normal.
  */
 
+import { epreuveDemontree } from '../core/permis.js';
 import { examenDeLaSemaine, resultatSemaine, cleSemaine, PREKYU, prekyuAccessible, prekyuObtenu, cleBlanc, SOCLE, aSocle, completObtenu, sujetExamen, SEUIL, formatBlanc, minutesBlanc, sectionsBlanc, MINUTES_BLANC_SPRINT } from '../core/examen.js';
 import { progression, aujourdhui, enregistrerSession, proposerMeilleurScore } from '../core/progression.js';
 import { SYSTEMES } from '../core/epreuves.js';
@@ -63,7 +64,8 @@ export default {
 
     /** Phase 1 des premiers grades : le socle, 10 colonnes sans chrono, 80 % : il donne le grade. */
     function lancerSocle(g) {
-      remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, '← Passage de kyū'),
+      // 0.58 (audit 0.57 A3-02) : un titre (pour les lecteurs d'écran) pendant l'examen.
+      remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, '← Passage de kyū'), h('h1', { class: 'lecteur' }, `Passage de kyū · ${g.nom}`),
         h('p', { class: 'consigne' }, `Le socle du ${g.nom} : ${SOCLE.colonnes} colonnes, sans chrono. Prenez le temps qu'il faut : seule la justesse compte (${Math.ceil(SOCLE.colonnes * SOCLE.seuil)} justes sur ${SOCLE.colonnes}).`));
       feuille = creerFeuille(el, {
         titre: `${g.nom} · le socle · ${SOCLE.colonnes} colonnes, sans chrono`,
@@ -89,7 +91,7 @@ export default {
     }
 
     function lancer(g, format = formatBlanc(aujourdhui())) {
-      remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, '← Passage de kyū'));
+      remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, '← Passage de kyū'), h('h1', { class: 'lecteur' }, `Passage de kyū · ${g.nom}`));
       const sections = sectionsBlanc(progression(), g, format);
       const sprints = format === 'sprints';
       if (sprints) el.append(h('p', { class: 'consigne' }, `Deux sprints de ${MINUTES_BLANC_SPRINT} minutes, l'un après l'autre : à la fin du temps, on passe au suivant. ${Math.round(SEUIL * 100)} % de justes dans chacun.`));
@@ -107,7 +109,7 @@ export default {
           proposerMeilleurScore(cleSemaine(aujourdhui()), b.justes, { total: b.total, grade: g.id, reussi, dureeMs: b.dureeMs }).then(async () => {
             // Réussir un grade accorde aussi les grades préparatoires d'avant.
             // Un kyū officiel réussi en examen blanc : les grades d'en dessous suivent par équivalence.
-            if (reussi && g.officiel) await proposerMeilleurScore(cleBlanc(SYSTEMES[g.systeme], g.officiel), b.justes, { reussi: true, total: b.total });
+            if (reussi && g.officiel) await proposerMeilleurScore(cleBlanc(SYSTEMES[g.systeme], g.officiel), b.justes, { reussi: true, total: b.total, demontre: epreuveDemontree(b.resultats) });
             else if (reussi && g.id !== 'hebdo') {
               if (aSocle(g)) await proposerMeilleurScore(`prekyu-${g.id}-complet`, b.justes, { reussi: true });
               for (const x of PREKYU.slice(0, PREKYU.indexOf(g) + 1)) if (!prekyuObtenu(progression(), x)) await proposerMeilleurScore(`prekyu-${x.id}`, b.justes, { reussi: true });

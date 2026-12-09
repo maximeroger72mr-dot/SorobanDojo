@@ -73,10 +73,15 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
   const { estValide } = await import(src('core/parcours.js'));
   const { unites } = await import(src('core/maitrise.js'));
   const { programmeDuJour, apresControle, produitsARetenir } = await import(src('core/memoTables.js'));
-  const { cleProduit } = await import(src('core/tables.js'));
+  const { cleProduit, produitLent } = await import(src('core/tables.js'));
+  const { serieTestTables } = await import(src('core/testTables.js'));
   const { cleSemaine, PREKYU } = await import(src('core/examen.js'));
   const { prochainSousPalier, testOuvertLecon } = await import(src('modules/lecons.js'));
   const { plan, planSur } = await import(src('modules/seance.js'));
+  const { contraintes, contraintesCibles } = await import(src('modules/planches.js'));
+  const { creerTranchesMarathon } = await import(src('core/marathonTranches.js'));
+  const { horsAcquis } = await import(src('core/permis.js'));
+  const { motifsAppris } = await import(src('core/parcours.js'));
 
   await pr.chargerProgression();
   const d = pr.progression();
@@ -275,11 +280,29 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
       case 'drills': {
         if (p.tables === 'retenir') await faireRetenir();
         else if (p.tables) {
-          for (let a = 2; a <= 9; a++) for (let b = a; b <= 9; b++) {
-            const c = cleProduit(a, b);
-            if (p.tables !== '81' && produitsARetenir(pr.statsTables(), pr.memoTables()).includes(c)) continue;
-            const dur = P.produitsDurs.includes(c) && !pr.memoTables()[c]?.retenu;
-            await pr.noterProduit(c, !(dur ? tirer(0.4) : tirer(0.03)), dur ? 3.5 : 1.2 * P.vitesse, null);
+          // 0.58 (audit 0.57 A4-01) : comme l'écran. Diagnostic : les 81 produits (1 × 1 compris) ; test des
+          // tables : enregistré par enregistrerTestTables (sinon il reste dû chaque jour et remplace l'étape
+          // « Tables » pour toujours) ; « mes plus lents » : 20 produits tirés par produitLent, comme le drill.
+          const reponse = (c) => { const dur = P.produitsDurs.includes(c) && !pr.memoTables()[c]?.retenu; return { juste: !(dur ? tirer(0.4) : tirer(0.03)), t: dur ? 3.5 : 1.2 * P.vitesse }; };
+          if (p.tables === 'test') {
+            const reps = serieTestTables().map((ex) => { const r = reponse(cleProduit(ex.a, ex.b)); return { a: ex.a, b: ex.b, juste: r.juste, t: r.t, reponse: r.juste ? ex.a * ex.b : ex.a * ex.b + 1 }; });
+            await pr.enregistrerTestTables(reps, aujourdhui());
+          } else if (p.tables === 'lents') {
+            let prec = null;
+            for (let k = 0; k < 20; k++) {
+              const ex = produitLent(pr.statsTables(), prec, new Set(produitsARetenir(pr.statsTables(), pr.memoTables())));
+              const c = cleProduit(ex.a, ex.b);
+              const r = reponse(c);
+              await pr.noterProduit(c, r.juste, r.t, null);
+              prec = c;
+            }
+          } else {
+            for (let a = p.tables === '81' ? 1 : 2; a <= 9; a++) for (let b = a; b <= 9; b++) {
+              const c = cleProduit(a, b);
+              if (p.tables !== '81' && produitsARetenir(pr.statsTables(), pr.memoTables()).includes(c)) continue;
+              const r = reponse(c);
+              await pr.noterProduit(c, r.juste, r.t, null);
+            }
           }
           await session({ module: 'drills', mode: `tables-${p.tables}` });
         } else if (p.quotient) await session({ module: 'drills', mode: 'quotient' });
@@ -289,7 +312,26 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
       }
       case 'anzan': await session({ module: 'anzan', mode: p.mode ?? 'adapte', reglages: { ...p, palierAnzan: p.mode === 'grade' ? null : 1 } }); break;
       case 'jeux': await session({ module: 'jeux', mode: p.jeu === 'complement' ? `complement-${p.cible}` : p.jeu }); break;
-      case 'rythme': await session({ module: 'rythme', mode: p.surcharge ? 'surcharge' : p.jeu, reglages: { cibles: p.cibles ?? [], ...(p.format ? { format: 'grade', proposition: p.format.proposition } : {}) } }); break;
+      case 'rythme': {
+        // 0.58 (audit 0.57 A2-01) : un marathon proposé doit pouvoir se générer (8 tranches, avec le vrai
+        // générateur), sans geste hors acquis.
+        if (p.jeu === 'marathon') {
+          const c = p.cibles?.length ? contraintesCibles(p.cibles) : contraintes(p.cible ?? 'lents');
+          const acquis = motifsAppris(d);
+          try {
+            const g = creerTranchesMarathon({ contraintes: c, chiffres: p.chiffres ?? 1, chiffresMax: p.chiffresMax, tranche: p.tranche, zeros: p.zeros, cascade: p.variante === 'cascade', acquis });
+            let v = 0;
+            for (let k = 0; k < 8; k++) {
+              const t = g.suivante(v, k === 0);
+              const hors = horsAcquis({ type: 'addsub', lignes: k === 0 ? t.lignes : [{ op: '+', n: t.depart }, ...t.lignes] }, new Set([...acquis, ...c.cibles]));
+              if (hors.length) { signaler(aujourdhui(), 'marathon hors acquis', `${it.titre} : ${hors.join(', ')}`); break; }
+              v = t.resultat;
+            }
+          } catch (e) { signaler(aujourdhui(), 'marathon impossible', `${it.titre} (${JSON.stringify(p)}) : ${e.message}`); }
+        }
+        await session({ module: 'rythme', mode: p.surcharge ? 'surcharge' : p.jeu, reglages: { cibles: p.cibles ?? [], ...(p.format ? { format: 'grade', proposition: p.format.proposition } : {}) } });
+        break;
+      }
       case 'planches': await session({ module: 'planches', mode: p.ancrage ? 'ancrage' : p.genre ? `genre:${p.genre}` : p.cible ?? 'appris', reglages: { ...p } }); break;
       case 'marches': await session(p.surcharge ? { module: 'marches', mode: 'surcharge', reglages: { partie: p.surcharge.type } } : { module: 'marches', mode: 'feuille', reglages: {} }); break;
       case 'muldiv': await session({ module: 'muldiv', mode: p.type, reglages: { ...p } }); break;

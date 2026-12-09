@@ -18,6 +18,7 @@
 
 import { genererColonneVariee, creerMemoire } from './generateur.js';
 import { famille } from './motifs.js';
+import { leconDemontreeParEpreuve } from './permis.js';
 import { motifsAppris, estValide, grade, chiffresAppris, lignesAcquises, formatExamen, gradeAccessible, PREREQUIS } from './parcours.js';
 import { systemeChoisi, SYSTEMES } from './epreuves.js';
 import { SOUS_PALIERS, genererExercice } from './curriculum.js';
@@ -180,9 +181,20 @@ export function examenDeLaSemaine(d) {
  */
 export function leconsParEquivalence(d) {
   const ids = new Set();
+  // 0.58 (audit 0.57 A1-02) : une épreuve réussie (seuil du 10e kyū : 30 %, à la portée d'un élève des
+  // petits amis) ne valide que les leçons qu'elle DÉMONTRE : chaque famille de gestes réussie au moins une
+  // fois, une multiplication juste pour les leçons de ×… (core/permis.js). Avant, toutes les leçons du kyū,
+  // et tous les exercices s'ouvraient à des gestes jamais vus. Les réussites enregistrées avant la 0.58
+  // (sans `demontre`) gardent l'ancienne règle.
+  const demontres = Object.values(d.records ?? {}).filter((r) => r?.reussi && r.demontre).map((r) => r.demontre);
+  const union = { gestes: [...new Set(demontres.flatMap((x) => x.gestes ?? []))], types: [...new Set(demontres.flatMap((x) => x.types ?? []))] };
   for (const sys of Object.values(SYSTEMES)) {
-    const haut = [...sys.grades].reverse().find((g) => d.records?.[sys.record(g.id)]?.reussi || d.records?.[cleBlanc(sys, g.id)]?.reussi);
-    for (const id of (haut ? PREREQUIS[haut.id] ?? [] : [])) ids.add(id);
+    const reussi = (g) => d.records?.[sys.record(g.id)]?.reussi || d.records?.[cleBlanc(sys, g.id)]?.reussi;
+    const haut = [...sys.grades].reverse().find(reussi);
+    if (!haut) continue;
+    const rec = [d.records?.[sys.record(haut.id)], d.records?.[cleBlanc(sys, haut.id)]].filter((r) => r?.reussi);
+    const ancien = rec.some((r) => !r.demontre);
+    for (const id of PREREQUIS[haut.id] ?? []) if (ancien || leconDemontreeParEpreuve(SOUS_PALIERS.find((s) => s.id === id), union)) ids.add(id);
   }
   const prep = PREKYU.findLastIndex((g) => d.records?.[`prekyu-${g.id}`]?.reussi);
   for (const g of PREKYU.slice(0, prep + 1)) for (const id of g.lecons) ids.add(id);

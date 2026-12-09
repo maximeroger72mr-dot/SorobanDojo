@@ -20,7 +20,11 @@ test('0.56.2 : une endurance rattrapée à tort (jamais pratiquée) se rouvre ; 
   assert.ok(fait.paliers['p5-e'].valide);
 });
 
-test('0.56.2 : le rattrapage reste pour qui a fini la piste (p5-5 et p6-a validées)', () => {
+test('0.58 : plus de rattrapage depuis une autre piste ; sur la même piste, il reste', () => {
   const d = rattraperLecons(lecons(['p5-5', 'p6-a']));
-  assert.ok(d.paliers['p5-e'].valide && d.paliers['p5-e'].rattrape);
+  assert.ok(!d.paliers['p5-e']?.valide, 'p5-5 et 1 × 1 validées : l\'endurance reste à faire (audit 0.57 A1-01)');
+  const faux = rattraperLecons(lecons(['p5-5', 'p6-a'], { 'p5-e': { valide: '2026-12-06', rattrape: true, reps: 0, hist: [] } }));
+  assert.ok(!faux.paliers['p5-e'].valide, 'rattrapée à tort : rouverte');
+  const fait = rattraperLecons(lecons(['p5-5', 'p5-e']));
+  assert.ok(fait.paliers['p5-e7'].valide && fait.paliers['p5-e7'].rattrape, 'endurance 10 lignes faite : 7 et 8 lignes suivent');
 });

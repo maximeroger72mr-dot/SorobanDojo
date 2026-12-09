@@ -1,6 +1,6 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.57.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.58.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
 le tableau ci-dessous. Au 0.57 : 387 tests, ESLint en CI (identifiants non définis, code mort), une simulation
@@ -2141,6 +2141,60 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.58.0 : corrections de l'audit 0.57 et générateurs unifiés
+
+Audit indépendant de la 0.57.0 (4 axes : acquis, qualité des exercices dans la durée, écrans, prof sur 6 mois ;
+rapport hors dépôt). Constats retenus et corrections :
+
+- **A2-01 / A4-03 (bloquant) — marathon de soustractions en cascade impossible.** `contraintesCibles` n'autorisait
+  que les gestes directs et la cascade : 0 colonne sur 40 essais, écran vide, erreur non rattrapée. Correction :
+  source unique des gestes permis, `core/permis.js:gestesPermis` (une cascade emporte les acquis et les grands
+  amis, comme les planches de cascades) ; une cascade ne se forme pas à 1 chiffre : le marathon passe à 2 ; une
+  génération impossible affiche un message au lieu d'un écran vide. Les cascades restaient ensuite absentes après
+  la 2e tranche (le total ne permettait plus d'emprunt) : ligne de PRÉPARATION quand le geste n'est plus faisable
+  (`marathonTranches.preparation`) : 15 à 25 % de lignes de cascade sur 40 tranches (avant : 0 dès la 3e).
+- **A4-02 (important) — parcours figé.** Un produit des tables était « à revoir » dès une erreur dans ses 3
+  derniers essais (4 en moyenne avec 3 % d'inattention ; porte du « × 2 » : 2 au plus) et le plafond des colonnes
+  attendait les × ÷ : 34 à 44 jours sans leçon en simulation, « Entretien » affiché. Corrections : « faux
+  récemment » = dernière réponse fausse ou 2 erreurs sur les 6 dernières (`tables.etatProduit`) ; les colonnes
+  avancent quand SEULES les tables retiennent la piste × ÷ (`parcours.mulDivRetenueParTables`) ; s'il reste des
+  leçons sans qu'aucune ne soit ouverte, le prof dit pourquoi (« En attendant », `parcours.blocageParcours`).
+  Simulation 6 mois après correction : plus longue série sans leçon 10 à 17 jours, 0 jour « En attendant ».
+- **A1-01 (important) — endurance validée sans pratique.** Le rattrapage des leçons ajoutées ne suit plus une
+  leçon d'une autre piste (p5-e « suivie » de p6-a, 1 × 1) ; une leçon rattrapée à tort et jamais pratiquée se rouvre.
+- **A1-02 (important) — épreuve réussie = leçons du kyū validées.** Une épreuve (ou un examen blanc) réussie
+  enregistre ce qu'elle démontre (`permis.epreuveDemontree` : gestes et types d'opérations réussis) ; l'équivalence
+  ne valide que les leçons démontrées (chaque famille de gestes réussie au moins une fois ; une × juste pour les
+  leçons de ×…). Élève des petits amis qui réussit le 10e kyū : 1 leçon validée (avant : 17). Les réussites
+  d'avant la 0.58 gardent l'ancienne règle.
+- **A2-02 (important) — marathon sur un geste.** Tranches construites PAR RÔLES (`colonneGeste`, nouvelle option
+  `depart` : la colonne part de la valeur posée ; `nGeste` : 2 et 3 en alternance) : le geste sur 35 à 60 % des
+  lignes selon le réglage, stable de la 1re à la 40e tranche (avant : 27 à 55 %, un tiers à 1 chiffre). Trois
+  gestes sur 5 lignes ne sont pas toujours possibles (le geste en 1re ligne) : 2 alors.
+- **A2-03 — total du marathon qui grimpe.** Au-delà d'un chiffre de plus que les lignes, les lignes de dizaines
+  préfèrent faire redescendre le total ; l'en-tête le dit.
+- **A1-03** test de grade de flash proposé après les petits amis (p2-7) ; **A1-04** défi de la semaine : plus de
+  multiplication à combiné ou cascade non appris ; **A1-05** replis du marathon, de l'anzan et de la dictée : les
+  acquis (`permis.repliPermis`), « tout permis » seulement en tout dernier recours, et comptés (marathon).
+- **A3-01** colonne de 10 lignes : interligne serré (1,04) et chiffres à 4,9 vh (−21 % au lieu de −37 % en
+  1366 × 768) ; **A3-02** titre (lecteur d'écran) pendant l'examen.
+- **A4-01** simulateur du dépôt : diagnostic des 81 produits, test des tables enregistré, drill des produits
+  lents ciblé comme l'écran ; chaque marathon proposé y est réellement généré (8 tranches, sans geste hors acquis).
+
+**Générateurs unifiés.** `core/permis.js` : gestes permis, repli, contrôle `horsAcquis` (colonnes et ×),
+gestes démontrés. `core/marathonTranches.js` : la génération du marathon sort de l'interface (testable). Le
+générateur par rôles sert aux planches, au lièvre et au marathon.
+
+**Garde-fous permanents** (`npm run test:masse`, CI) : `tests/outils/invariants.sim.js` (5 élèves ; leçons,
+planches, examen et défi de la semaine sans geste hors acquis ; marathons possibles, dans les acquis, le geste
+visé sur au moins 20 % des lignes dans chaque fenêtre de 10 tranches, 12 % pour une cascade) ;
+`simulation.sim.js` : 6 mois, jamais plus de 21 jours pratiqués sans nouvelle leçon. Vérifié par mutation : sans
+le marathon par rôles et la préparation, le garde-fou tombe (cascades 0 %).
+
+Non retenus (avec la raison) : gestes directs réputés acquis sans leçon (choix voulu) ; positionnement qui valide
+les paliers inférieurs (son rôle) ; mode découverte (son contrat) ; résultats répétés dans les séries à 1 chiffre
+(la comparaison au hasard uniforme ne vaut pas pour des leçons à peu de résultats possibles).
 
 ## Version 0.57.0 : le test des tables, chaque semaine puis à un mois
 

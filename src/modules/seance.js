@@ -497,7 +497,8 @@ export function plan(d, debut, seance0 = null) {
     // grade qui suit le meilleur obtenu ; il prend la place de l'anzan du jour.
     const gradeFlash = prochainGradeFlash(d);
     const testFlashFait = fait((s) => s.module === 'anzan' && s.mode === 'grade');
-    const jourTestFlash = jourSemaine === 3 && semaineISO(date).semaine % 2 === 1 && meilleurGradeFlash(d) !== gradeFlash;
+    // 0.58 (audit 0.57 A1-03) : après les petits amis (p2-7) : les grades « sans retenue » passent par le 5.
+    const jourTestFlash = estValide(d, 'p2-7') && jourSemaine === 3 && semaineISO(date).semaine % 2 === 1 && meilleurGradeFlash(d) !== gradeFlash;
     itemAnzan = testFlashFait || jourTestFlash
       ? { titre: 'Anzan · test de grade de flash', detail: libelleGradeFlash(gradeFlash), minutes: Math.max(2, Math.ceil((QUESTIONS_GRADE_FLASH * (gradeFlash.secondes + 8)) / 60)),
         pourquoi: `Une semaine sur deux, on se mesure : ${QUESTIONS_GRADE_FLASH} calculs en flash, ${JUSTES_GRADE_FLASH} justes pour obtenir le grade. Raté, il ne retire rien : on le repasse dans deux semaines.`,

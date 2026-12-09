@@ -12,6 +12,7 @@
  * avec les soustractions en option.
  */
 
+import { repliPermis } from '../core/permis.js';
 import { genererColonne, genererColonneVariee, creerMemoire, sousTotaux } from '../core/generateur.js';
 import { genererPhoto } from '../core/curriculum.js';
 
@@ -70,7 +71,9 @@ function colonneBrute(chiffres, termes, soustractions) {
     // 1 chiffre : la colonne commence par un seul chiffre (pas de dizaine en tête).
     return genererColonneVariee({ chiffres, lignes: termes, autorises: appris, cibles, ops, premierCourt: true }, memoire);
   } catch {
-    return genererColonne({ chiffres, lignes: termes, autorises: null, cibles: famille('direct').filter((c) => ops.includes(c[0])), ops, premierCourt: true });
+    // 0.58 (audit 0.57 A1-05) : le repli garde les acquis ; « tout permis » seulement s'il échoue aussi.
+    const repli = (autorises) => genererColonne({ chiffres, lignes: termes, autorises, cibles: famille('direct').filter((c) => ops.includes(c[0])), ops, premierCourt: true });
+    try { return repli(repliPermis(appris)); } catch { return repli(null); }
   }
 }
 

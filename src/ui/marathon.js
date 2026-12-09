@@ -12,22 +12,21 @@
  * chaque sous-total, comme partout.
  */
 
-import { genererColonneVariee, genererTerme, creerMemoire, ErreurGeneration, redondante, ligneDizainesDeblocage } from '../core/generateur.js';
+import { ErreurGeneration } from '../core/generateur.js';
+import { creerTranchesMarathon, TRANCHE } from '../core/marathonTranches.js';
 import { localiserErreur } from '../core/diagnostic.js';
 import { tempsParUnite } from '../core/maitrise.js';
-import { noterGestes, noterReponse, poidsAdaptatifs, noterVolume, noterRythme, MESSAGE_RYTHME } from '../core/progression.js';
+import { noterGestes, noterReponse, poidsAdaptatifs, noterVolume, noterRythme, MESSAGE_RYTHME, progression } from '../core/progression.js';
 import { scoreRythme } from '../core/regularite.js';
 import { notifier } from './toast.js';
 import { lireReponse } from '../core/nombres.js';
 import { creerCourse } from './course.js';
 import { doigte } from './drill.js';
-import { famille } from '../core/motifs.js';
+import { motifsAppris } from '../core/parcours.js';
 
-const DIRECTS = new Set(famille('direct'));
 import { h, raccourcis, formaterDuree, formaterNombre, remplir } from './dom.js';
-import { alea } from '../core/hasard.js';
 
-export const TRANCHE = 5;
+export { TRANCHE };
 /** 0.40 : sous-total toutes les 5 lignes par défaut, toutes les 10 aux stades avancés (o.tranche). */
 
 /**
@@ -48,11 +47,6 @@ export const TRANCHE = 5;
 export function creerMarathon(conteneur, o) {
   const c = o.contraintes;
   const T = o.tranche ?? TRANCHE;
-  // 0.40 : longueurs mêlées (dan) et zéros internes (6e kyū et plus).
-  const ch = () => (o.chiffresMax > o.chiffres ? o.chiffres + Math.floor(alea() * (o.chiffresMax - o.chiffres + 1)) : o.chiffres);
-  const tiges = (v) => Math.max(String(Math.abs(v)).length, o.chiffresMax ?? o.chiffres) + 2;
-  const extra = (v) => ({ nbTiges: tiges(v), zeros: !!o.zeros });
-  const memoire = creerMemoire(6);
   let valeur = 0;
   let lignesTenues = 0;
   let joker = o.sansJoker ? 0 : 1; // 0.54 : sans joker, la première erreur arrête (sous-totaux justes d'affilée)
@@ -62,7 +56,6 @@ export function creerMarathon(conteneur, o) {
   let tranche = null; // { lignes, motifs, resultat, depart }
   let phase = 'question';
   const resultats = [];
-  const vus = {};
 
   const compteur = h('strong', {});
   const infoJoker = h('span', { class: 'discret' });
@@ -91,110 +84,9 @@ export function creerMarathon(conteneur, o) {
     course?.maj(lignesTenues, ecoule());
   }, 100);
 
-  // Anti-répétition : une tranche ne doit pas reproduire les précédentes, ni leur sous-total
-  // (sinon on devine la réponse au lieu de la calculer).
-  const recents = { signatures: [], resultats: [] };
-  const signature = (lignes) => lignes.map((l) => `${l.op}${l.n}`).join(',');
-  const nouvelle = (t) => !recents.signatures.includes(signature(t.lignes)) && !recents.resultats.includes(t.resultat);
-  const retenir = (t) => {
-    recents.signatures.push(signature(t.lignes));
-    recents.resultats.push(t.resultat);
-    if (recents.signatures.length > 3) recents.signatures.shift();
-    if (recents.resultats.length > 3) recents.resultats.shift();
-    return t;
-  };
-
-  /**
-   * Une ligne du geste visé (ou, si coincé, avec les gestes appris). Elle tient compte des lignes
-   * précédentes (variété) et n'est jamais redondante (même nombre, ou ping-pong +a −b +a −b) quand
-   * une autre ligne est possible.
-   */
-  function ligne(v, precedents = []) {
-    const deblocage = ligneDeblocage(v, precedents);
-    if (deblocage) return deblocage;
-    const poids = poidsAdaptatifs(c.cibles);
-    const poidsLigne = Object.fromEntries(c.cibles.map((k) => [k, (poids[k] ?? 1) / (1 + (vus[k] ?? 0) % 6) ** 2]));
-    let t;
-    try {
-      t = genererTerme(v, { ...extra(v), chiffres: ch(), autorises: c.autorises, cibles: c.cibles, poids: poidsLigne, precedents });
-    } catch (e) {
-      if (!(e instanceof ErreurGeneration)) throw e;
-      let r = genererTerme(v, { ...extra(v), chiffres: ch(), autorises: null, cibles: null, precedents });
-      for (let k = 0; k < 6 && redondante(precedents, r); k++) r = genererTerme(v, { ...extra(v), chiffres: ch(), autorises: null, cibles: null, precedents });
-      return r;
-    }
-    // 0.40.17 : 8 essais (avant 4), puis tout geste permis : le même nombre deux fois de suite restait
-    // dans 2 % des lignes (+6 +6).
-    for (let k = 0; k < 8 && redondante(precedents, t); k++) {
-      try {
-        const autre = genererTerme(v, { ...extra(v), chiffres: ch(), autorises: k < 6 ? c.autorises : null, cibles: c.cibles, viser: false, poids: poidsLigne, precedents });
-        if (!redondante(precedents, autre)) t = autre;
-      } catch (e) {
-        if (!(e instanceof ErreurGeneration)) throw e;
-      }
-    }
-    return t;
-  }
-
-  /** 0.40.13 : tige au-dessus des lignes pleine (ou vide) : une ligne de dizaines la débloque (voir core). */
-  function ligneDeblocage(v, precedents) {
-    if (o.chiffresMax > o.chiffres || o.cascade) return null;
-    return ligneDizainesDeblocage(v, precedents, { chiffres: o.chiffres, cibles: c.cibles, autorises: c.autorises, nbTiges: tiges(v) + 1 });
-  }
-
-  /** Le geste visé peut-il partir de cette valeur (sans relâcher les contraintes) ? */
-  function possible(v) {
-    try { genererTerme(v, { ...extra(v), chiffres: ch(), autorises: c.autorises, cibles: c.cibles }); return true; } catch (e) {
-      if (!(e instanceof ErreurGeneration)) throw e;
-      return false;
-    }
-  }
-
-  /**
-   * Tranche à partir de v. Avec `relance`, la 1re ligne est un geste DIRECT qui déplace le soroban
-   * sur une autre valeur : indispensable quand le geste visé tourne en rond (en mode pur sur un
-   * seul geste à 1 chiffre, +4 et −4 petit ami ne font qu'aller et venir entre deux valeurs).
-   */
-  function construire(v0, relance) {
-    const lignes = [];
-    const motifs = [];
-    let v = v0;
-    if (relance) {
-      // Un geste direct qui change la valeur ET d'où le geste visé reste possible.
-      for (let k = 0; k < 30; k++) {
-        const t = genererTerme(v0, { ...extra(v0), chiffres: ch(), autorises: DIRECTS, cibles: null });
-        if (t.resultat === v0 || !possible(t.resultat)) continue;
-        lignes.push({ op: t.op, n: t.n, relance: true });
-        motifs.push(...t.motifs);
-        v = t.resultat;
-        break;
-      }
-    }
-    // 0.40.17 : la dernière ligne de la tranche précédente compte (le même nombre revenait à la jonction).
-    const avant = tranche?.lignes?.at(-1);
-    while (lignes.length < T) {
-      const t = ligne(v, [{ op: '+', n: v0 }, ...(avant && !lignes.length ? [avant] : []), ...lignes]);
-      lignes.push(t.deblocage ? { op: t.op, n: t.n, deblocage: true } : { op: t.op, n: t.n });
-      motifs.push(...t.motifs);
-      v = t.resultat;
-    }
-    return { lignes, motifs, resultat: v, depart: v0 };
-  }
-
-  /** 5 lignes de plus, à partir de la valeur posée (la 1re tranche part de zéro). */
-  function genererTranche() {
-    if (valeur === 0 && lignesTenues === 0) {
-      const col = genererColonneVariee({ chiffres: o.chiffres, lignes: T, zeros: !!o.zeros, autorises: c.autorises, cibles: c.cibles, poids: poidsAdaptatifs(c.cibles) }, memoire);
-      return retenir({ lignes: col.lignes, motifs: col.motifs, resultat: col.resultat, depart: 0 });
-    }
-    let t = null;
-    for (let essai = 0; essai < 32; essai++) {
-      t = construire(valeur, essai >= 8);
-      if (nouvelle(t)) break;
-    }
-    t.motifs.forEach((m) => { vus[m] = (vus[m] ?? 0) + 1; });
-    return retenir(t);
-  }
+  // 0.58 : la génération des tranches est dans le cœur (core/marathonTranches.js), testée sans écran.
+  const generateur = creerTranchesMarathon({ contraintes: c, chiffres: o.chiffres, chiffresMax: o.chiffresMax, tranche: T, zeros: o.zeros, cascade: o.cascade, acquis: motifsAppris(progression()), poids: poidsAdaptatifs });
+  const genererTranche = () => generateur.suivante(valeur, valeur === 0 && lignesTenues === 0);
 
   function afficherTranche() {
     const premiere = tranche.depart === 0 && lignesTenues === 0;
@@ -211,7 +103,21 @@ export function creerMarathon(conteneur, o) {
 
   function suivante() {
     if (lignesTenues >= o.objectif) { terminer(true); return; }
-    tranche = genererTranche();
+    try {
+      tranche = genererTranche();
+    } catch (e) {
+      if (!(e instanceof ErreurGeneration)) throw e;
+      // 0.58 (audit 0.57 A2-01) : plus d'écran vide : on dit pourquoi.
+      phase = 'fin';
+      delete racine.dataset.enCours;
+      clearInterval(minuterie);
+      saisie.disabled = true;
+      remplir(zoneLignes);
+      consigne.textContent = '';
+      retour.className = 'retour erreur';
+      remplir(retour, 'Ces réglages ne permettent pas de former une colonne (gestes choisis, nombre de chiffres). Changez de cible ou ajoutez un chiffre.');
+      return;
+    }
     phase = 'question';
     dureeTranche = null;
     saisie.value = '';
@@ -287,7 +193,7 @@ export function creerMarathon(conteneur, o) {
     delete racine.dataset.enCours;
     clearInterval(minuterie);
     saisie.disabled = true;
-    o.surFin?.({ lignes: lignesTenues, dureeMs: dureeTotale, complet, jokerUtilise: !o.sansJoker && joker === 0, resultats });
+    o.surFin?.({ lignes: lignesTenues, dureeMs: dureeTotale, complet, jokerUtilise: !o.sansJoker && joker === 0, resultats, replis: generateur.replis() });
   }
 
   const sansRaccourcis = raccourcis({ Enter: () => valider() });

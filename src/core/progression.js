@@ -139,10 +139,16 @@ export function leconAvantAjout(id) {
   const piste = pisteDe(SOUS_PALIERS[i]);
   return SOUS_PALIERS.slice(0, i).filter((s) => pisteDe(s) === piste && s.type !== 'theorie' && !NOUVELLES.has(s.id)).at(-1)?.id ?? null;
 }
+/**
+ * 0.58 (audit 0.57 A1-01) : le rattrapage ne suit plus une leçon d'une AUTRE piste. p5-e (endurance) était
+ * « suivie » de p6-a (1 × 1, piste × ÷, ouverte dès les grands amis) : avec p5-5 validée, valider 1 × 1
+ * validait encore l'endurance, sans un seul exercice. Une leçon rattrapée à tort et jamais pratiquée se rouvre.
+ */
+const memePiste = (a, b) => { const x = SOUS_PALIERS.find((s) => s.id === a); const y = SOUS_PALIERS.find((s) => s.id === b); return !!x && !!y && pisteDe(x) === pisteDe(y); };
 export function rattraperLecons(d) {
   for (const [nouvelle, suivante] of LECONS_AJOUTEES) {
     const avant = leconAvantAjout(nouvelle);
-    const pret = !avant || !!d.paliers?.[avant]?.valide;
+    const pret = (!avant || !!d.paliers?.[avant]?.valide) && memePiste(nouvelle, suivante);
     const e = d.paliers?.[nouvelle];
     // Réparation : une leçon rattrapée à tort (jamais pratiquée) se rouvre.
     if (!pret && e?.rattrape && !(e.hist?.length) && !e.reps) { e.valide = null; delete e.rattrape; continue; }

@@ -31,3 +31,17 @@ test('simulation : 9 élèves, 45 jours, aucune anomalie de séance', { timeout:
     assert.ok(moy >= 5 && moy <= 45, `${r.profil}/${r.depart} : séances de ${Math.round(moy)} min en moyenne`);
   }
 });
+
+// 0.58 (audit 0.57 A4-02) : sur 6 mois, le parcours ne se fige pas (avant : 34 à 44 jours pratiqués d'affilée
+// sans nouvelle leçon, plafond des colonnes + porte des tables) ; aucun point de séance impossible.
+test('simulation : 6 mois, le parcours ne se fige jamais plus de 3 semaines', { timeout: 900000 }, async () => {
+  const res = await Promise.all([['rapide', 'debutant'], ['lent', 'debutant']].map(([p, d]) => lancer(p, d, 182, 1)));
+  for (const r of res) {
+    assert.deepEqual(r.anomalies.slice(0, 10).map((a) => `${a.jour} ${a.quoi} : ${a.detail}`), [], `${r.profil}/${r.depart}`);
+    const t = r.trajectoire;
+    let serie = 0;
+    let pire = 0;
+    for (let i = 1; i < t.length; i++) { serie = t[i].valides === t[i - 1].valides && t[i].lecon !== null ? serie + 1 : 0; pire = Math.max(pire, serie); }
+    assert.ok(pire <= 21, `${r.profil}/${r.depart} : ${pire} jours pratiqués d'affilée sans nouvelle leçon`);
+  }
+});

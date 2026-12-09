@@ -140,7 +140,7 @@ export default {
       remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, voir ? `← ${voir === 'marathon' ? 'Marathon' : 'Lièvre'}` : '← Rythme et endurance'),
         h('h1', {}, `Marathon : ${c.libelle}`),
         // 0.56 (audit visuel, P3-6) : la 1re ligne (le départ) peut avoir un chiffre de plus que les autres.
-        h('p', { class: 'discret garder' }, `${r.chiffresMax ? `${r.chiffres} à ${r.chiffresMax} chiffres` : `lignes de ${r.chiffres} chiffre${r.chiffres > 1 ? 's' : ''} (départ à ${r.chiffres + 1} possible)`} · ${Number.isFinite(r.objectif) ? `${r.objectif} lignes` : 'sans fin'}${r.tranche && r.tranche !== 5 ? ` · sous-total toutes les ${r.tranche} lignes` : ''}${r.zeros ? ' · zéros internes' : ''}${r.variante === 'cascade' ? ' · soustractions en cascade' : ''}${rec ? ` · record : ${Number.isFinite(r.objectif) ? formaterDuree(rec.dureeMs) : `${rec.points} lignes`}` : ''}`),
+        h('p', { class: 'discret garder' }, `${r.chiffresMax ? `${r.chiffres} à ${r.chiffresMax} chiffres` : `lignes de ${r.chiffres} chiffre${r.chiffres > 1 ? 's' : ''} (le total en a vite un de plus ; une ligne « dizaines » débloque parfois le soroban)`} · ${Number.isFinite(r.objectif) ? `${r.objectif} lignes` : 'sans fin'}${r.tranche && r.tranche !== 5 ? ` · sous-total toutes les ${r.tranche} lignes` : ''}${r.zeros ? ' · zéros internes' : ''}${r.variante === 'cascade' ? ' · soustractions en cascade' : ''}${rec ? ` · record : ${Number.isFinite(r.objectif) ? formaterDuree(rec.dureeMs) : `${rec.points} lignes`}` : ''}`),
         note ? h('p', { class: 'discret' }, note) : null);
       el.classList.add('en-exercice'); // 0.56 : l'explication se replie, la colonne tient dans l'écran
       courant = creerMarathon(el, {

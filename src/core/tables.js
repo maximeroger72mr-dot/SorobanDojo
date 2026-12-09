@@ -70,11 +70,16 @@ const etatProduit = (stats, a, b) => {
   const temps = tempsComptes(recents).sort((x, y) => x - y);
   // Seul temps juste : un temps lent du test, écarté : ni lent, ni « jamais juste ».
   const mediane = temps.length ? temps[Math.floor(temps.length / 2)] : recents.some((x) => x.ok) ? SEUIL_PRODUIT_S : null;
-  return { vu: recents.length > 0, mediane, erreurs: recents.slice(-3).filter((x) => !x.ok).length };
+  // 0.58 (audit 0.57 A4-02) : « faux récemment » = la dernière réponse fausse, ou 2 erreurs sur les 6 dernières.
+  // Avant : une seule erreur dans les 3 dernières ; avec 3 % d'erreurs d'inattention, 4 produits en moyenne
+  // restaient « à revoir », et la porte du « × 2 » (2 au plus) restait fermée des semaines.
+  const fauxRecent = !!recents.length && (!recents.at(-1).ok || recents.filter((x) => !x.ok).length >= 2);
+  return { vu: recents.length > 0, mediane, erreurs: fauxRecent ? 1 : 0 };
 };
 
 /**
- * Produits à retravailler (diagnostic des 81) : faux récemment ou plus lents que 2,5 s. Ils
+ * Produits à retravailler (diagnostic des 81) : faux récemment (dernière réponse fausse, ou 2 erreurs sur
+ * les 6 dernières) ou plus lents que 2,5 s. Ils
  * restent dans « Mes produits les plus lents » jusqu'à repasser sous 2,5 s, sans erreur.
  */
 export function produitsARetravailler(stats) {

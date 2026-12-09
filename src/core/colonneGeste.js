@@ -94,7 +94,10 @@ function operationMemo(valeur, op, n, nbTiges) {
  * @param {{ cible: string, mode?: 'seul'|'famille', chiffres?: number, lignes?: number, appris?: Set<string> }} p
  * @param {ReturnType<creerMemoirePlanche>} memoire  la planche en cours
  */
-export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes = 6, appris = new Set() }, memoire = creerMemoirePlanche()) {
+export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes = 6, appris = new Set(), depart: departImpose = null, nGeste = null }, memoire = creerMemoirePlanche()) {
+  // 0.58 : `depart` : la colonne part d'une valeur déjà posée (tranche de marathon, audit 0.57 A2-02 : le
+  // marathon sur un geste n'avait le geste que sur une ligne sur trois ; par rôles, une sur deux).
+  // La 1re « ligne » est alors cette valeur, que l'appelant n'affiche pas.
   if (horsDelai()) throw new ErreurGeneration('délai dépassé');
   const { op: opG, d: dG, regle } = analyserMotif(cible);
   const nbTiges = chiffres + 4;
@@ -193,7 +196,8 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
     // 2 : le piège porte la même valeur (« −2 »), il faut lui laisser de la place.
     // 0.40.16 : colonnes de 8 lignes et plus : 2 à 4 fois, au hasard (avant : toujours le même nombre).
     const base = Math.min(lignes >= 7 && chiffres >= 2 ? 3 : 2, Math.ceil(ops / 2));
-    const nG = lignes >= 8 ? entier(Math.min(2, base), Math.max(base, Math.min(4, Math.ceil(ops / 2) - 1))) : base;
+    // 0.58 : `nGeste` imposé (marathon : 2 et 3 en alternance, la moitié des lignes), jamais deux de suite.
+    const nG = nGeste ? Math.min(nGeste, Math.ceil(ops / 2)) : lignes >= 8 ? entier(Math.min(2, base), Math.max(base, Math.min(4, Math.ceil(ops / 2) - 1))) : base;
     let nP = avecPiege && pieges.length ? 1 : 0;
     // À 1 chiffre, geste et piège ont la même valeur (« −2 ») : jamais plus de la moitié des lignes.
     if (chiffres === 1 && nG + nP > Math.floor(lignes / 2)) nP = 0;
@@ -261,6 +265,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
 
     // Premier nombre posé : le premier rôle doit y être possible ; jamais deux fois le même.
     let depart = null;
+    if (departImpose !== null) { if (!faisable(departImpose, 0)) return null; depart = departImpose; }
     for (let k = 0; k < 60 && depart === null; k++) {
       // 0.40.8 : planche de soustraction à 2 chiffres et plus : toujours une tige de plus en tête, et
       // haute (5 à 9) ; sinon le total s'épuisait vite et il fallait le remonter par des additions

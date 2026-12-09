@@ -10,6 +10,7 @@
  * puis « C'est tout. ». Les nombres restent dictables : 1 à 10 chiffres (4 avant la 0.38, 6 avant la 0.40.2).
  */
 
+import { repliPermis } from '../core/permis.js';
 import { genererColonne, genererColonneVariee, creerMemoire } from '../core/generateur.js';
 
 const memoire = creerMemoire(6);
@@ -36,7 +37,9 @@ function colonneADicter(reglages) {
   try {
     return genererColonneVariee({ chiffres: reglages.chiffres, lignes: reglages.nombres, autorises: appris, cibles: (amis.length ? amis : famille('direct')).filter((c) => ops.includes(c[0])), ops }, memoire);
   } catch {
-    return genererColonne({ chiffres: reglages.chiffres, lignes: reglages.nombres, autorises: null, cibles: famille('direct').filter((c) => ops.includes(c[0])), ops });
+    // 0.58 (audit 0.57 A1-05) : le repli garde les acquis ; « tout permis » seulement s'il échoue aussi.
+    const repli = (autorises) => genererColonne({ chiffres: reglages.chiffres, lignes: reglages.nombres, autorises, cibles: famille('direct').filter((c) => ops.includes(c[0])), ops });
+    try { return repli(repliPermis(appris)); } catch { return repli(null); }
   }
 }
 

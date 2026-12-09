@@ -1,6 +1,6 @@
 {
   "name": "soroban-apprendre",
-  "version": "0.57.0",
+  "version": "0.58.0",
   "description": "Apprendre le soroban (boulier japonais)",
   "main": "main.cjs",
   "scripts": {
@@ -13,7 +13,7 @@
     "verifier": "node scripts/verifier-ecrans.cjs",
     "banc": "node scripts/banc-planches.mjs",
     "simuler": "node tests/outils/simulateur.mjs",
-    "test:masse": "node --test tests/outils/batterie.sim.js tests/outils/simulation.sim.js",
+    "test:masse": "node --test tests/outils/batterie.sim.js tests/outils/simulation.sim.js tests/outils/invariants.sim.js",
     "verifier:simulation": "node scripts/verifier-sauvegardes.cjs"
   },
   "author": "",

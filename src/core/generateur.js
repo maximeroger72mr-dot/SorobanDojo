@@ -828,7 +828,11 @@ export function ligneDizainesDeblocage(v, precedents, { chiffres, cibles, autori
       const a = analyserOperation(v, op, k * p, nbTiges);
       if (!a || a.resultat < 0 || !respecte(a.motifs, autorises) || Math.floor(a.resultat / p) % 10 === tige) continue;
       if (bloquee(Math.floor(a.resultat / p) % 10)) continue;
-      candidats.push({ op, n: k * p, resultat: a.resultat, motifs: a.motifs, deblocage: true, poids: a.motifs.some((m) => !m.endsWith(':direct')) ? 3 : 1 });
+      // 0.58 (audit 0.57 A2-03) : total au-delà du format (un chiffre de plus que les lignes) : on préfère
+      // les lignes qui le font redescendre (avant, +100, +400, +800… le menaient à 4 ou 5 chiffres).
+      const trop = v >= 10 * p;
+      const sens = trop ? (op === '-' ? 6 : 0.25) : 1;
+      candidats.push({ op, n: k * p, resultat: a.resultat, motifs: a.motifs, deblocage: true, poids: (a.motifs.some((m) => !m.endsWith(':direct')) ? 3 : 1) * sens });
     }
   }
   if (!candidats.length) return null;
