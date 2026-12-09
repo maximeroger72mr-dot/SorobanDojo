@@ -2169,9 +2169,13 @@ rapport hors dépôt). Constats retenus et corrections :
   leçons de ×…). Élève des petits amis qui réussit le 10e kyū : 1 leçon validée (avant : 17). Les réussites
   d'avant la 0.58 gardent l'ancienne règle.
 - **A2-02 (important) — marathon sur un geste.** Tranches construites PAR RÔLES (`colonneGeste`, nouvelle option
-  `depart` : la colonne part de la valeur posée ; `nGeste` : 2 et 3 en alternance) : le geste sur 35 à 60 % des
-  lignes selon le réglage, stable de la 1re à la 40e tranche (avant : 27 à 55 %, un tiers à 1 chiffre). Trois
-  gestes sur 5 lignes ne sont pas toujours possibles (le geste en 1re ligne) : 2 alors.
+  `depart` : la colonne part de la valeur posée ; `nGeste` : 2 et 3 en alternance, 2 quand 3 est impossible),
+  comme les planches et le lièvre. Mesuré contre le générateur ligne à ligne de la 0.57 (30 marathons × 40 tranches) :
+  part du geste à peu près égale à 1 chiffre (+4 petit ami 35 → 36 %, +8 grand ami 43 → 41 %), plus basse à 2
+  chiffres (−3 petit ami 55 → 41 %, −6 combiné 49 → 42 %) ; en échange, des pièges réguliers (lignes piège 1-4 % →
+  4-20 %, tranches avec un piège 3-19 % → 22-100 %) et une variété égale ou meilleure (valeurs de lignes
+  différentes 93 → 130, 146 → 156 ; 41 → 37 pour +8 grand ami à 1 chiffre). Choix de l'élève : les rôles (« le
+  geste répété, mais jamais à l'aveugle »). La part du geste (environ 40 %) reste stable de la 1re à la 40e tranche.
 - **A2-03 — total du marathon qui grimpe.** Au-delà d'un chiffre de plus que les lignes, les lignes de dizaines
   préfèrent faire redescendre le total ; l'en-tête le dit.
 - **A1-03** test de grade de flash proposé après les petits amis (p2-7) ; **A1-04** défi de la semaine : plus de
