@@ -1087,23 +1087,32 @@ export function dureePhoto(sp, sauvee) {
 
 const chaines = new Map();
 /**
- * 0.46 : chaîne de l'anzan par PALIERS, plus lente mais régulière (avant : 3 réussites de suite
- * ajoutaient un nombre, une erreur en retirait un : on faisait le yo-yo sans s'installer).
- *  - au moins 6 colonnes à chaque longueur ; on monte quand 5 des 6 dernières sont justes ET que 3
- *    au moins l'ont été sans image ou presque (très légère) ; image refusée : la condition tombe ;
- *  - on ne redescend qu'après 2 erreurs sur les 4 dernières (une erreur isolée ne fait plus redescendre) ;
- *  - une difficulté à la fois : l'image revient, estompée, à chaque NOUVELLE longueur, et s'efface
- *    au fil des réussites à cette longueur (voir imageChaine) ;
- *  - à la reprise : la longueur atteinte si aucune erreur n'y a été faite (0.56.4), sinon la dernière
- *    longueur bien tenue (celle d'où l'on est monté), sans le « moins un ».
+ * Chaîne de l'anzan par PALIERS (0.46), plus rapide en 0.59 (retour de l'élève : il fallait 7 calculs par
+ * longueur, 21 pour passer de 2 à 5 nombres, et le test arrivait avec au mieux 9 calculs à la longueur
+ * complète). Règles :
+ *  - on monte après 5 calculs à une longueur, dont 4 justes et 2 au moins sans image ou presque (image
+ *    refusée : la condition tombe) ;
+ *  - ANTI-YOYO : une longueur d'où l'on est déjà redescendu exige l'ancienne preuve pour y remonter (6
+ *    calculs, 5 justes, 3 sans image) ; redescendu deux fois, il faut en plus 8 calculs au niveau du dessous ;
+ *  - on ne redescend qu'après 2 erreurs sur les 4 dernières, d'un seul cran (une erreur isolée : on reste) ;
+ *  - l'image revient, estompée, à chaque NOUVELLE longueur et s'efface au fil des réussites (imageChaine) ;
+ *  - reprise : la longueur atteinte si aucune erreur n'y a été faite (0.56.4), sinon la dernière bien tenue ;
+ *  - départ d'une leçon jamais commencée : la longueur tenue dans la leçon d'anzan précédente moins 1 (0.59),
+ *    ou l'empan visuel mesuré moins 2, au moins la longueur de départ de la leçon.
  * @param {number} [sauvee]  dernière longueur tenue, sauvegardée pour cette leçon
  */
-export const CHAINE = { minColonnes: 6, justes: 5, sansImage: 3, erreurs: 2, fenetreErreurs: 4 };
-export function chaineAnzan(sp, sauvee, empan = null, { sansImage = false } = {}) {
+export const CHAINE = {
+  minColonnes: 5, justes: 4, sansImage: 2, erreurs: 2, fenetreErreurs: 4,
+  apresEchec: { minColonnes: 6, justes: 5, sansImage: 3 }, attenteDeuxEchecs: 8,
+  completeAvantTest: 15,
+};
+export function chaineAnzan(sp, sauvee, empan = null, { sansImage = false, precedente = null } = {}) {
   const min = Math.min(sp.lignesDepart ?? 2, sp.lignes);
-  // 0.41 : sans chaîne mémorisée, le départ suit l'empan visuo-spatial mesuré (test de Corsi) : empan − 2.
-  const depart = sauvee ? Math.min(sp.lignes, Math.max(min, sauvee)) : empan ? Math.min(sp.lignes, Math.max(min, empan - 2)) : min;
-  if (!chaines.has(sp.id)) chaines.set(sp.id, { lignes: depart, stable: depart, res: [], justesA: {} });
+  const borne = (x) => Math.min(sp.lignes, Math.max(min, x));
+  // 0.41 : sans chaîne mémorisée, le départ suit l'empan visuo-spatial mesuré (test de Corsi) : empan − 2 ;
+  // 0.59 : ou la longueur tenue dans la leçon d'anzan précédente, moins 1 (même exercice, gestes nouveaux).
+  const depart = sauvee ? borne(sauvee) : precedente ? borne(precedente - 1) : empan ? borne(empan - 2) : min;
+  if (!chaines.has(sp.id)) chaines.set(sp.id, { lignes: depart, stable: depart, res: [], justesA: {}, echecs: {} });
   const c = chaines.get(sp.id);
   return {
     get lignes() { return c.lignes; },
@@ -1111,36 +1120,43 @@ export function chaineAnzan(sp, sauvee, empan = null, { sansImage = false } = {}
     get stable() { return c.stable; },
     /**
      * 0.56.4 : longueur où reprendre la prochaine fois (à sauvegarder). La longueur atteinte tant
-     * qu'aucune erreur n'y a été faite ; sinon la dernière bien tenue. Avant : toujours la dernière bien
-     * tenue, et l'élève monté à 3 nombres sans faute se retrouvait à 2 en rouvrant la leçon.
+     * qu'aucune erreur n'y a été faite ; sinon la dernière bien tenue.
      */
     get reprise() { return c.res.some((x) => !x.ok) ? c.stable : c.lignes; },
     max: sp.lignes,
+    /** 0.59 : la chaîne est-elle à la longueur complète (celle du mini-test) ? */
+    get complete() { return c.lignes >= sp.lignes; },
     /** Réussites à la longueur actuelle (pour l'image d'aide). */
     get justesLongueur() { return c.justesA[c.lignes] ?? 0; },
     noter(juste, image = 0) {
       c.res.push({ ok: !!juste, image });
       if (juste) c.justesA[c.lignes] = (c.justesA[c.lignes] ?? 0) + 1;
-      const derniers = c.res.slice(-CHAINE.minColonnes);
       const erreurs = c.res.slice(-CHAINE.fenetreErreurs).filter((x) => !x.ok).length;
       if (erreurs >= CHAINE.erreurs && c.lignes > min) {
+        c.echecs[c.lignes] = (c.echecs[c.lignes] ?? 0) + 1;
         c.lignes -= 1; c.res = [];
         c.stable = Math.min(c.stable, c.lignes);
         return;
       }
-      const montee = c.res.length >= CHAINE.minColonnes && derniers.filter((x) => x.ok).length >= CHAINE.justes
-        && (sansImage || !sp.image || derniers.filter((x) => x.ok && x.image <= 0.15).length >= CHAINE.sansImage);
+      // La preuve demandée pour monter : plus forte vers une longueur déjà ratée (anti-yoyo).
+      const vers = c.echecs[c.lignes + 1] ?? 0;
+      const r = vers ? CHAINE.apresEchec : CHAINE;
+      const derniers = c.res.slice(-r.minColonnes);
+      const montee = c.res.length >= Math.max(r.minColonnes, vers >= 2 ? CHAINE.attenteDeuxEchecs : 0)
+        && derniers.filter((x) => x.ok).length >= r.justes
+        && (sansImage || !sp.image || derniers.filter((x) => x.ok && x.image <= 0.15).length >= r.sansImage);
       if (montee && c.lignes < sp.lignes) { c.stable = c.lignes; c.lignes += 1; c.res = []; }
       else if (montee) c.stable = c.lignes;
     },
   };
 }
 
-/** 0.46 : image d'aide selon les réussites à la longueur actuelle : estompée, légère, très légère, puis aucune. */
+/** Image d'aide selon les réussites à la longueur actuelle : estompée, légère, très légère, puis aucune (0.46 ; 0.59 : plus vite). */
 export function imageChaine(sp, justesLongueur) {
+  // 0.59 : un cran par calcul juste (avant : deux) : plus d'image dès le 4e juste à une longueur.
   if (!sp.image) return { opacite: 0, nom: 'sans image' };
-  if (justesLongueur < 2) return { opacite: 0.45, nom: 'image estompée' };
-  if (justesLongueur < 4) return { opacite: 0.3, nom: 'image légère' };
-  if (justesLongueur < 6) return { opacite: 0.15, nom: 'image très légère' };
+  if (justesLongueur < 1) return { opacite: 0.45, nom: 'image estompée' };
+  if (justesLongueur < 2) return { opacite: 0.3, nom: 'image légère' };
+  if (justesLongueur < 3) return { opacite: 0.15, nom: 'image très légère' };
   return { opacite: 0, nom: 'sans image' };
 }

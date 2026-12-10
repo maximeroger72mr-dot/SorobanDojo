@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.58.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.59.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.57 : 387 tests, ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.59 : 384 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,26 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.59.0 : anzan des leçons, monter plus vite, tester après du travail à la bonne longueur
+
+Retour de l'élève : le mini-test d'anzan « grands amis » lui était proposé alors qu'il n'avait presque jamais
+calculé à 5 nombres. Cause : le coupe-file (14 justes sur les 15 premiers calculs, rapides) avait été accordé sur
+des chaînes de 2 nombres avec l'image d'aide, et le test (5 nombres, sans image) s'ouvrait aussi après 30 calculs,
+quelle que soit la longueur. Mesure : il fallait au moins 7 calculs par longueur (image effacée au 7e juste ;
+montée : 5 justes sur 6 dont 3 sans image), 21 pour passer de 2 à 5 nombres, et le test arrivait avec au mieux 9
+calculs à la longueur complète. Décisions de l'élève :
+
+- **Mini-test** : il s'ouvre après **15 calculs à la longueur complète** (celle du test). Plus de coupe-file en
+  anzan, et les 30 calculs ne suffisent plus (`lecons.testOuvertLecon`, `progression.noterChaineComplete`,
+  `CHAINE.completeAvantTest`). La leçon affiche le compte (« à 5 nombres : 7 / 15 calculs »).
+- **Montée plus rapide** : l'image s'efface d'un cran par calcul juste (aucune dès le 4e) ; on monte après 5
+  calculs, dont 4 justes et 2 sans image ou presque. Sans faute : 5 nombres au 15e calcul (avant : 21e).
+- **Anti-yoyo** : une longueur d'où l'on est redescendu exige l'ancienne preuve pour y remonter (6 calculs, 5
+  justes, 3 sans image) ; deux descentes depuis la même longueur : en plus 8 calculs au niveau du dessous. On ne
+  redescend toujours qu'après 2 erreurs sur 4, d'un seul cran.
+- **Départ d'une leçon** jamais commencée : la longueur tenue dans la leçon d'anzan précédente moins 1 (au moins
+  la longueur de départ prévue).
 
 ## Version 0.58.0 : corrections de l'audit 0.57 et générateurs unifiés
 

@@ -193,7 +193,7 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
       if (ex.motifs) await pr.noterGestes(r.juste ? ex.motifs : [], loc?.motifs ?? [], r.t, { format: formatProbleme(ex), horsReference: !ref, colonne: r.reponse == null ? null : ex.motifs, unites: r.u });
       if (!r.juste && ex.type === 'addsub') await pr.noterErreurColonne(ex);
       await pr.noterReponse(r.juste);
-      if (sp.type === 'anzan') { await pr.memoriserChaine(sp.id, Math.min(sp.lignes, (pr.etatPalier(sp.id).chaine ?? 2) + (r.juste && tirer(0.2) ? 1 : 0))); if (ex.gestesAnzan) await pr.noterGestesAnzan(ex.gestesAnzan, r.juste); }
+      if (sp.type === 'anzan') { if ((pr.etatPalier(sp.id).chaine ?? 2) >= sp.lignes) await pr.noterChaineComplete(sp.id); await pr.memoriserChaine(sp.id, Math.min(sp.lignes, (pr.etatPalier(sp.id).chaine ?? 2) + (r.juste && tirer(0.2) ? 1 : 0))); if (ex.gestesAnzan) await pr.noterGestesAnzan(ex.gestesAnzan, r.juste); }
       if (planPh && ex.phase) {
         const plusieursAmis = ex.phase === 'montee' || ex.phase === 'endurance';
         const erreurVisee = !r.juste && (loc ? loc.motifs.some((m) => sp.cibles.includes(m)) : !plusieursAmis && gestesViseLecon(sp, ex) > 0);

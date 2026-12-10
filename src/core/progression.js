@@ -822,6 +822,13 @@ export async function memoriserAllureVoix(id, spc) {
   await sauver();
 }
 
+/** 0.59 : un calcul d'anzan fait à la longueur complète (celle du mini-test) : compté pour l'ouvrir. */
+export async function noterChaineComplete(id) {
+  const e = palier(id);
+  e.complete = (e.complete ?? 0) + 1;
+  await sauver();
+}
+
 export async function memoriserChaine(id, lignes) {
   const e = palier(id);
   if (e.chaine === lignes) return;

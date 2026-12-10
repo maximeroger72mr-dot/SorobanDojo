@@ -92,14 +92,15 @@ test('anzan : piste parallèle qui suit le soroban, chaîne qui s\'allonge, imag
   const sp = sousPalier('p1-a');
   assert.deepEqual([0, 8, 16, 24].map((j) => imageAnzan(sp, j).opacite), [0.45, 0.3, 0.15, 0]);
   assert.equal(imageAnzan({ image: false }, 0).opacite, 0);
-  // 0.46 : la chaîne par paliers : 6 colonnes au moins par longueur, 5 justes sur 6 dont 3 sans image ;
-  // une erreur isolée ne fait plus redescendre, deux sur quatre oui.
+  // 0.59 : la chaîne par paliers, plus rapide : 5 calculs par longueur, 4 justes dont 2 sans image ou presque ;
+  // une erreur isolée ne fait pas redescendre, deux sur quatre oui ; anti-yoyo : vers une longueur déjà ratée,
+  // l'ancienne preuve (6 calculs, 5 justes, 3 sans image).
   const c = chaineAnzan({ id: 'test-chaine', lignes: 4, image: true });
   assert.equal(c.lignes, 2);
-  [1, 1, 1].forEach(() => c.noter(true, 0));
-  assert.equal(c.lignes, 2, '3 réussites ne suffisent plus');
-  [1, 1, 1].forEach(() => c.noter(true, 0));
-  assert.equal(c.lignes, 3, '6 justes sans image : on monte');
+  [1, 1, 1, 1].forEach(() => c.noter(true, 0));
+  assert.equal(c.lignes, 2, '4 réussites ne suffisent pas');
+  c.noter(true, 0);
+  assert.equal(c.lignes, 3, '5 justes sans image : on monte');
   assert.equal(c.stable, 2);
   assert.equal(c.reprise, 3, '0.56.4 : montée sans erreur : on reprendra à 3');
   c.noter(true, 0.45); c.noter(false, 0.45);
@@ -107,12 +108,19 @@ test('anzan : piste parallèle qui suit le soroban, chaîne qui s\'allonge, imag
   assert.equal(c.lignes, 3, 'une erreur isolée : on reste');
   c.noter(false, 0.45);
   assert.equal(c.lignes, 2, 'deux erreurs sur quatre : on redescend');
+  for (let k = 0; k < 5; k++) c.noter(true, 0);
+  assert.equal(c.lignes, 2, 'anti-yoyo : vers 3, déjà ratée, 5 calculs ne suffisent plus');
+  c.noter(true, 0);
+  assert.equal(c.lignes, 3, '6 justes sans image : on remonte');
   const d2 = chaineAnzan({ id: 'test-image', lignes: 5, image: true });
   for (let k = 0; k < 6; k++) d2.noter(true, 0.3);
   assert.equal(d2.lignes, 2, 'justes, mais toutes avec l\'image : on reste');
-  for (let k = 0; k < 3; k++) d2.noter(true, 0.15);
+  for (let k = 0; k < 2; k++) d2.noter(true, 0.15);
   assert.equal(d2.lignes, 3);
   assert.equal(imageChaine({ image: true }, d2.justesLongueur).opacite, 0.45, 'nouvelle longueur : l\'image revient');
+  assert.deepEqual([0, 1, 2, 3].map((j) => imageChaine({ image: true }, j).opacite), [0.45, 0.3, 0.15, 0], '0.59 : plus d\'image dès le 4e juste');
+  // 0.59 : départ d'une nouvelle leçon : la longueur tenue dans la précédente, moins 1.
+  assert.equal(chaineAnzan({ id: 'test-precedente', lignes: 5 }, null, null, { precedente: 5 }).lignes, 4);
   // Reprise : la dernière longueur bien tenue.
   assert.equal(chaineAnzan({ id: 'test-reprise', lignes: 5 }, 4).lignes, 4);
   assert.equal(chaineAnzan({ id: 'test-reprise2', lignes: 5 }, 2).lignes, 2);

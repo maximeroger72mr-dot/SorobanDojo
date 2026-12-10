@@ -22,20 +22,26 @@ import { estValide, porteMulDiv, choisirPiste, plafondColonnes } from '../core/p
 export function testOuvertLecon(sp, e) {
   // 0.49 : remédiation en cours (2e échec de justesse et suivants) : le mini-test attend qu'elle soit faite.
   if (remediationEnCours(e)) return false;
+  // 0.59 (retour de l'élève) : anzan : 15 calculs faits À LA LONGUEUR COMPLÈTE (celle du mini-test). Avant :
+  // 30 calculs quelle que soit la longueur, ou le coupe-file, accordé sur des chaînes de 2 nombres.
+  if (sp.type === 'anzan') return (e.complete ?? 0) >= CHAINE.completeAvantTest;
   const plan = phasesLecon(sp);
   if (!plan) return (e.reps ?? 0) >= sp.repetitions;
   return (e.gestesVises ?? 0) >= objectifLecon(sp) && (e.colonnesRef ?? 0) >= referenceMin(sp) && (e.colonnesEnd ?? 0) >= enduranceExigee(plan);
 }
 import { etapesRattrapage } from '../core/multiplication.js';
 import { PONTS_ANZAN } from '../core/conseils.js';
-import { PALIERS, SOUS_PALIERS, sousPalier, TEST, genererExercice, fluxEquilibre, familleLecon, imageChaine, chaineAnzan, dureePhoto, pisteDe, objectifLecon, chiffresColonne } from '../core/curriculum.js';
+import { PALIERS, SOUS_PALIERS, sousPalier, TEST, genererExercice, fluxEquilibre, familleLecon, imageChaine, chaineAnzan, dureePhoto, pisteDe, objectifLecon, chiffresColonne, CHAINE } from '../core/curriculum.js';
+
+/** 0.59 : pas de coupe-file en anzan (l'entraînement y commence volontairement court : voir testOuvertLecon). */
+const coupeFileActif = (sp, e) => !!e?.coupeFile && sp.type !== 'anzan';
 import { diagnostiquer, debutRemediation, apresColonneRemediation, formatRemediation, poidsRemediation, remediationEnCours, valideeAvecDetteJustesse, texteRemediation, ECHECS_AVANT_REMEDIATION } from '../core/remediation.js';
 import { ouvrirExplication } from '../ui/explication.js';
 import { notifier } from '../ui/toast.js';
 import { nomMotif } from '../core/motifs.js';
 import {
   etatPalier, compterRepetition, validerPalier, validerAvecDette, poidsAdaptatifs, poidsAnzan, enregistrerSession,
-  reglagesUtilisateur, modifierReglages, evaluerPalier, noterGestes, noterRemediation, validerAvecDetteJustesse, noterGestesAnzan, verifierCoupeFile, memoriserChaine, memoriserDureePhoto,
+  reglagesUtilisateur, modifierReglages, evaluerPalier, noterGestes, noterRemediation, validerAvecDetteJustesse, noterGestesAnzan, verifierCoupeFile, memoriserChaine, noterChaineComplete, memoriserDureePhoto,
   noterReconnu, progression, noterReponse, statsTables, noterSerieTest, effacerSeriesTest, preparerSeriesTest, aujourdhui as jourCourant,
 } from '../core/progression.js';
 import { diagnosticTablesFait, produitsARetravailler } from '../core/tables.js';
@@ -273,7 +279,7 @@ export default {
           else if (e.valide) { icone = '✓'; statut = e.carte?.acquise ? 'Validé · acquis, sorti des révisions' : e.carte ? `Validé · révision le ${dateFr(e.carte.echeance)} (boîte ${e.carte.boite})` : 'Validé'; if (aRepasser.has(sp.id)) { const k = colonnesPourNiveau(progression(), sp); statut += k ? ` · argent dans environ ${Math.max(1, Math.round(k / 10))} séance${Math.round(k / 10) > 1 ? 's' : ''} (${k} colonnes justes)` : ' · à repasser en argent'; } }
           else if (sp.type === 'theorie' && ouvert) { icone = '○'; statut = 'À lire'; }
           else if (!ouvert) { icone = '·'; statut = raisonVerrou(sp); }
-          else if (testOuvertLecon(sp, e) || e.coupeFile) { icone = '●'; statut = e.coupeFile && !testOuvertLecon(sp, e) ? 'Coupe-file : mini-test disponible' : 'Mini-test disponible'; }
+          else if (testOuvertLecon(sp, e) || coupeFileActif(sp, e)) { icone = '●'; statut = coupeFileActif(sp, e) && !testOuvertLecon(sp, e) ? 'Coupe-file : mini-test disponible' : 'Mini-test disponible'; }
           else { icone = '○'; statut = phasesLecon(sp) ? `${e.gestesVises ?? 0} / ${objectifLecon(sp)} gestes` : `${e.reps} / ${sp.repetitions}`; }
           const ligne = h('button', {
             class: `ligne-palier${e.valide ? ' valide' : ''}`, disabled: !ouvert,
@@ -667,7 +673,7 @@ export default {
           h('input', { type: 'checkbox', checked: !!reglagesUtilisateur().voixLecons, onchange: async (e) => { await modifierReglages({ voixLecons: e.target.checked }); if (mode === 'une') lancer(); } }), ' Lire à voix haute', infoVoix) : null;
         zone.append(bandeau, ['anzan', 'photo', 'tenir', 'placement', 'table', 'lire', 'complement'].includes(sp.type) ? '' : h('div', { class: 'ligne choix-entrainement', style: 'margin-bottom:12px' }, choixMode, caseVoix), zonePont, zoneTravail, ['lire', 'complement'].includes(sp.type) ? '' : conseil);
 
-        const chaine = chaineAnzan(sp, etatPalier(sp.id).chaine, reglagesUtilisateur().empanVisuel ?? null, { sansImage: !!reglagesUtilisateur().anzanSansImage });
+        const chaine = chaineAnzan(sp, etatPalier(sp.id).chaine, reglagesUtilisateur().empanVisuel ?? null, { sansImage: !!reglagesUtilisateur().anzanSansImage, precedente: BASE_ANZAN[sp.id] ? etatPalier(BASE_ANZAN[sp.id]).chaine ?? null : null });
         // Anzan : chaîne du moment, et image d'aide selon les réussites dans la leçon.
         // Photo du soroban : durée d'affichage qui raccourcit avec les réussites.
         const photo = sp.type === 'photo' ? dureePhoto(sp, etatPalier(sp.id).dureePhoto) : null;
@@ -679,7 +685,8 @@ export default {
         let pontsDonnes = 0;
         const opaciteAnzan = () => (reglagesUtilisateur().anzanSansImage ? 0 : imageChaine(sp, chaine.justesLongueur).opacite);
         let imageVue = 0;
-        const ctxAnzan = () => { if (sp.type !== 'anzan') return null; const rendre = rappelImage; rappelImage = false; imageVue = rendre ? Math.max(0.15, opaciteAnzan()) : opaciteAnzan(); return { lignes: chaine.lignes, image: imageVue }; };
+        let lignesVues = 0;
+        const ctxAnzan = () => { if (sp.type !== 'anzan') return null; const rendre = rappelImage; rappelImage = false; imageVue = rendre ? Math.max(0.15, opaciteAnzan()) : opaciteAnzan(); lignesVues = chaine.lignes; return { lignes: chaine.lignes, image: imageVue }; };
         // 0.44 : `pieges` : l'entraînement du cours surpondère légèrement les pièges (pas le mini-test).
         const ctxExercice = () => (sp.type === 'anzan' ? ctxAnzan()
           : photo ? { duree: photo.secondes } : sp.type === 'lire' ? { rang: etatPalier(sp.id).reps } : { pieges: true });
@@ -744,13 +751,14 @@ export default {
           // 0.40 : le bouton du mini-test a sa place fixe, en tête ; les textes qui changent ont une
           // largeur stable (avant, il sautait d'une ligne à l'autre à chaque exercice).
           const pret = testOuvertLecon(sp, et);
-          const btnTest = (pret || (et.coupeFile && !remediationEnCours(et))) && !et.valide ? h('button', { class: 'btn principal', onclick: () => afficher('test') }, et.coupeFile && !pret ? 'Accès direct : passer le mini-test →' : 'Passer le mini-test →') : null;
-          const obj = planPh ? objectifLecon(sp) : sp.repetitions;
-          const fait = planPh ? et.gestesVises ?? 0 : et.reps;
+          const btnTest = (pret || (coupeFileActif(sp, et) && !remediationEnCours(et))) && !et.valide ? h('button', { class: 'btn principal', onclick: () => afficher('test') }, coupeFileActif(sp, et) && !pret ? 'Accès direct : passer le mini-test →' : 'Passer le mini-test →') : null;
+          const anz = sp.type === 'anzan';
+          const obj = anz ? CHAINE.completeAvantTest : planPh ? objectifLecon(sp) : sp.repetitions;
+          const fait = anz ? et.complete ?? 0 : planPh ? et.gestesVises ?? 0 : et.reps;
           // 0.49 : la jauge en clair : un pourcentage (100 % : le mini-test s'ouvre), le détail au survol.
           const parts = planPh ? [[fait, obj], [et.colonnesRef ?? 0, referenceMin(sp)], ...(enduranceExigee(planPh) ? [[et.colonnesEnd ?? 0, enduranceExigee(planPh)]] : [])] : [[fait, obj]];
           const pct = Math.round((100 * parts.reduce((t, [a, b]) => t + Math.min(1, a / Math.max(1, b)), 0)) / parts.length);
-          const detail = planPh ? `${Math.min(fait, obj)} / ${obj} gestes de la leçon · ${Math.min(et.colonnesRef ?? 0, referenceMin(sp))} / ${referenceMin(sp)} colonnes au format du mini-test${enduranceExigee(planPh) ? ` · ${Math.min(et.colonnesEnd ?? 0, enduranceExigee(planPh))} / ${enduranceExigee(planPh)} colonnes longues` : ''}` : `${Math.min(fait, obj)} / ${obj} exercices`;
+          const detail = planPh ? `${Math.min(fait, obj)} / ${obj} gestes de la leçon · ${Math.min(et.colonnesRef ?? 0, referenceMin(sp))} / ${referenceMin(sp)} colonnes au format du mini-test${enduranceExigee(planPh) ? ` · ${Math.min(et.colonnesEnd ?? 0, enduranceExigee(planPh))} / ${enduranceExigee(planPh)} colonnes longues` : ''}` : anz ? `${Math.min(fait, obj)} / ${obj} calculs à ${sp.lignes} nombres, la longueur du mini-test` : `${Math.min(fait, obj)} / ${obj} exercices`;
           resumeConcentration.textContent = et.valide ? 'leçon validée' : `entraînement ${pct} %${pret ? ' · mini-test ouvert' : ''}`;
           // 0.41 : la ligne du bouton est réservée dès le début (avant, elle était masquée tant
           // qu'il n'y avait pas de bouton, et tout l'exercice descendait d'une ligne à son arrivée).
@@ -760,7 +768,7 @@ export default {
             h('span', { title: detail }, `Entraînement : ${pct} %`, h('span', { class: 'discret' }, et.valide ? '' : pret ? ' · le mini-test est ouvert' : ' · le mini-test s\'ouvre à 100 %')),
             badgeNiveau(evaluerPalier(sp.id, famille(sp))),
             h('span', { class: 'discret bandeau-texte' }, texteEvaluation(evaluerPalier(sp.id, famille(sp)), famille(sp))),
-            sp.type === 'anzan' ? h('span', { class: 'discret' }, `· chaîne de ${chaine.lignes} nombres · ${reglagesUtilisateur().anzanSansImage ? 'sans image d\'aide' : imageChaine(sp, chaine.justesLongueur).nom}`) : null,
+            sp.type === 'anzan' ? h('span', { class: 'discret' }, `· chaîne de ${chaine.lignes} nombres${et.valide ? '' : ` · à ${sp.lignes} nombres : ${Math.min(fait, obj)} / ${obj} calculs`} · ${reglagesUtilisateur().anzanSansImage ? 'sans image d\'aide' : imageChaine(sp, chaine.justesLongueur).nom}`) : null,
             photo ? h('span', { class: 'discret' }, `· image visible ${photo.secondes.toLocaleString('fr-FR')} s (elle raccourcit quand vous enchaînez les bonnes réponses)`) : null,
           ].filter(Boolean));
         };
@@ -778,7 +786,7 @@ export default {
         const compter = async (juste, dureeMs, t, ex = null) => {
           await compterRepetition(sp.id, juste, t, ex ? formatProbleme(ex) : null);
           // Pas de coupe-file pour une leçon auto-évaluée (« Tenir une image ») : aucun temps mesuré.
-          if (!['tenir', 'lire', 'complement'].includes(sp.type) && await verifierCoupeFile(sp.id, phasesLecon(sp) ? Infinity : sp.repetitions, famille(sp))) {
+          if (!['tenir', 'lire', 'complement', 'anzan'].includes(sp.type) && await verifierCoupeFile(sp.id, phasesLecon(sp) ? Infinity : sp.repetitions, famille(sp))) {
             notifier('Coupe-file : mini-test débloqué', '14 justes sur vos 15 premiers exercices, et rapides : vous pouvez passer le mini-test dès maintenant.');
           }
           lot.total += 1;
@@ -839,6 +847,8 @@ export default {
                   majInfoVoix();
                 }
                 if (sp.type === 'anzan') {
+                  // 0.59 : un calcul fait à la longueur complète compte pour l'ouverture du mini-test.
+                  if (lignesVues >= sp.lignes && !res.aide) await noterChaineComplete(sp.id);
                   chaine.noter(res.juste, imageVue); memoriserChaine(sp.id, chaine.reprise);
                   if (ex?.gestesAnzan && !res.aide && !res.autoEvalue) noterGestesAnzan(ex.gestesAnzan, res.juste);
                   if (!res.juste && sp.image && !reglagesUtilisateur().anzanSansImage && opaciteAnzan() <= 0.15) {
@@ -962,7 +972,13 @@ export default {
             h('button', { class: 'btn principal', onclick: () => afficher('entrainement') }, 'Continuer l\'entraînement')));
           return null;
         }
-        if (!testOuvertLecon(sp, et) && !et.coupeFile) {
+        if (!testOuvertLecon(sp, et) && !coupeFileActif(sp, et)) {
+          if (sp.type === 'anzan') {
+            zone.append(h('div', { class: 'carte' },
+              h('p', {}, `Le mini-test se fait en chaînes de ${sp.lignes} nombres, sans image. Il s'ouvre après ${CHAINE.completeAvantTest} calculs d'entraînement à cette longueur (${Math.min(et.complete ?? 0, CHAINE.completeAvantTest)} faits). La chaîne s'allonge d'elle-même au fil des réussites.`),
+              h('button', { class: 'btn principal', onclick: () => afficher('entrainement') }, 'Continuer l\'entraînement')));
+            return null;
+          }
           zone.append(h('div', { class: 'carte' },
             h('p', {}, phasesLecon(sp) ? `Le mini-test s'ouvre une fois la jauge pleine (${objectifLecon(sp)} gestes visés ; vous en êtes à ${et.gestesVises ?? 0}) et après ${referenceMin(sp)} colonnes au format du mini-test (${et.colonnesRef ?? 0} faites)${enduranceExigee(phasesLecon(sp)) ? `, dont ${enduranceExigee(phasesLecon(sp))} en endurance (${et.colonnesEnd ?? 0} faites)` : ''}.`
               : `Le mini-test s'ouvre après ${sp.repetitions} exercices d'entraînement. Il en reste ${sp.repetitions - et.reps}.`),
