@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.59.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.59.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.59 : 384 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.59.1 : 386 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,23 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.59.1 : examen de la semaine, présentation avant et verdict clair après
+
+- **Bug** : un passage réussi de l'examen de la semaine (ou d'un examen blanc de kyū) était annoncé
+  « Meilleur passage cette semaine : x / y. Pas encore » sur la page Passage de kyū : seule la
+  réussite d'un grade préparatoire était regardée. Le record de la semaine garde aussi « réussi » si
+  un essai raté fait ensuite plus de justes (cas des sprints, où le total ne suffit pas).
+- **Avant l'examen** : un écran de présentation (le chrono ne part qu'au clic sur « Commencer
+  l'examen », Entrée) : format (un sujet de 20 min ou deux sprints de 7 min), contenu exact
+  (nombre de colonnes, lignes, chiffres, × et ÷ par partie), justes demandées, ce que la réussite
+  donne (rien pour l'examen de la semaine : il entretient le rythme), consignes.
+- **Après l'examen** : un bloc verdict en tête du bilan (`ui/verdict.js`) : « Réussi » ou « Pas
+  encore réussi » en grand, score et pourcentage, jauge avec le trait du seuil, justes demandées
+  et manquantes (ou marge), une ligne par sprint, temps et cases vides. Le pourcentage est arrondi
+  vers le bas (`chiffresVerdict`) : un échec ne s'affiche jamais « 70 % ». L'écran descend au début
+  du bilan ; le chrono figé « Temps restant » devient « Corrigé · x / y ».
+- Tests : `tests/v0591.test.js`.
 
 ## Version 0.59.0 : anzan des leçons, monter plus vite, tester après du travail à la bonne longueur
 

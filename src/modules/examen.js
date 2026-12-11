@@ -5,13 +5,14 @@
  */
 
 import { epreuveDemontree } from '../core/permis.js';
-import { examenDeLaSemaine, resultatSemaine, cleSemaine, PREKYU, prekyuAccessible, prekyuObtenu, cleBlanc, SOCLE, aSocle, completObtenu, sujetExamen, SEUIL, formatBlanc, minutesBlanc, sectionsBlanc, MINUTES_BLANC_SPRINT } from '../core/examen.js';
+import { examenDeLaSemaine, resultatSemaine, cleSemaine, PREKYU, prekyuAccessible, prekyuObtenu, cleBlanc, SOCLE, aSocle, chiffresVerdict, completObtenu, sujetExamen, SEUIL, formatBlanc, minutesBlanc, sectionsBlanc, MINUTES_BLANC_SPRINT } from '../core/examen.js';
 import { progression, aujourdhui, enregistrerSession, proposerMeilleurScore } from '../core/progression.js';
 import { SYSTEMES } from '../core/epreuves.js';
 import { creerFeuille } from '../ui/feuille.js';
 import { boutonNaoshi } from '../ui/naoshi.js';
 import { listeErreurs } from '../ui/serie.js';
-import { h, formaterDuree, remplir } from '../ui/dom.js';
+import { verdictExamen } from '../ui/verdict.js';
+import { h, remplir } from '../ui/dom.js';
 
 export default {
   id: 'examen',
@@ -41,7 +42,9 @@ export default {
           h('h2', { style: 'margin-top:0' }, `${g.nom} · ${g.theme}`),
           h('p', {}, `Cette semaine : ${decrire(format)}. Colonnes de ${g.lignes} lignes à ${g.chiffres} chiffre${g.chiffres > 1 ? 's' : ''}${g.mul ? `, multiplications (${g.mul.titre})` : ''}${g.div ? `, divisions (${g.div.titre})` : ''}. Il faut ${Math.round(SEUIL * 100)} % de réponses justes${format === 'sprints' ? ' dans CHAQUE sprint' : ''}.`),
           obtenu ? h('p', { class: 'retour ok' }, `Grade obtenu. Le suivant s'ouvrira avec les prochaines leçons ; en attendant, repassez celui-ci quand vous voulez pour garder le rythme d'examen.`)
-            : r ? h('p', {}, `Meilleur passage cette semaine : ${r.points} / ${r.total}. Pas encore, et c'est normal : retentez quand vous voulez.`)
+            // 0.59.1 : un passage RÉUSSI (examen de la semaine, examen blanc d'un kyū) n'est plus annoncé « Pas encore ».
+            : r?.reussi ? h('p', { class: 'retour ok' }, `Réussi cette semaine : ${r.points} / ${r.total} (${chiffresVerdict(r.points, r.total).pct} %, il fallait ${Math.round(SEUIL * 100)} %).${g.id === 'hebdo' ? ' Cet examen entretient le rythme d\'examen ; il ne donne pas de grade. Repassez-le quand vous voulez.' : ''}`)
+            : r ? h('p', {}, `Meilleur passage cette semaine : ${r.points} / ${r.total} (${chiffresVerdict(r.points, r.total).pct} %, il faut ${Math.round(SEUIL * 100)} %). Pas encore réussi, et c'est normal : retentez quand vous voulez.`)
               : h('p', {}, g.officiel ? 'Installez-vous au calme, soroban prêt, crayon en main. Réussi, il valide ce niveau et tous les grades d\'en dessous, par équivalence (le kyū officiel se passe ensuite en « Épreuve officielle ») ; raté, il ne vous retire rien.' : 'Installez-vous au calme, soroban prêt, crayon en main. Réussi, il vous donne le grade ; raté, il ne vous retire rien.'),
           // Trois premiers grades : le socle (sans chrono) donne le grade ; le format complet est facultatif.
           aSocle(g) ? h('div', { class: 'carte avis' },
@@ -71,17 +74,17 @@ export default {
         titre: `${g.nom} · le socle · ${SOCLE.colonnes} colonnes, sans chrono`,
         sections: [{ problemes: sujetExamen(progression(), { ...g, colonnes: SOCLE.colonnes }) }],
         surFin: (b) => {
-          const reussi = b.justes >= Math.ceil(b.total * SOCLE.seuil);
+          const reussi = chiffresVerdict(b.justes, b.total, SOCLE.seuil).reussi;
           enregistrerSession({ module: 'examen', mode: 'socle', reglages: { grade: g.id, format: 'socle' }, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
-          proposerMeilleurScore(cleSemaine(aujourdhui()), b.justes, { total: b.total, grade: g.id, reussi, dureeMs: b.dureeMs, socle: true }).then(async () => {
+          proposerMeilleurScore(cleSemaine(aujourdhui()), b.justes, { total: b.total, grade: g.id, reussi: reussi || !!resultatSemaine(progression(), aujourdhui())?.reussi, dureeMs: b.dureeMs, socle: true }).then(async () => {
             if (reussi) for (const x of PREKYU.slice(0, PREKYU.indexOf(g) + 1)) if (!prekyuObtenu(progression(), x)) await proposerMeilleurScore(`prekyu-${x.id}`, b.justes, { reussi: true, socle: true });
             app.majBadges?.();
           });
           const erreurs = listeErreurs(b.resultats.filter((x) => x.reponse !== null));
           return h('div', { class: 'carte bilan' },
-            h('div', { class: 'grand' }, `${b.justes} / ${b.total}`),
+            verdictExamen({ justes: b.justes, total: b.total, seuil: SOCLE.seuil, vides: b.resultats.filter((x) => x.reponse === null).length, dureeMs: b.dureeMs }),
             h('p', {}, reussi ? `${g.nom} obtenu : le socle est là. Quand vous voudrez, tentez la phase 2 : le même contenu, en format complet et chronométré. Elle est facultative.`
-              : `Pas encore : il faut ${Math.ceil(b.total * SOCLE.seuil)} justes. Rien de grave, et rien de perdu : regardez vos erreurs ci-dessous, puis retentez quand vous voulez.`),
+              : 'Rien de grave, et rien de perdu : regardez vos erreurs ci-dessous, puis retentez quand vous voulez.'),
             erreurs ?? null,
             h('div', { class: 'ligne' },
               reussi ? h('button', { class: 'btn', onclick: () => lancer(g) }, 'Phase 2 : format complet, chronométré') : h('button', { class: 'btn principal', onclick: () => lancerSocle(g) }, 'Retenter le socle'),
@@ -90,9 +93,52 @@ export default {
       });
     }
 
+    /**
+     * 0.59.1 : avant le chrono, ce qui attend : le contenu exact (colonnes, lignes, chiffres, × et ÷),
+     * le temps, le nombre de justes demandé, ce que la réussite donne. Le chrono part au clic.
+     */
     function lancer(g, format = formatBlanc(aujourdhui())) {
-      remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, '← Passage de kyū'), h('h1', { class: 'lecteur' }, `Passage de kyū · ${g.nom}`));
       const sections = sectionsBlanc(progression(), g, format);
+      const sprints = format === 'sprints';
+      const minutes = minutesBlanc(format);
+      const total = sections.reduce((t, x) => t + x.problemes.length, 0);
+      const pct = Math.round(SEUIL * 100);
+      const colonnes = (n) => `${n} colonne${n > 1 ? 's' : ''} de ${g.lignes} lignes à ${g.chiffres} chiffre${g.chiffres > 1 ? 's' : ''} : additions et soustractions, ${g.theme.replace(/^format[^)]*\),\s*/, '')}`;
+      const contenu = (x) => (/multipl/i.test(x.titre ?? '') && /divis/i.test(x.titre ?? '')
+        ? `${x.problemes.length} multiplications et divisions (${[g.mul?.titre, g.div?.titre].filter(Boolean).join(' ; ')})`
+        : /multipl/i.test(x.titre ?? '') ? `${x.problemes.length} multiplications (${g.mul?.titre ?? ''})`
+          : /divis/i.test(x.titre ?? '') ? `${x.problemes.length} divisions (${g.div?.titre ?? ''})`
+            : colonnes(x.problemes.length));
+      const enjeu = g.id === 'hebdo'
+        ? 'Réussi ou non, il ne change pas votre grade : il entretient le rythme d\'examen et montre ce qui reste fragile.'
+        : g.officiel ? `Réussi, il valide le ${g.nom.replace(/ \(.*$/, '')} et les grades d'en dessous par équivalence (le kyū officiel se passe ensuite en « Épreuve officielle »). Raté, il ne vous retire rien.`
+          : `Réussi, il vous donne le ${g.nom}. Raté, il ne vous retire rien.`;
+      let go = null;
+      remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, '← Passage de kyū'),
+        h('h1', {}, g.id === 'hebdo' ? 'Examen de la semaine' : `Examen · ${g.nom}`),
+        h('div', { class: 'carte presentation-examen' },
+          h('h2', { style: 'margin-top:0' }, sprints ? `Deux sprints de ${MINUTES_BLANC_SPRINT} minutes` : `Un sujet de ${minutes} minutes`),
+          h('p', {}, sprints ? 'Chaque sprint a son propre chrono : à la fin du temps, on passe au suivant, sans revenir en arrière.' : `Un seul chrono pour tout le sujet : ${total} problèmes en ${minutes} minutes.`),
+          h('table', { class: 'contenu-examen' }, sections.map((x, i) => h('tr', {},
+            h('th', {}, sprints ? (x.titre ?? `Sprint ${i + 1}`) : (x.titre ?? 'Colonnes')),
+            h('td', {}, contenu(x)),
+            sprints ? h('td', {}, `${x.minutes ?? MINUTES_BLANC_SPRINT} min · ${Math.ceil(x.problemes.length * SEUIL)} justes sur ${x.problemes.length}`) : null))),
+          h('p', {}, h('strong', {}, 'Pour réussir : '), sprints
+            ? `${pct} % de justes dans CHAQUE sprint (pas de compensation de l'un sur l'autre).`
+            : `${pct} % de justes, soit ${Math.ceil(total * SEUIL)} sur ${total}. Il n'est pas nécessaire de tout finir.`),
+          h('p', {}, h('strong', {}, 'Ce que ça donne : '), enjeu),
+          h('ul', { class: 'discret' },
+            h('li', {}, 'Soroban prêt, crayon en main, au calme. Pas d\'aide pendant l\'examen.'),
+            h('li', {}, 'Faites les problèmes dans l\'ordre que vous voulez ; une case vide compte fausse.'),
+            h('li', {}, '« Vérifier avant de corriger » (見直し) permet de relire ses réponses avant la correction ; « Imprimer » donne le sujet sur papier.')),
+          h('div', { class: 'ligne' },
+            go = h('button', { class: 'btn principal grand-bouton', onclick: () => demarrer(g, format, sections) }, 'Commencer l\'examen ', h('kbd', {}, 'Entrée')),
+            h('button', { class: 'btn', onclick: () => accueil() }, 'Pas maintenant'))));
+      go.focus();
+    }
+
+    function demarrer(g, format, sections) {
+      remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, '← Passage de kyū'), h('h1', { class: 'lecteur' }, `Passage de kyū · ${g.nom}`));
       const sprints = format === 'sprints';
       if (sprints) el.append(h('p', { class: 'consigne' }, `Deux sprints de ${MINUTES_BLANC_SPRINT} minutes, l'un après l'autre : à la fin du temps, on passe au suivant. ${Math.round(SEUIL * 100)} % de justes dans chacun.`));
       feuille = creerFeuille(el, {
@@ -102,11 +148,12 @@ export default {
         parEpreuve: sprints,
         mesure: { source: 'examen', grade: g.officiel ? SYSTEMES[g.systeme]?.grades.find((x) => x.id === g.officiel) ?? null : null },
         surFin: (b) => {
-          const okSprint = (x) => x.justes >= Math.ceil(x.total * SEUIL);
-          const reussi = sprints ? b.parSection.every(okSprint) : b.justes >= Math.ceil(b.total * SEUIL);
+          const okSprint = (x) => chiffresVerdict(x.justes, x.total).reussi;
+          const reussi = sprints ? b.parSection.every(okSprint) : chiffresVerdict(b.justes, b.total).reussi;
           enregistrerSession({ module: 'examen', mode: 'kyu', reglages: { grade: g.id, format }, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
           const info = h('p', {});
-          proposerMeilleurScore(cleSemaine(aujourdhui()), b.justes, { total: b.total, grade: g.id, reussi, dureeMs: b.dureeMs }).then(async () => {
+          // 0.59.1 : un passage réussi dans la semaine le reste, même si un essai raté fait plus de justes ensuite.
+          proposerMeilleurScore(cleSemaine(aujourdhui()), b.justes, { total: b.total, grade: g.id, reussi: reussi || !!resultatSemaine(progression(), aujourdhui())?.reussi, dureeMs: b.dureeMs }).then(async () => {
             // Réussir un grade accorde aussi les grades préparatoires d'avant.
             // Un kyū officiel réussi en examen blanc : les grades d'en dessous suivent par équivalence.
             if (reussi && g.officiel) await proposerMeilleurScore(cleBlanc(SYSTEMES[g.systeme], g.officiel), b.justes, { reussi: true, total: b.total, demontre: epreuveDemontree(b.resultats) });
@@ -116,16 +163,15 @@ export default {
             }
             app.majBadges?.();
           });
-          const manque = sprints ? Math.max(...b.parSection.map((x) => Math.ceil(x.total * SEUIL) - x.justes)) : Math.ceil(b.total * SEUIL) - b.justes;
-          const parSprint = sprints ? ` ${b.parSection.map((x, i) => `Sprint ${i + 1} : ${x.justes} / ${x.total}${okSprint(x) ? ' ✓' : ''}`).join(' · ')}.` : '';
-          info.textContent = (reussi
-            ? `${g.nom} réussi ! Bravo.${g.officiel ? ' Les grades d\'en dessous sont acquis par équivalence. Le kyū officiel, lui, se passe en « Épreuve officielle » (page Grades), au format japonais.' : ''}`
-            : `Pas encore${manque <= 3 ? ` : il manquait ${manque} réponse${manque > 1 ? 's' : ''} juste${manque > 1 ? 's' : ''}, c'est tout près` : ''}. C'est normal : un examen se réussit rarement du premier coup, et cet échec ne vous retire rien. Regardez vos erreurs ci-dessous, retravaillez-les tranquillement, et retentez quand vous voulez.`) + parSprint;
+          const manque = sprints ? Math.max(...b.parSection.map((x) => chiffresVerdict(x.justes, x.total).manque)) : chiffresVerdict(b.justes, b.total).manque;
+          info.textContent = reussi
+            ? `${g.nom} réussi, bravo.${g.officiel ? ' Les grades d\'en dessous sont acquis par équivalence. Le kyū officiel, lui, se passe en « Épreuve officielle » (page Grades), au format japonais.' : g.id === 'hebdo' ? ' Cet examen entretient le rythme d\'examen ; il ne donne pas de grade.' : ''}`
+            : `${manque <= 3 ? 'C\'est tout près. ' : ''}Un examen se réussit rarement du premier coup, et cet échec ne vous retire rien. Regardez vos erreurs ci-dessous, retravaillez-les tranquillement, et retentez quand vous voulez.`;
           // Colonnes répondues mais fausses (les cases vides : le temps a manqué).
           const erreurs = listeErreurs(b.resultats.filter((x) => x.reponse !== null));
           return h('div', { class: 'carte bilan' },
-            h('div', { class: 'grand' }, `${b.justes} / ${b.total}`),
-            h('p', {}, `Temps : ${formaterDuree(b.dureeMs)} sur ${minutesBlanc(format)} min`),
+            verdictExamen({ justes: b.justes, total: b.total, reussi, parties: sprints ? b.parSection.map((x, i) => ({ titre: x.titre ?? `Sprint ${i + 1}`, justes: x.justes, total: x.total })) : null,
+              vides: b.resultats.filter((x) => x.reponse === null).length, dureeMs: b.dureeMs, minutes: minutesBlanc(format) }),
             info,
             erreurs ?? null,
             h('div', { class: 'ligne' }, boutonNaoshi(el, b.resultats, { source: 'examen', retour: () => accueil() }), h('button', { class: 'btn', onclick: () => accueil() }, 'Retour')));

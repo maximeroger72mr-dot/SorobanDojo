@@ -75,6 +75,22 @@ export function formatHebdo(d) {
  *  - phase 2, facultative : le format complet, chronométré, à 70 %.
  * Au-delà, c'est justement le chrono que l'on vient travailler : format complet seulement.
  */
+/**
+ * 0.59.1 : les chiffres du verdict d'un examen (réussi ou non, pourcentage, justes demandées).
+ * Le pourcentage est arrondi VERS LE BAS : un échec ne s'affiche jamais « 70 % » (29 / 43 = 69 %).
+ */
+export function chiffresVerdict(justes, total, seuil = SEUIL) {
+  const requis = Math.ceil(total * seuil);
+  return {
+    justes, total, requis,
+    pct: total ? Math.floor((100 * justes) / total + 1e-9) : 0,
+    seuilPct: Math.round(seuil * 100),
+    reussi: total > 0 && justes >= requis,
+    manque: Math.max(0, requis - justes),
+    marge: Math.max(0, justes - requis),
+  };
+}
+
 export const SOCLE = { colonnes: 10, seuil: 0.8, minutes: 5, grades: ['20', '19', '18'] };
 export const aSocle = (g) => !!g && SOCLE.grades.includes(g.id);
 /** Phase 2 (format complet, chronométré) réussie ? */

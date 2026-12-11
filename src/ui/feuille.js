@@ -116,7 +116,7 @@ export function creerFeuille(conteneur, o) {
     setTimeout(finImpression, 1000);
   };
   const btnImprimer = h('button', { class: 'btn', onclick: imprimer }, 'Imprimer');
-  const bilan = h('div', {});
+  const bilan = h('div', { class: 'bilan-feuille' });
   const cases = []; // { ex, input, carte, section }
   let numero = 0;
 
@@ -396,7 +396,11 @@ export function creerFeuille(conteneur, o) {
     // Vitesse de la feuille : la référence de toute l'application (secondes par chiffre, temps de
     // lecture et d'écriture de chaque réponse déduit), colorée selon le niveau atteint.
     if (!limiteMs) bilan.prepend(vitesseFeuille(b));
-    bilan.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    // 0.59.1 : le chrono figé (« Temps restant 19:59 ») laisse place au temps mis, et l'écran
+    // descend au DÉBUT du bilan (le verdict), pas seulement à sa partie la plus proche.
+    chrono.classList.remove('urgent');
+    chrono.textContent = `Corrigé · ${b.justes} / ${b.total}`;
+    bilan.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function vitesseFeuille(b) {
