@@ -11,6 +11,9 @@
  *                 regarder la tige avant d'agir, au lieu de lancer l'ami par réflexe ;
  *  - F (famille): un autre ami de la même famille, déjà appris (seulement « parmi ») ;
  *  - D (direct) : un geste direct, jamais deux fois la même valeur dans la colonne.
+ *  - A (acquis) : 0.60, avec `acquis` (le lièvre), à 1 chiffre : la moitié des lignes directes
+ *                 deviennent un AUTRE geste déjà appris (+9 grand ami, −3 petit ami…), au lieu de
+ *                 « +1 » ou d'une ligne de dizaines « +20 » : moins de lignes creuses.
  *
  * Sur la planche (memoire) : aucune forme de colonne répétée (la suite des lignes, sans le
  * premier nombre), les valeurs directes déjà très vues sont évitées, premiers nombres différents.
@@ -94,7 +97,7 @@ function operationMemo(valeur, op, n, nbTiges) {
  * @param {{ cible: string, mode?: 'seul'|'famille', chiffres?: number, lignes?: number, appris?: Set<string> }} p
  * @param {ReturnType<creerMemoirePlanche>} memoire  la planche en cours
  */
-export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes = 6, appris = new Set(), depart: departImpose = null, nGeste = null }, memoire = creerMemoirePlanche()) {
+export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes = 6, appris = new Set(), depart: departImpose = null, nGeste = null, acquis = false }, memoire = creerMemoirePlanche()) {
   // 0.58 : `depart` : la colonne part d'une valeur déjà posée (tranche de marathon, audit 0.57 A2-02 : le
   // marathon sur un geste n'avait le geste que sur une ligne sur trois ; par rôles, une sur deux).
   // La 1re « ligne » est alors cette valeur, que l'appelant n'affiche pas.
@@ -107,6 +110,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
   const permisP = new Set(pieges);
   const inverse = opG === '+' ? '-' : '+';
   const permisF = new Set(autresFamille);
+  const permisA = new Set(acquis && chiffres === 1 ? [...appris].filter((c) => c !== cible && !DIRECTS.has(c) && !permisP.has(c) && !String(c).startsWith('cascade')) : []);
   const famillesF = autresFamille.map(analyserMotif);
 
   /**
@@ -215,7 +219,10 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
     }
     if (!roles) return null;
     // 0.40.7 : à 1 chiffre, une ligne directe (au hasard) devient, si possible, une ligne de dizaines.
-    const iZ = chiffres === 1 && avecDizaine ? roles.map((r, i) => (r === 'D' ? i : -1)).filter((i) => i > 0) : [];
+    const iD = chiffres === 1 ? roles.map((r, i) => (r === 'D' ? i : -1)).filter((i) => i > 0) : [];
+    // 0.60 : lignes « acquis » (la moitié des lignes directes, arrondie au-dessus), puis une ligne de dizaines parmi les autres.
+    const posA = new Set(permisA.size ? iD : []);
+    const iZ = avecDizaine ? iD.filter((i) => !posA.has(i)) : [];
     const posZ = iZ.length ? iZ[entier(0, iZ.length - 1)] : -1;
     const quotaInverse = Math.floor(PART_INVERSE * (lignes - 1) + alea());
 
@@ -226,6 +233,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       if (ms.includes(cible)) return false;
       if (role === 'P') return ms.some((m) => permisP.has(m)) && ms.every((m) => permisP.has(m) || DIRECTS.has(m));
       if (role === 'F') return ms.some((m) => permisF.has(m)) && ms.every((m) => permisF.has(m) || DIRECTS.has(m));
+      if (role === 'A') return ms.some((m) => permisA.has(m)) && ms.every((m) => permisA.has(m) || (DIRECTS.has(m) && !permisP.has(m)));
       return ms.every((m) => DIRECTS.has(m) && !permisP.has(m));
     };
     const ligneDe = (valeur, role, suivant = null) => {
@@ -292,7 +300,8 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       // venaient déjà d'elles-mêmes, la ligne de dizaines s'y ajoutait, et le geste visé se diluait).
       const inv = liste.slice(1).filter((l) => l.op === inverse).length;
       const quotaAtteint = inv >= quotaInverse;
-      const role = i === posZ && !quotaAtteint && prec?.op !== inverse && ligneDe(valeur, 'Z').some((c) => faisable(c.a.resultat, i + 1)) ? 'Z' : role0;
+      const role = posA.has(i) && ligneDe(valeur, 'A').some((c) => faisable(c.a.resultat, i + 1)) ? 'A'
+        : i === posZ && !quotaAtteint && prec?.op !== inverse && ligneDe(valeur, 'Z').some((c) => faisable(c.a.resultat, i + 1)) ? 'Z' : role0;
       // 0.40.16 : planche d'addition : jamais deux soustractions de suite ; quota de soustractions
       // atteint : plus de soustraction (avant, un simple poids : 34 à 95 paires sur 120 colonnes de
       // +9 grand ami à 10 lignes, et 34 à 42 % de lignes inverses).

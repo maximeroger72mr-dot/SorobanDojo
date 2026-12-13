@@ -1237,14 +1237,17 @@ export async function noterFeuille({ cle, libelle, t, justes, total }) {
  * Cadence atteinte au lièvre, par réglage (gestes visés, façon, chiffres, lignes) : la course
  * suivante sur le même réglage repart de là. 60 réglages au plus (les plus anciens sortent).
  */
-export async function memoriserLievre(cle, cadence) {
+export async function memoriserLievre(cle, cadence, niveau = null) {
   const m = (donnees.lievre ??= {});
-  m[cle] = { cadence: Math.round(cadence * 100) / 100, date: aujourdhui() };
+  // 0.60 : avec l'escalier, la longueur et les chiffres atteints sont gardés aussi.
+  m[cle] = { cadence: Math.round(cadence * 100) / 100, ...(niveau ? { lignes: niveau.lignes, chiffres: niveau.chiffres } : {}), date: aujourdhui() };
   const cles = Object.keys(m);
   if (cles.length > 60) for (const c of cles.sort((a, b) => (m[a].date < m[b].date ? -1 : 1)).slice(0, cles.length - 60)) delete m[c];
   await sauver();
 }
 export const cadenceLievre = (cle) => donnees.lievre?.[cle]?.cadence ?? null;
+/** 0.60 : le niveau gardé pour ce réglage ({ cadence, lignes?, chiffres? }), ou null. */
+export const niveauLievre = (cle) => (donnees.lievre?.[cle]?.cadence ? donnees.lievre[cle] : null);
 
 // ------------------------------------------------------------------ planches récentes
 

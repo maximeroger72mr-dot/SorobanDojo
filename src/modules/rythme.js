@@ -9,11 +9,14 @@
  * pour ancrer un geste difficile ou casser un plateau.
  */
 
-import { enregistrerSession, proposerRecord, proposerMeilleurScore, progression, evaluerMotif, memoriserLievre, cadenceLievre } from '../core/progression.js';
+import { enregistrerSession, proposerRecord, proposerMeilleurScore, progression, evaluerMotif, memoriserLievre, niveauLievre } from '../core/progression.js';
+import { repriseEscalier } from '../core/lievreEscalier.js';
+import { SECONDES_RYTHME } from '../core/rythmeStade.js';
+import { CHIFFRES_GESTE_MAX } from '../core/propositions.js';
 import { gesteTravaillable, libellesModes } from '../core/colonneGeste.js';
 import { contraintes, contraintesCibles, optionsCibles } from './planches.js';
 import { creerMarathon } from '../ui/marathon.js';
-import { creerLievre, cadenceDepart, cadenceReprise, cleLievre } from '../ui/lievre.js';
+import { creerLievre, cadenceDepart, cleLievre } from '../ui/lievre.js';
 import { listeErreurs } from '../ui/serie.js';
 import { echecsDeSuite, facteurAllegement } from '../core/allegement.js';
 import { SURCHARGE } from '../core/parcours.js';
@@ -114,7 +117,7 @@ export default {
             h('button', { class: 'btn principal', onclick: () => lancerMarathon() }, 'Partir'))),
         voir === 'marathon' ? null : h('div', { class: 'carte' },
           h('h2', { style: 'margin-top:0' }, 'Le lièvre (rythme imposé)'),
-          h('p', {}, 'La ligne en cours est surlignée, la suivante est déjà visible : lisez-la pendant que vos doigts posent la ligne en cours. Le surligneur descend tout seul et la ligne passée disparaît. 3 colonnes justes d\'affilée : le lièvre accélère de 5 % ; une erreur, il ralentit de 10 %. La course continue tant que vous tenez : elle s\'arrête à la 2e erreur, ou quand vous le décidez. Votre cadence est gardée pour chaque réglage : la fois suivante, vous repartez de là.'),
+          h('p', {}, `La ligne en cours est surlignée, la suivante est déjà visible : lisez-la pendant que vos doigts posent la ligne en cours. Le surligneur descend tout seul et la ligne passée disparaît. Départ prudent, puis 10 % plus vite à chaque colonne juste jusqu'à la première erreur : votre allure de travail est trouvée. Ensuite, 2 colonnes justes d'affilée font monter d'une marche, en alternance : plus vite (−7 %), puis une ligne de plus ; à 10 lignes, les nombres prennent un chiffre. Une erreur annule seulement la dernière marche. La course dure ${Math.floor(SECONDES_RYTHME / 60)} min${SECONDES_RYTHME % 60 ? ` ${SECONDES_RYTHME % 60}` : ''} ; votre niveau est gardé pour chaque réglage.`),
           h('div', { class: 'reglages' },
             select(l, 'cible', optionsCibles()),
             select(l, 'chiffres', CHIFFRES_RYTHME, Number),
@@ -199,43 +202,56 @@ export default {
       // Mémoire par réglage : mêmes gestes, même façon, mêmes chiffres et lignes → on repart de
       // la cadence atteinte la dernière fois (un peu ralentie), pas de zéro.
       const cleMemoire = cleLievre({ cibles: c.cibles, mode: c.geste?.mode ?? '', chiffres: r.chiffres, lignes: r.lignes });
-      const gardee = cadenceLievre(cleMemoire);
-      const cadence = r.cadence !== 'auto' ? r.cadence : gardee ? cadenceReprise(gardee, accelere) : cadenceDepart(tempsGestes(c.cibles), r.chiffres, accelere);
+      // 0.60 : l'escalier (approche, puis vitesse / longueur / nombres), pour tout lièvre libre ou de
+      // la séance ; le lièvre au format d'examen et le sprint de surcharge gardent leurs règles.
+      const escalier = !format && !surcharge;
+      const garde = niveauLievre(cleMemoire);
+      const gardee = garde?.cadence ?? null;
+      const reprise = escalier && r.cadence === 'auto' && garde ? repriseEscalier(garde, { lignes: r.lignes, chiffres: r.chiffres }) : null;
+      // Départ prudent sur un réglage neuf (un geste neuf peut être lent) : l'approche trouve l'allure.
+      const cadence = r.cadence !== 'auto' ? r.cadence : reprise ? reprise.cadence : cadenceDepart(tempsGestes(c.cibles), r.chiffres, accelere && !escalier);
       const cle = `lievre-${r.chiffres}-${r.lignes}`;
       remplir(el, h('button', { class: 'lien', onclick: () => accueil() }, voir ? `← ${voir === 'marathon' ? 'Marathon' : 'Lièvre'}` : '← Rythme et endurance'),
         h('h1', {}, surcharge ? `Sprint de surcharge : ${c.libelle}` : format?.lecon ? `Le lièvre à l'allure du mini-test` : format ? `Le lièvre au format du ${format.nom}` : `Le lièvre : ${c.libelle}`),
         format?.lecon ? h('p', { class: 'consigne' }, `Colonnes de « ${format.lecon} » : ${format.lignes} lignes de ${format.chiffres} chiffres, au rythme du surligneur. Départ à votre allure du dernier mini-test (${sec(format.cadence)} par ligne), puis 3 % plus vite après chaque colonne juste ; l'allure du mini-test est à ${sec(format.vise)} par ligne. La ligne suivante est déjà visible : lisez-la pendant que la main finit la ligne en cours.`) : format ? h('p', { class: 'consigne' }, `Colonnes de l'examen du ${format.nom} : ${format.lignes} lignes de ${format.chiffres} chiffres, au rythme du surligneur. Départ à votre vitesse mesurée (${sec(format.cadence)} par ligne), puis 3 % plus vite après chaque colonne juste. La ligne suivante est déjà visible : lisez-la pendant que la main finit la ligne en cours.`) : null,
         surcharge ? h('p', { class: 'consigne' }, `Une seule colonne, environ ${DUREE_SURCHARGE_S} secondes, à ${sec(r.cadence)} par ligne : ${pctSurcharge - 100} % plus vite que votre meilleur rythme sur ce geste${surcharge.allege ? ' (moins que d\'habitude : vos derniers sprints n\'ont pas tenu)' : ''}. Le but n'est pas d'avoir juste, mais de suivre : accrochez-vous au surligneur. Rien n'est noté sur votre carte de maîtrise.`) : null,
         note ? h('p', { class: 'discret' }, note) : null,
-        r.cadence === 'auto' && gardee ? h('p', { class: 'discret' }, `Reprise à ${sec(cadence)} par ligne : vous vous étiez arrêté à ${sec(gardee)} sur ce réglage.`) : null);
+        reprise ? h('p', { class: 'discret' }, `Reprise une marche sous votre niveau : ${reprise.lignes} lignes à ${reprise.chiffres} chiffre${reprise.chiffres > 1 ? 's' : ''}, ${sec(cadence)} par ligne (vous vous étiez arrêté à ${garde.lignes ?? r.lignes} lignes, ${sec(gardee)}).`)
+          : r.cadence === 'auto' && gardee ? h('p', { class: 'discret' }, `Reprise à ${sec(cadence)} par ligne : vous vous étiez arrêté à ${sec(gardee)} sur ce réglage.`) : null);
       el.classList.add('en-exercice');
       courant = creerLievre(el, {
         contraintes: c,
-        chiffres: r.chiffres,
-        lignes: r.lignes,
+        chiffres: reprise?.chiffres ?? r.chiffres,
+        lignes: reprise?.lignes ?? r.lignes,
         cadence,
         metronome: r.metronome,
+        ...(escalier ? { escalier: true, duree: SECONDES_RYTHME, chiffresPlafond: r.chiffresMax ? r.chiffres : Math.max(r.chiffres, Math.min(CHIFFRES_GESTE_MAX, r.chiffres + 2)) } : {}),
         ...(surcharge ? { fixe: true, sansNotation: true, colonnes: 1, erreursMax: 99 } : {}),
         ...(format ? { pas: 0.03, serie: 1, colonnes: format.colonnes ?? 6 } : {}),
-        ...(!format && !surcharge && impose?.lievre ? { colonnes: r.colonnes, chiffresMax: r.chiffresMax,
+        ...(!format && !surcharge && impose?.lievre ? { chiffresMax: r.chiffresMax,
           ...(r.variante === 'accelere' ? { accelLigne: 0.03 } : {}), ...(r.variante === 'fantome' && (records()[cle]?.dureeMs ?? gardee) ? { fantome: records()[cle]?.dureeMs ? records()[cle].dureeMs / 1000 : gardee } : {}) } : {}),
-        surCadence: (x) => (surcharge || format ? null : memoriserLievre(cleMemoire, x)),
+        surCadence: (x, niveau) => (surcharge || format ? null : memoriserLievre(cleMemoire, x, escalier ? niveau : null)),
         surFin: async (b) => {
-          await enregistrerSession({ module: 'rythme', mode: surcharge ? 'surcharge' : 'lievre', reglages: { ...r, cibles: c.cibles, ...(format ? { format: 'grade', proposition: format.proposition ?? null } : {}) }, total: b.total, justes: b.justes, dureeMs: b.total * r.lignes * cadence * 1000 });
+          await enregistrerSession({ module: 'rythme', mode: surcharge ? 'surcharge' : 'lievre', reglages: { ...r, cibles: c.cibles, ...(format ? { format: 'grade', proposition: format.proposition ?? null } : {}), ...(escalier ? { escalier: true, niveauFin: b.niveauFin } : {}) }, total: b.total, justes: b.justes, dureeMs: escalier && b.dureeMs ? Math.round(b.dureeMs) : b.total * r.lignes * cadence * 1000 });
           if (surcharge) {
             el.append(h('div', { class: 'carte bilan' }, h('div', { class: 'grand' }, b.justes ? 'Tenu !' : 'Sprint fait'),
               h('p', {}, b.justes ? `Juste à ${pctSurcharge} % de votre rythme : le plateau est en train de céder. Reprenez maintenant à votre cadence habituelle, elle paraîtra lente.` : 'Faux, et c\'est normal à cette vitesse. Ce qui compte : vos mains ont suivi un rythme plus haut. Reprenez maintenant à votre cadence habituelle.'),
               h('div', { class: 'ligne' }, h('button', { class: 'btn principal', onclick: () => lancerLievre(cibles, false, surcharge) }, 'Un autre sprint'), h('button', { class: 'btn', onclick: () => accueil() }, 'Retour'))));
             return;
           }
-          const nouveau = b.meilleureCadence !== null && await proposerRecord(cle, b.meilleureCadence * 1000);
+          let nouveau = false;
+          // 0.60 : un record par format réellement couru (« 1 chiffre, 7 lignes »).
+          if (escalier) { for (const [f, t] of Object.entries(b.parFormat ?? {})) if (await proposerRecord(`lievre-${f}`, t * 1000)) nouveau = true; } else nouveau = b.meilleureCadence !== null && await proposerRecord(cle, b.meilleureCadence * 1000);
+          const n = b.niveauFin;
+          const nomNiveau = (x) => `${x.lignes} lignes à ${x.chiffres} chiffre${x.chiffres > 1 ? 's' : ''}, ${sec(x.cadence)} par ligne`;
           el.append(h('div', { class: 'carte bilan' },
             h('div', { class: 'grand' }, `${b.justes} / ${b.total}`),
-            h('p', { class: 'discret' }, b.arret === 'choix' ? 'Course arrêtée à votre demande.' : `Course arrêtée à la ${b.erreurs}e erreur.`),
-            h('p', {}, `Départ : ${sec(b.cadenceDepart)} par ligne`, b.meilleureCadence !== null ? ` · meilleure colonne réussie : ${sec(b.meilleureCadence)} par ligne` : '', ` · la prochaine fois : ${sec(b.cadenceFin)}`),
+            h('p', { class: 'discret' }, b.arret === 'choix' ? 'Course arrêtée à votre demande.' : b.arret === 'temps' ? 'Course terminée : le temps est écoulé.' : `Course arrêtée à la ${b.erreurs}e erreur.`),
+            escalier && n ? h('p', {}, h('strong', {}, 'Niveau atteint : '), nomNiveau(n), h('span', { class: 'discret' }, ` (départ : ${(reprise?.lignes ?? r.lignes)} lignes à ${(reprise?.chiffres ?? r.chiffres)} chiffre${(reprise?.chiffres ?? r.chiffres) > 1 ? 's' : ''}, ${sec(b.cadenceDepart)} par ligne). La prochaine course repart une marche en dessous.`))
+              : h('p', {}, `Départ : ${sec(b.cadenceDepart)} par ligne`, b.meilleureCadence !== null ? ` · meilleure colonne réussie : ${sec(b.meilleureCadence)} par ligne` : '', ` · la prochaine fois : ${sec(b.cadenceFin)}`),
             nouveau ? h('p', { class: 'retour ok' }, 'Nouvelle meilleure cadence !') : null,
             h('div', { class: 'ligne' },
-              h('button', { class: 'btn principal', onclick: () => { (impose?.lievre ?? reglages.lievre).cadence = b.cadenceFin; lancerLievre(cibles); } }, 'Repartir à cette cadence'),
+              h('button', { class: 'btn principal', onclick: () => { (impose?.lievre ?? reglages.lievre).cadence = escalier ? 'auto' : b.cadenceFin; lancerLievre(cibles); } }, escalier ? 'Une autre course' : 'Repartir à cette cadence'),
               h('button', { class: 'btn', onclick: () => accueil() }, 'Retour'))));
         },
       });

@@ -67,7 +67,8 @@ function variantes(d, genre, c) {
   const fm = formatRythme(d, c.date, 'marathon');
   const fl = formatRythme(d, c.date, 'lievre');
   const txtM = (x) => `${x.chiffresMax ? `${x.chiffres} à ${x.chiffresMax} chiffres` : `${x.chiffres} chiffre${x.chiffres > 1 ? 's' : ''}`}, sous-total toutes les ${x.tranche} lignes${x.zeros ? ', zéros internes' : ''}`;
-  const txtL = (x) => `${x.colonnes} colonnes de ${x.lignes} lignes à ${x.chiffresMax ? `${x.chiffres} à ${x.chiffresMax}` : x.chiffres} chiffre${x.chiffres > 1 ? 's' : ''}${x.variante === 'accelere' ? ', le lièvre accélère dans la colonne' : x.variante === 'fantome' ? ', contre votre fantôme (votre meilleure cadence)' : ''}`;
+  // 0.60 : le lièvre dure 3 min 30 et monte en escalier (plus vite, plus long, puis plus de chiffres).
+  const txtL = (x) => `3 min 30, colonnes de ${x.lignes} lignes à ${x.chiffresMax ? `${x.chiffres} à ${x.chiffresMax}` : x.chiffres} chiffre${x.chiffres > 1 ? 's' : ''} au départ, plus rapides et plus longues tant que vous tenez${x.variante === 'accelere' ? ', le lièvre accélère dans la colonne' : x.variante === 'fantome' ? ', contre votre fantôme (votre meilleure cadence)' : ''}`;
   const pM = (x, avecVariante) => ({ lignes: x.lignes, chiffres: x.chiffres, chiffresMax: x.chiffresMax, tranche: x.tranche, zeros: x.zeros, ...(avecVariante ? { variante: x.variante } : {}) });
   const pL = (x, geste) => ({ chiffres: geste ? Math.min(x.chiffres, CHIFFRES_GESTE_MAX) : x.chiffres, ...(geste ? {} : { chiffresMax: x.chiffresMax }), lignes: x.lignes, colonnes: x.colonnes, variante: x.variante, accelere: true });
   if (genre === 'volume-isole' && g) {
@@ -93,10 +94,10 @@ function variantes(d, genre, c) {
     if (p && p.type === 'geste' && p.cle === g) {
       const cadence = Math.max(0.5, Math.round((Math.min(p.avant, p.maintenant) / SURCHARGE) * 100) / 100);
       v.push(rythme(`surcharge:${g}`, 'lievre', [g], `Vitesse · sprint de surcharge sur ${nom}`, `20 s à ${Math.round(SURCHARGE * 100)} % de votre meilleur rythme : ${nom} stagne, on force la cadence`, { surcharge: cadence }, 2, 'Habituer la main à une vitesse qu\'elle ne connaît pas casse le plateau.'));
-    } else v.push(rythme(`lievre:${g}`, 'lievre', [g], `Vitesse · ${nom}`, `le lièvre accélère tant que vous tenez : ${txtL({ ...fl, chiffres: Math.min(fl.chiffres, CHIFFRES_GESTE_MAX), chiffresMax: null })}`, pL(fl, true), 3, 'Le geste doit partir sans réfléchir, au rythme du surligneur.'));
+    } else v.push(rythme(`lievre:${g}`, 'lievre', [g], `Vitesse · ${nom}`, `le lièvre sur ce geste : ${txtL({ ...fl, chiffres: Math.min(fl.chiffres, CHIFFRES_GESTE_MAX), chiffresMax: null })}`, pL(fl, true), 4, 'Le geste doit partir sans réfléchir, au rythme du surligneur.'));
   }
   if (genre === 'vitesse-melange') {
-    if (mix.length) v.push(rythme('lievre-mix', 'lievre', mix, 'Vitesse mélangée · lièvre', `vos derniers gestes mélangés : ${txtL(fl)}`, pL(fl, false), 3, 'La vitesse qui compte est celle qu\'on garde au milieu des autres gestes.'));
+    if (mix.length) v.push(rythme('lievre-mix', 'lievre', mix, 'Vitesse mélangée · lièvre', `vos derniers gestes mélangés : ${txtL(fl)}`, pL(fl, false), 4, 'La vitesse qui compte est celle qu\'on garde au milieu des autres gestes.'));
     const k = format.court;
     if (c.planches) v.push(planche('bloc-rapide', 'Vitesse mélangée · planche courte', (n) => `${n} colonnes courtes de ${k.lignes} lignes à ${k.chiffres} chiffre${k.chiffres > 1 ? 's' : ''}, le plus vite possible sans erreur`, { cible: 'appris', chiffres: k.chiffres, lignes: k.lignes }, 'Des colonnes courtes laissent toute la place à la cadence.'));
   }

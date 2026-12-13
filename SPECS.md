@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.59.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.60.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.59.1 : 386 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.60 : 393 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,36 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.60.0 : le lièvre en escalier (plus vite, plus long, plus de chiffres)
+
+Constat : sur un geste neuf, le départ (temps médian du geste en leçon, × 1,3) est souvent bien plus
+lent que l'allure tenue au lièvre sur les gestes voisins ; la montée (5 % toutes les 3 colonnes
+justes), 8 colonnes par course en séance (plafond fixe) et une erreur qui coûte deux accélérations
+demandaient des dizaines de colonnes justes d'affilée pour rejoindre son allure. Et environ la
+moitié des lignes étaient creuses (« +1 », « +20 » : lignes de dizaines qui rechargent la tige pour
+le grand ami suivant).
+
+- **Escalier** (`core/lievreEscalier.js`, lièvre libre et de la séance) :
+  - départ prudent gardé (un geste neuf peut être lent : choix de l'élève) ;
+  - approche : −10 % de temps par ligne à chaque colonne juste, jusqu'à la 1re erreur, qui annule la
+    dernière accélération (allure de travail trouvée) ;
+  - escalier : 2 colonnes justes d'affilée, une marche, en alternance vitesse (−7 %) et longueur
+    (+1 ligne) ; une erreur annule SEULEMENT la dernière marche, la suivante essaie l'autre axe ;
+  - à 10 lignes, les nombres prennent un chiffre (6 lignes, ×1,6 de temps par ligne de 1 à 2
+    chiffres), jusqu'à 2 chiffres de plus que le réglage (4 au plus) ;
+  - « 2 pour monter, 1 pour descendre » : équilibre vers 70 % de colonnes justes (test simulé) ;
+  - la course dure 3 min 30 (`SECONDES_RYTHME`), les erreurs ne l'arrêtent plus ; le niveau atteint
+    (temps, lignes, chiffres) est gardé par réglage, la course suivante repart une marche en dessous ;
+  - un record de cadence par format réellement couru (`lievre-1-7`…).
+  Le lièvre au format d'examen (rampes, allure du mini-test) et le sprint de surcharge gardent leurs règles.
+- **Colonnes** (`genererColonneGeste`, option `acquis`, lièvre seulement, 1 chiffre) : les lignes
+  directes deviennent si possible un AUTRE geste appris (+9 grand ami, −3 petit ami…), au lieu de
+  « +1 » ou d'une ligne de dizaines. Sur −9 grand ami à 1 chiffre, lignes « directes
+  seules » d'environ 50 % à environ 10 % à 5 lignes (20 à 30 % à 7 et 10 lignes), aucun geste hors acquis. Planches et marathon inchangés.
+- Séance : texte du lièvre (« 3 min 30, colonnes de 5 lignes au départ, plus rapides et plus
+  longues tant que vous tenez »), 4 min estimées.
+- Tests : `tests/v060.test.js`.
 
 ## Version 0.59.1 : examen de la semaine, présentation avant et verdict clair après
 

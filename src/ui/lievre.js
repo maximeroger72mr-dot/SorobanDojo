@@ -15,6 +15,11 @@
  * que la course suivante sur le même réglage reparte de là au lieu de repartir de zéro.
  * Option métronome : un clic à chaque ligne, pour garder un écart régulier entre les nombres.
  * Les gestes sont notés sur la carte de maîtrise, au temps de la cadence imposée.
+ *
+ * 0.60 : `escalier` (lièvre libre et de la séance, voir core/lievreEscalier.js) : approche à −10 %
+ * par colonne juste jusqu'à la 1re erreur, puis vitesse et longueur en alternance (2 justes, une
+ * marche ; une erreur annule la dernière), puis les nombres. La course dure `duree` secondes ;
+ * les erreurs ne l'arrêtent plus.
  */
 
 import { genererMitori } from '../core/epreuves.js';
@@ -22,6 +27,7 @@ import { formatProbleme } from '../core/mesures.js';
 import { genererColonneVariee, creerMemoire, ErreurGeneration } from '../core/generateur.js';
 import { genererColonneGeste, creerMemoirePlanche } from '../core/colonneGeste.js';
 import { motifsAppris } from '../core/parcours.js';
+import { creerEscalier } from '../core/lievreEscalier.js';
 import { noterReponse, noterGestes, poidsAdaptatifs, noterVolume, progression } from '../core/progression.js';
 import { localiserErreur } from '../core/diagnostic.js';
 import { lireReponse } from '../core/nombres.js';
@@ -52,20 +58,27 @@ const sec = (x) => `${x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maxi
  * @param {number} [o.fantome]       variante : la meilleure cadence passée, affichée en face de la vôtre (0.40)
  * @param {boolean} [o.sansNotation] ne rien inscrire sur la carte de maîtrise (cadence volontairement trop haute)
  * @param {boolean} [o.metronome]
- * @param {(cadence:number) => any} [o.surCadence]  après chaque colonne : la cadence à retenir
- * @param {(bilan) => any} o.surFin  { justes, total, erreurs, arret, cadenceDepart, meilleureCadence, cadenceFin }
+ * @param {(cadence:number, niveau?:{cadence:number, lignes:number, chiffres:number}) => any} [o.surCadence]  après chaque colonne : la cadence (et le niveau) à retenir
+ * @param {boolean} [o.escalier]     0.60 : approche puis escalier vitesse / longueur / nombres
+ * @param {number} [o.duree]         escalier : durée de la course (secondes)
+ * @param {number} [o.chiffresPlafond] escalier : les nombres grandissent jusque-là (o.chiffres : jamais)
+ * @param {(bilan) => any} o.surFin  { justes, total, erreurs, arret, cadenceDepart, meilleureCadence, cadenceFin, niveauFin, parFormat, dureeMs }
  */
 export function creerLievre(conteneur, o) {
   const memoire = creerMemoire(6);
   const memoireGeste = creerMemoirePlanche();
   const metronome = o.metronome ? new Metronome() : null;
   let cadence = borne(o.cadence);
+  const esc = o.escalier && !o.fixe ? creerEscalier({ cadence, lignes: o.lignes, chiffres: o.chiffres, chiffresMax: o.chiffresMax > o.chiffres ? o.chiffres : o.chiffresPlafond ?? o.chiffres }) : null;
+  const niveau = () => (esc ? esc.etat : { cadence, lignes: o.lignes, chiffres: o.chiffres });
+  const parFormat = {}; // escalier : meilleure cadence d'une colonne réussie, par format (« 1-6 »)
+  let debutCourse = null;
   let meilleure = null; // cadence la plus rapide d'une colonne réussie
   let serie = 0;
   let k = 0;
   let justes = 0;
   let erreurs = 0;
-  const erreursMax = o.erreursMax ?? 2;
+  const erreursMax = esc ? Infinity : o.erreursMax ?? 2;
   const colonnesMax = o.colonnes ?? Infinity;
   let col = null;
   let phase = 'pret';
@@ -87,7 +100,15 @@ export function creerLievre(conteneur, o) {
     retour));
   conteneur.append(racine);
   const majBouton = (t) => { remplir(btn, t, ' ', h('kbd', {}, 'Entrée')); btn.style.display = t ? '' : 'none'; };
+  const resteS = () => Math.max(0, Math.round(o.duree - (performance.now() - (debutCourse ?? performance.now())) / 1000));
   const majEntete = () => {
+    const nv = niveau();
+    if (esc) {
+      infoCadence.textContent = `Lièvre : ${sec(cadence)} par ligne · ${nv.lignes} lignes · ${nv.chiffres} chiffre${nv.chiffres > 1 ? 's' : ''}${o.fantome ? ` · fantôme : ${sec(o.fantome)}${cadence <= o.fantome ? ' (dépassé !)' : ''}` : ''}${o.accelLigne ? ' · accélère dans la colonne' : ''}`;
+      const r = resteS();
+      compteur.textContent = `colonne ${k + 1} · ${justes} juste${justes > 1 ? 's' : ''}${o.duree ? ` · encore ${Math.floor(r / 60)} min ${String(r % 60).padStart(2, '0')}` : ''}${nv.phase === 'approche' ? ' · le lièvre cherche votre allure' : ''}`;
+      return;
+    }
     infoCadence.textContent = `Lièvre : ${sec(cadence)} par ligne${o.fantome ? ` · fantôme : ${sec(o.fantome)}${cadence <= o.fantome ? ' (dépassé !)' : ''}` : ''}${o.accelLigne ? ' · accélère dans la colonne' : ''}`;
     const reste = erreursMax - erreurs;
     compteur.textContent = o.fixe ? 'cadence imposée, une seule colonne' : `colonne ${k + 1} · ${justes} juste${justes > 1 ? 's' : ''} · ${reste > 1 ? `${reste} erreurs permises` : 'plus qu\'une erreur permise'}`;
@@ -95,11 +116,13 @@ export function creerLievre(conteneur, o) {
 
   function colonne() {
     const g = o.contraintes.geste;
+    const { lignes: nL, chiffres: nC } = niveau();
     col = null;
     // Un geste : colonnes par rôles (le geste 2 fois, un piège, des directs…), variées sur la série.
-    if (g) for (let e = 0; e < 5 && !col; e++) { try { col = genererColonneGeste({ ...g, chiffres: o.chiffres, lignes: o.lignes, appris: motifsAppris(progression()) }, memoireGeste); } catch (err) { if (!(err instanceof ErreurGeneration)) throw err; } }
-    if (!col && o.chiffresMax > o.chiffres) col = genererMitori({ lignes: o.lignes, min: o.chiffres, max: o.chiffresMax, soustractions: true, moins: Math.max(1, Math.floor(o.lignes / 3)) });
-    col ??= genererColonneVariee({ chiffres: o.chiffres, lignes: o.lignes, autorises: o.contraintes.autorises, cibles: o.contraintes.cibles, poids: poidsAdaptatifs(o.contraintes.cibles) }, memoire);
+    // 0.60 : lignes de remplissage prises dans les gestes appris (plus de « +10 », « +20 » secs).
+    if (g) for (let e = 0; e < 5 && !col; e++) { try { col = genererColonneGeste({ ...g, chiffres: nC, lignes: nL, appris: motifsAppris(progression()), acquis: true }, memoireGeste); } catch (err) { if (!(err instanceof ErreurGeneration)) throw err; } }
+    if (!col && o.chiffresMax > o.chiffres) col = genererMitori({ lignes: nL, min: o.chiffres, max: o.chiffresMax, soustractions: true, moins: Math.max(1, Math.floor(nL / 3)) });
+    col ??= genererColonneVariee({ chiffres: nC, lignes: nL, autorises: o.contraintes.autorises, cibles: o.contraintes.cibles, poids: poidsAdaptatifs(o.contraintes.cibles) }, memoire);
     const lignes = col.lignes.map((l, i) => h('tr', { class: 'avenir' },
       h('td', { class: 'signe' }, i === 0 ? '' : l.op === '+' ? '+' : '−'),
       h('td', { class: 'nombre' }, formaterNombre(l.n))));
@@ -110,6 +133,7 @@ export function creerLievre(conteneur, o) {
   /** Fait défiler le surligneur : ligne i en cours, i+1 visible, le reste caché. */
   function lancerColonne() {
     phase = 'defile';
+    debutCourse ??= performance.now();
     racine.dataset.enCours = '1';
     majEntete();
     majBouton('');
@@ -153,7 +177,8 @@ export function creerLievre(conteneur, o) {
     await noterReponse(juste);
     // Carte de maîtrise : une colonne juste crédite ses gestes, au temps de la cadence imposée
     // (on l'a tenue, donc au moins aussi vite) ; une erreur n'accuse qu'un geste prouvé.
-    const t = cadence / o.chiffres;
+    const nv = niveau();
+    const t = cadence / nv.chiffres;
     if (o.sansNotation || !col.motifs) { /* surcharge, ou longueurs mêlées sans suivi des gestes */ } else if (juste) await noterGestes(col.motifs, [], t, { format: formatProbleme(col) });
     else await noterGestes([], localiserErreur(col, rep)?.motifs ?? [], t, { format: formatProbleme(col), colonne: col.motifs });
     k += 1;
@@ -163,21 +188,44 @@ export function creerLievre(conteneur, o) {
       justes += 1;
       serie += 1;
       meilleure = meilleure === null ? cadence : Math.min(meilleure, cadence);
-      const accelere = !o.fixe && serie % (o.serie ?? 3) === 0;
-      if (accelere) cadence = borne(cadence * (o.pas != null ? 1 - o.pas : ACCELERATION));
+      const f = `${nv.chiffres}-${nv.lignes}`;
+      parFormat[f] = Math.min(parFormat[f] ?? Infinity, cadence);
+      let texte = '';
+      if (esc) {
+        const marche = esc.juste();
+        const n = esc.etat;
+        cadence = n.cadence;
+        texte = marche === 'vitesse' ? ` Le lièvre accélère : ${sec(cadence)} par ligne.` : marche === 'longueur' ? ` La colonne s'allonge : ${n.lignes} lignes.`
+          : marche === 'chiffres' ? ` Les nombres grandissent : ${n.chiffres} chiffres, ${n.lignes} lignes, ${sec(cadence)} par ligne.` : ' Encore une juste, et le lièvre monte d\'une marche.';
+      } else {
+        const accelere = !o.fixe && serie % (o.serie ?? 3) === 0;
+        if (accelere) cadence = borne(cadence * (o.pas != null ? 1 - o.pas : ACCELERATION));
+        texte = accelere ? ` Le lièvre accélère : ${sec(cadence)} par ligne.` : '';
+      }
       retour.className = 'retour ok';
-      remplir(retour, h('span', { class: 'grand-signe' }, '✓'), ` Juste : ${formaterNombre(col.resultat)}.`, accelere ? ` Le lièvre accélère : ${sec(cadence)} par ligne.` : '');
+      remplir(retour, h('span', { class: 'grand-signe' }, '✓'), ` Juste : ${formaterNombre(col.resultat)}.`, texte);
     } else {
       serie = 0;
       erreurs += 1;
-      if (!o.fixe) cadence = borne(cadence / (o.pas != null ? 1 - 4 * o.pas : RALENTISSEMENT));
+      let texte = '';
+      if (esc) {
+        const { annule, finApproche } = esc.erreur();
+        const n = esc.etat;
+        cadence = n.cadence;
+        texte = finApproche ? ` Votre allure de travail est trouvée : ${sec(cadence)} par ligne. Maintenant, le lièvre monte d'une marche toutes les 2 colonnes justes.`
+          : ` ${annule === 'longueur' ? `On revient à ${n.lignes} lignes, même vitesse.` : annule === 'chiffres' ? `On revient à ${n.chiffres} chiffre${n.chiffres > 1 ? 's' : ''}.` : `Le lièvre ralentit : ${sec(cadence)} par ligne.`}`;
+      } else if (!o.fixe) {
+        cadence = borne(cadence / (o.pas != null ? 1 - 4 * o.pas : RALENTISSEMENT));
+        texte = ` Le lièvre ralentit : ${sec(cadence)} par ligne.`;
+      }
       retour.className = 'retour erreur';
-      remplir(retour, h('span', { class: 'grand-signe' }, '✗'), ` Le résultat était ${formaterNombre(col.resultat)}.${o.fixe ? '' : ` Le lièvre ralentit : ${sec(cadence)} par ligne.`}`,
-        erreurs < erreursMax ? ` Encore ${erreursMax - erreurs} erreur${erreursMax - erreurs > 1 ? 's' : ''} permise${erreursMax - erreurs > 1 ? 's' : ''} : on continue.` : '');
+      remplir(retour, h('span', { class: 'grand-signe' }, '✗'), ` Le résultat était ${formaterNombre(col.resultat)}.${texte}`,
+        erreurs < erreursMax && Number.isFinite(erreursMax) ? ` Encore ${erreursMax - erreurs} erreur${erreursMax - erreurs > 1 ? 's' : ''} permise${erreursMax - erreurs > 1 ? 's' : ''} : on continue.` : '');
     }
-    o.surCadence?.(cadence);
+    o.surCadence?.(cadence, niveau());
     if (erreurs >= erreursMax) { finir('erreurs'); return; }
     if (k >= colonnesMax) { finir('fin'); return; }
+    if (esc && o.duree && resteS() <= 0) { finir('temps'); return; }
     phase = 'suite';
     majEntete();
     majBouton('Colonne suivante');
@@ -192,7 +240,8 @@ export function creerLievre(conteneur, o) {
     majBouton('');
     btnArret.style.display = 'none';
     saisie.disabled = true;
-    o.surFin?.({ justes, total: k, erreurs, arret, cadenceDepart: borne(o.cadence), meilleureCadence: meilleure, cadenceFin: cadence });
+    o.surFin?.({ justes, total: k, erreurs, arret, cadenceDepart: borne(o.cadence), meilleureCadence: meilleure, cadenceFin: cadence,
+      niveauFin: niveau(), parFormat, dureeMs: debutCourse ? performance.now() - debutCourse : 0 });
   }
 
   majEntete();
