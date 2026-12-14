@@ -117,7 +117,7 @@ export default {
             h('button', { class: 'btn principal', onclick: () => lancerMarathon() }, 'Partir'))),
         voir === 'marathon' ? null : h('div', { class: 'carte' },
           h('h2', { style: 'margin-top:0' }, 'Le lièvre (rythme imposé)'),
-          h('p', {}, `La ligne en cours est surlignée, la suivante est déjà visible : lisez-la pendant que vos doigts posent la ligne en cours. Le surligneur descend tout seul et la ligne passée disparaît. Départ prudent, puis 10 % plus vite à chaque colonne juste jusqu'à la première erreur : votre allure de travail est trouvée. Ensuite, 2 colonnes justes d'affilée font monter d'une marche, en alternance : plus vite (−7 %), puis une ligne de plus ; à 10 lignes, les nombres prennent un chiffre. Une erreur annule seulement la dernière marche. La course dure ${Math.floor(SECONDES_RYTHME / 60)} min${SECONDES_RYTHME % 60 ? ` ${SECONDES_RYTHME % 60}` : ''} ; votre niveau est gardé pour chaque réglage.`),
+          h('p', {}, `La ligne en cours est surlignée, la suivante est déjà visible : lisez-la pendant que vos doigts posent la ligne en cours. Le surligneur descend tout seul et la ligne passée disparaît. Départ prudent, puis 10 % plus vite à chaque colonne juste jusqu'à la première erreur : votre allure de travail est trouvée. Ensuite, 2 colonnes justes d'affilée font monter d'une marche, en alternance : plus vite (−7 %), puis une ligne de plus ; à 10 lignes, les nombres prennent un chiffre. Une erreur annule seulement la dernière marche. La course s'arrête à la 3e erreur (celle qui trouve votre allure ne compte pas), ou quand vous le décidez ; dans la séance du jour, elle dure ${Math.floor(SECONDES_RYTHME / 60)} min${SECONDES_RYTHME % 60 ? ` ${SECONDES_RYTHME % 60}` : ''}. Votre niveau est gardé pour chaque réglage.`),
           h('div', { class: 'reglages' },
             select(l, 'cible', optionsCibles()),
             select(l, 'chiffres', CHIFFRES_RYTHME, Number),
@@ -225,7 +225,7 @@ export default {
         lignes: reprise?.lignes ?? r.lignes,
         cadence,
         metronome: r.metronome,
-        ...(escalier ? { escalier: true, duree: SECONDES_RYTHME, chiffresPlafond: r.chiffresMax ? r.chiffres : Math.max(r.chiffres, Math.min(CHIFFRES_GESTE_MAX, r.chiffres + 2)) } : {}),
+        ...(escalier ? { escalier: true, ...(r.chrono ? { duree: SECONDES_RYTHME } : {}), chiffresPlafond: r.chiffresMax ? r.chiffres : Math.max(r.chiffres, Math.min(CHIFFRES_GESTE_MAX, r.chiffres + 2)) } : {}),
         ...(surcharge ? { fixe: true, sansNotation: true, colonnes: 1, erreursMax: 99 } : {}),
         ...(format ? { pas: 0.03, serie: 1, colonnes: format.colonnes ?? 6 } : {}),
         ...(!format && !surcharge && impose?.lievre ? { chiffresMax: r.chiffresMax,
@@ -264,7 +264,7 @@ export default {
       impose = { marathon: { ...DEFAUTS.marathon, ...choisis({ objectif: params.lignes, chiffres: params.chiffres, chiffresMax: params.chiffresMax, tranche: params.tranche, zeros: params.zeros, variante: params.variante }) } };
       lancerMarathon(params.cibles ?? null);
     } else if (params.jeu === 'lievre') {
-      impose = { lievre: { ...DEFAUTS.lievre, cadence: 'auto', ...choisis({ chiffres: params.chiffres, chiffresMax: params.chiffresMax, lignes: params.lignes, colonnes: params.colonnes, variante: params.variante }) } };
+      impose = { lievre: { ...DEFAUTS.lievre, cadence: 'auto', ...choisis({ chiffres: params.chiffres, chiffresMax: params.chiffresMax, lignes: params.lignes, colonnes: params.colonnes, variante: params.variante, chrono: params.chrono }) } };
       lancerLievre(params.cibles ?? null, !!params.accelere, params.surcharge ? { cadence: params.surcharge } : null, params.format ?? null);
     } else accueil();
     return () => courant?.detruire();

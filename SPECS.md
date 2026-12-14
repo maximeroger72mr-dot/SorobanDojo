@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.60.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.60.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.60 : 393 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.60.1 : 394 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,14 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.60.1 : lièvre libre sans chrono
+
+- Le lièvre de la séance garde sa course de 3 min 30 (paramètre `chrono`, posé par `core/blocs.js`).
+- Le lièvre libre (écran Lièvre, « Lièvre sur ce geste », remèdes de plateau) n'est plus coupé au
+  temps : la course s'arrête à la 3e erreur, ou quand l'élève le décide. L'erreur qui termine
+  l'approche ne compte pas (elle sert à trouver l'allure). 3 et non 2 : l'escalier se stabilise vers
+  70 % de colonnes justes, 2 erreurs couperaient la course après quelques colonnes.
 
 ## Version 0.60.0 : le lièvre en escalier (plus vite, plus long, plus de chiffres)
 

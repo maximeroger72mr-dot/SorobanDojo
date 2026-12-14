@@ -97,3 +97,13 @@ test('lièvre sur un geste à 1 chiffre : des gestes appris à la place des lign
     else assert.ok(creuses / lignes >= 0.4, `sans acquis : ${creuses} / ${lignes}`);
   }
 });
+
+test('0.60.1 : la séance lance le lièvre chronométré, le lièvre libre ne l\'est pas', async () => {
+  const fs = await import('node:fs');
+  const blocs = fs.readFileSync(new URL('../src/core/blocs.js', import.meta.url), 'utf8');
+  assert.match(blocs, /accelere: true, chrono: true/);
+  const rythme = fs.readFileSync(new URL('../src/modules/rythme.js', import.meta.url), 'utf8');
+  assert.match(rythme, /r\.chrono \? \{ duree: SECONDES_RYTHME \}/);
+  const lievre = fs.readFileSync(new URL('../src/ui/lievre.js', import.meta.url), 'utf8');
+  assert.match(lievre, /o\.duree \? Infinity : o\.erreursMax \?\? 3/);
+});

@@ -18,8 +18,9 @@
  *
  * 0.60 : `escalier` (lièvre libre et de la séance, voir core/lievreEscalier.js) : approche à −10 %
  * par colonne juste jusqu'à la 1re erreur, puis vitesse et longueur en alternance (2 justes, une
- * marche ; une erreur annule la dernière), puis les nombres. La course dure `duree` secondes ;
- * les erreurs ne l'arrêtent plus.
+ * marche ; une erreur annule la dernière), puis les nombres. Avec `duree` (séance), la course dure
+ * ce temps et les erreurs ne l'arrêtent pas ; sans (lièvre libre, 0.60.1), elle s'arrête à la 3e
+ * erreur, celle qui termine l'approche non comptée.
  */
 
 import { genererMitori } from '../core/epreuves.js';
@@ -78,7 +79,9 @@ export function creerLievre(conteneur, o) {
   let k = 0;
   let justes = 0;
   let erreurs = 0;
-  const erreursMax = esc ? Infinity : o.erreursMax ?? 2;
+  // 0.60.1 : escalier chronométré (séance) : les erreurs n'arrêtent pas la course ; en libre, elle
+  // s'arrête à la 3e erreur (celle qui termine l'approche ne compte pas : elle trouve l'allure).
+  const erreursMax = esc ? (o.duree ? Infinity : o.erreursMax ?? 3) : o.erreursMax ?? 2;
   const colonnesMax = o.colonnes ?? Infinity;
   let col = null;
   let phase = 'pret';
@@ -106,7 +109,7 @@ export function creerLievre(conteneur, o) {
     if (esc) {
       infoCadence.textContent = `Lièvre : ${sec(cadence)} par ligne · ${nv.lignes} lignes · ${nv.chiffres} chiffre${nv.chiffres > 1 ? 's' : ''}${o.fantome ? ` · fantôme : ${sec(o.fantome)}${cadence <= o.fantome ? ' (dépassé !)' : ''}` : ''}${o.accelLigne ? ' · accélère dans la colonne' : ''}`;
       const r = resteS();
-      compteur.textContent = `colonne ${k + 1} · ${justes} juste${justes > 1 ? 's' : ''}${o.duree ? ` · encore ${Math.floor(r / 60)} min ${String(r % 60).padStart(2, '0')}` : ''}${nv.phase === 'approche' ? ' · le lièvre cherche votre allure' : ''}`;
+      compteur.textContent = `colonne ${k + 1} · ${justes} juste${justes > 1 ? 's' : ''}${o.duree ? ` · encore ${Math.floor(r / 60)} min ${String(r % 60).padStart(2, '0')}` : ` · ${erreursMax - erreurs > 1 ? `${erreursMax - erreurs} erreurs permises` : 'plus qu\'une erreur permise'}`}${nv.phase === 'approche' ? ' · le lièvre cherche votre allure' : ''}`;
       return;
     }
     infoCadence.textContent = `Lièvre : ${sec(cadence)} par ligne${o.fantome ? ` · fantôme : ${sec(o.fantome)}${cadence <= o.fantome ? ' (dépassé !)' : ''}` : ''}${o.accelLigne ? ' · accélère dans la colonne' : ''}`;
@@ -210,9 +213,10 @@ export function creerLievre(conteneur, o) {
       let texte = '';
       if (esc) {
         const { annule, finApproche } = esc.erreur();
+        if (finApproche && Number.isFinite(erreursMax)) erreurs -= 1;
         const n = esc.etat;
         cadence = n.cadence;
-        texte = finApproche ? ` Votre allure de travail est trouvée : ${sec(cadence)} par ligne. Maintenant, le lièvre monte d'une marche toutes les 2 colonnes justes.`
+        texte = finApproche ? ` Votre allure de travail est trouvée : ${sec(cadence)} par ligne. Maintenant, le lièvre monte d'une marche toutes les 2 colonnes justes${Number.isFinite(erreursMax) ? ' (cette erreur-là ne compte pas)' : ''}.`
           : ` ${annule === 'longueur' ? `On revient à ${n.lignes} lignes, même vitesse.` : annule === 'chiffres' ? `On revient à ${n.chiffres} chiffre${n.chiffres > 1 ? 's' : ''}.` : `Le lièvre ralentit : ${sec(cadence)} par ligne.`}`;
       } else if (!o.fixe) {
         cadence = borne(cadence / (o.pas != null ? 1 - 4 * o.pas : RALENTISSEMENT));
