@@ -137,7 +137,7 @@ const cliquerTexte = (w, sel, texte) => w.evaluate(([s, t]) => { const b = [...d
     ['rythme', { voir: 'marathon' }, 'Marathon'], ['rythme', { voir: 'lievre' }, 'Lièvre'],
     ['rythme', { jeu: 'marathon', cibles: ['+3:petit'], lignes: 40, auto: true }, 'Marathon'],
     ['rythme', { jeu: 'lievre', cibles: ['+3:petit'], chiffres: 1, auto: true }, 'Lièvre'],
-    ['examen', {}, 'Passage de kyū'], ['erreurs', {}, 'À revoir'], ['bilan', {}, 'Bilan imprimable'],
+    ['examen', {}, 'Passage de kyū'], ['circuit', {}, 'Circuit'], ['erreurs', {}, 'À revoir'], ['bilan', {}, 'Bilan imprimable'],
     ['lecons', { piste: 'anzan' }, 'Leçons guidées'], ['planches', { cible: '+3:petit', auto: true, colonnes: 5, chiffres: 1 }, 'Planches'],
     ['drills', { tables: 'lents', auto: true }, 'Tables (九九)'], ['drills', { tables: [7, 8, 9] }, 'Tables (九九)'], ['drills', { quotient: true }, 'Tables (九九)'],
     ['drills', { section: 'tables' }, 'Tables (九九)'], ['drills', { section: 'gestes' }, 'Drills de gestes'], ['drills', { tables: '81' }, 'Tables (九九)'],

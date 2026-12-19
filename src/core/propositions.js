@@ -21,6 +21,7 @@ import { gestesLents, chiffresAppris, lignesAcquises, formatExamen, anzanAdapte,
 import { catalogueDrills, tempsClassement, CLASSEMENT } from './drills.js';
 import { examenDeLaSemaine, formatBlanc, minutesBlanc, MINUTES_BLANC_SPRINT, sixiemeKyuPasse } from './examen.js';
 import { semaineISO } from './hasard.js';
+import { CIRCUIT, formatCircuit, cleCircuit } from './circuit.js';
 import { produitsARetravailler } from './tables.js';
 
 const jourNum = (date) => Math.floor(new Date(`${date}T12:00`).getTime() / 86400000);
@@ -216,6 +217,22 @@ export function feuilleSemaine(d, date) {
     aller: ['defis', { semaine: true }] };
 }
 
+/**
+ * 0.61 : le circuit (planches, lièvre et marathon mêlés), en complément seulement, un jour sur
+ * trois, jamais deux jours de suite (pour ne pas le proposer TOUJOURS). Toujours ouvert dans « Se mesurer ».
+ */
+export function circuitPropose(d, date) {
+  const f = formatCircuit(d);
+  if (!f || !estValide(d, 'p1-4')) return null;
+  if (jourNum(date) % 3 !== 0) return null;
+  const hier = new Date(new Date(`${date}T12:00`).getTime() - 86400000).toISOString().slice(0, 10);
+  if (d.sessions.some((s) => s.module === 'circuit' && (s.date === date || s.date === hier))) return null;
+  const r = d.records[cleCircuit(f)];
+  return { type: 'defi', titre: 'Circuit', but: 'Se mesurer', minutes: CIRCUIT.minutes,
+    detail: `planches, lièvre et marathon mêlés, le plus de points possible en ${CIRCUIT.minutes} minutes${r ? ` (record : ${r.points} points)` : ''}`,
+    aller: ['circuit', {}] };
+}
+
 export function jeuPropose(d, date) {
   // 0.40.4 : à partir du 6e kyū, plus de jeu proposé (le cœur de séance reste sur les feuilles,
   // les marches et l'anzan) ; les jeux restent accessibles depuis le menu.
@@ -279,7 +296,7 @@ function tablesProposees(d, date) {
  * @param {number} minutesRestantes  temps restant avant l'objectif du jour (0 : séance finie)
  */
 export function propositions(d, date, difficiles = [], minutesRestantes = 0, exclure = []) {
-  const liste = [...prochainesPlanches(d, date, difficiles, 1, exclure), anzanPropose(d, date), feuilleSemaine(d, date), jeuPropose(d, date)].filter(Boolean);
+  const liste = [...prochainesPlanches(d, date, difficiles, 1, exclure), anzanPropose(d, date), feuilleSemaine(d, date), circuitPropose(d, date), jeuPropose(d, date)].filter(Boolean);
   let total = liste.reduce((t, x) => t + x.minutes, 0);
   if (minutesRestantes > total) {
     const autres = prochainesPlanches(d, date, difficiles, 3, exclure);

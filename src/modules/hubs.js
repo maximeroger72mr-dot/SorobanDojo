@@ -8,6 +8,7 @@
  * Pour ajouter une activité : ajouter une carte dans CARTES (l'écran doit être déclaré dans app.js).
  */
 
+import { CIRCUIT, formatCircuit, cleCircuit } from '../core/circuit.js';
 import { progression, aujourdhui, revisionsDues } from '../core/progression.js';
 import { grade, drillEchauffement } from '../core/parcours.js';
 import { examenDeLaSemaine, resultatSemaine } from '../core/examen.js';
@@ -70,6 +71,8 @@ export const CARTES = {
         if (g.pret) return { texte: `Prêt pour le ${g.prochain.nom}`, aFaire: true };
         return ex ? { texte: r ? `${ex.nom} : ${r.points} / ${r.total} cette semaine${r.reussi ? ' ✓' : ''}` : `${ex.nom} : quand vous voulez` } : null;
       } },
+    { ecran: 'circuit', titre: 'Circuit', description: `Planches, lièvre et marathon mêlés : le plus de points possible en ${CIRCUIT.minutes} minutes, au format de votre niveau, et de plus en plus long tant que vous tenez.`,
+      info: () => { const d = progression(); const f = formatCircuit(d); const r = f ? d.records[cleCircuit(f)] : null; return f ? { texte: r ? `Record : ${r.points} points` : 'Pas encore de record' } : null; } },
     { ecran: 'marches', titre: 'Marches d\'allure', description: 'De la vitesse des leçons à l\'allure d\'examen : 5 jalons par grade, une feuille courte au format, et la projection de votre score.',
       info: () => { const e = etatMarches(progression()); return e?.utiles ? { texte: e.courante ? `${e.grade.nom} : marche ${e.courante.n} sur ${NB_MARCHES}` : `${e.grade.nom} : allure tenue`, aFaire: e.active && !!e.courante } : null; } },
     { ecran: 'defis', prerequis: 'defis', titre: 'Défis chrono', description: 'Défi de la semaine en 3 étoiles, défis libres contre votre fantôme, arcade, l\'escalier.',

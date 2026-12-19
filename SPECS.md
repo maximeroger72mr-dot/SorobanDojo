@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.60.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.61.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.60.1 : 394 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.61 : 398 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,28 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.61.0 : le circuit (planches, lièvre et marathon mêlés)
+
+Nouvel écran « Circuit » (Se mesurer ; `core/circuit.js`, `modules/circuit.js`) : le plus de points
+possible en 7 minutes, en pratique mélangée (entrelacée : changer de mode à chaque exercice, comme
+dans un sujet d'examen ; Rohrer et Taylor, 2007).
+
+- Format : celui de l'examen du niveau de l'élève (`examenDeLaSemaine`), nombres plafonnés à
+  2 chiffres (format du 10e kyū) et aux chiffres des leçons validées ; gestes des leçons validées
+  seulement.
+- Ordre tournant : planche (une colonne, à son rythme), lièvre (2 colonnes au surligneur, cadence
+  fixe), planche, marathon (2 sous-totaux sans remise à zéro, sans joker).
+- Barème au temps prévu : une colonne ou un sous-total juste vaut lignes × chiffres ; fixe (scores
+  comparables d'une semaine à l'autre) ; une erreur, 0 point ; pas de bouton « passer » ; à la fin
+  du temps, l'exercice en cours ne compte pas.
+- Escalier : départ une ligne sous le format, 2 justes d'affilée, une ligne de plus (jusqu'à 10)
+  et le lièvre 3 % plus vite ; une erreur, une marche en dessous.
+- Record par format (`circuit-2-5`) ; carte dans « Se mesurer » avec le record.
+- Séance : proposé en complément seulement (`circuitPropose`), un jour sur trois, jamais deux jours
+  de suite, jamais dans la séance principale.
+- Lièvre : `surColonne` (résultat de chaque colonne) et compteur « colonne k sur n » en cadence imposée.
+- Tests : `tests/v061.test.js`.
 
 ## Version 0.60.1 : lièvre libre sans chrono
 

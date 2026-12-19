@@ -60,6 +60,7 @@ const sec = (x) => `${x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maxi
  * @param {boolean} [o.sansNotation] ne rien inscrire sur la carte de maîtrise (cadence volontairement trop haute)
  * @param {boolean} [o.metronome]
  * @param {(cadence:number, niveau?:{cadence:number, lignes:number, chiffres:number}) => any} [o.surCadence]  après chaque colonne : la cadence (et le niveau) à retenir
+ * @param {(juste:boolean) => any} [o.surColonne]  0.61 : après chaque colonne corrigée (circuit)
  * @param {boolean} [o.escalier]     0.60 : approche puis escalier vitesse / longueur / nombres
  * @param {number} [o.duree]         escalier : durée de la course (secondes)
  * @param {number} [o.chiffresPlafond] escalier : les nombres grandissent jusque-là (o.chiffres : jamais)
@@ -114,7 +115,7 @@ export function creerLievre(conteneur, o) {
     }
     infoCadence.textContent = `Lièvre : ${sec(cadence)} par ligne${o.fantome ? ` · fantôme : ${sec(o.fantome)}${cadence <= o.fantome ? ' (dépassé !)' : ''}` : ''}${o.accelLigne ? ' · accélère dans la colonne' : ''}`;
     const reste = erreursMax - erreurs;
-    compteur.textContent = o.fixe ? 'cadence imposée, une seule colonne' : `colonne ${k + 1} · ${justes} juste${justes > 1 ? 's' : ''} · ${reste > 1 ? `${reste} erreurs permises` : 'plus qu\'une erreur permise'}`;
+    compteur.textContent = o.fixe ? (colonnesMax > 1 && Number.isFinite(colonnesMax) ? `cadence imposée · colonne ${Math.min(k + 1, colonnesMax)} sur ${colonnesMax}` : 'cadence imposée, une seule colonne') : `colonne ${k + 1} · ${justes} juste${justes > 1 ? 's' : ''} · ${reste > 1 ? `${reste} erreurs permises` : 'plus qu\'une erreur permise'}`;
   };
 
   function colonne() {
@@ -185,6 +186,7 @@ export function creerLievre(conteneur, o) {
     if (o.sansNotation || !col.motifs) { /* surcharge, ou longueurs mêlées sans suivi des gestes */ } else if (juste) await noterGestes(col.motifs, [], t, { format: formatProbleme(col) });
     else await noterGestes([], localiserErreur(col, rep)?.motifs ?? [], t, { format: formatProbleme(col), colonne: col.motifs });
     k += 1;
+    o.surColonne?.(juste);
     saisie.disabled = true;
     zone.querySelectorAll('tr').forEach((tr) => { tr.className = ''; });
     if (juste) {
