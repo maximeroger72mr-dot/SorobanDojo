@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.61.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.61.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.61 : 398 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.61.1 : 402 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,29 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.61.1 : plus de « +86 −87 », lièvre à 2 chiffres réglé à 2 chiffres
+
+- **Quasi-annulations** (`quasiAnnulation`, `core/generateur.js`) : deux lignes de suite de sens
+  contraires, de même longueur (2 chiffres et plus), qui diffèrent d'au plus une dizaine (une
+  centaine à 3 chiffres) : « +86 −87 », « 89 −84 ». Le soroban revient presque où il était, la paire
+  ne fait rien calculer. Écartées dès le choix des lignes (`genererTerme` : en dernier recours
+  seulement ; `colonneGeste` : jamais), vérifiées par `colonneValide` (niveau strict), et refusées
+  dans les sujets d'épreuve (`genererMitori`). Mesuré avant : 49 % des colonnes de planche à
+  2 chiffres sur 5 lignes en contenaient une, 73 % sur 8 lignes, 57 % des colonnes « un geste » à
+  2 chiffres, 79 % des colonnes de « +1 à +4 et −1 à −4, 2 chiffres » ; après : 0 %, sans
+  ralentir la génération. À 1 chiffre, rien ne change (« +3 −4 » reste un vrai calcul).
+- **Lièvre à 2 chiffres** : il ne se règle plus sur la vitesse à 1 chiffre.
+  `cadenceAuFormat(d, chiffres)` : médiane des 5 dernières feuilles d'au moins 5 lignes à ce nombre
+  de chiffres (lecture et écriture retirées) × chiffres.
+  - Circuit : départ à la cadence gardée du circuit à ce nombre de chiffres (`circuit|2`), sinon
+    à `cadenceAuFormat`, sinon départ prudent ; 5 % plus vite par colonne juste, 10 % plus lent
+    sur une erreur ; la cadence est gardée (avant : vitesse médiane des gestes, surtout à 1 chiffre,
+    et 3 % par marche).
+  - Escalier du lièvre : la marche « un chiffre de plus » prend la cadence gardée à ce nombre de
+    chiffres, sinon `cadenceAuFormat`, et seulement à défaut × 1,6 ; l'annuler rend la cadence d'avant.
+- Tests : `tests/v0611.test.js` ; allure des leçons de décimaux 4,10 → 4,11 (sujet type du 4e kyū
+  tiré sans quasi-annulation) ; objectif de jauge comparé à lui-même plutôt qu'à une valeur figée.
 
 ## Version 0.61.0 : le circuit (planches, lièvre et marathon mêlés)
 

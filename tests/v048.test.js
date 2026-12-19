@@ -59,8 +59,11 @@ test('0.48 : « Ajouter 1 à 4 » et « Retirer 1 à 4 » : le +4 est posé, auc
 
 test('0.48 : objectif de la jauge indépendant des colonnes déjà tirées', () => {
   const sp = sousPalier('p3-4');
+  // 0.61.1 : comparé à l'objectif d'avant les tirages (la valeur exacte suit le générateur).
+  const avant = objectifLecon(sp);
   for (let i = 0; i < 13; i++) genererExercice(sp);
-  assert.equal(objectifLecon(sp), 220);
+  assert.equal(objectifLecon(sp), avant);
+  assert.ok(avant >= 150 && avant <= 300, `objectif ${avant}`);
 });
 
 test('0.48 : erreurs probables (colonne fausse sans erreur localisable) : le geste le plus dur est suspect', async () => {

@@ -13,7 +13,10 @@
  *    une colonne de lièvre, une tranche de marathon : de même. Fixe, il ne dépend pas de la vitesse
  *    du jour : les scores restent comparables. Une erreur : 0 point pour cet exercice.
  *  - Escalier : départ une marche sous le format, 2 justes d'affilée font monter d'une marche
- *    (une ligne de plus, jusqu'à 10 ; le lièvre 3 % plus vite), une erreur fait redescendre.
+ *    (une ligne de plus, jusqu'à 10), une erreur fait redescendre.
+ *  - Lièvre (0.61.1) : départ à la cadence gardée du circuit à ce nombre de chiffres, sinon à la
+ *    vitesse MESURÉE sur les feuilles à ce nombre de chiffres (jamais celle à 1 chiffre) ; 5 % plus
+ *    vite après chaque colonne juste, 10 % plus lent après une erreur ; la cadence est gardée.
  * Fonctions pures.
  */
 
@@ -28,7 +31,8 @@ export const CIRCUIT = {
   chiffresMax: 2, // format du 10e kyū : des nombres de 2 chiffres au plus
   colonnesLievre: 2,
   tranchesMarathon: 2,
-  lievreParMarche: 0.97,
+  lievreJuste: 0.95,
+  lievreErreur: 1.1,
 };
 
 /** Format de base (chiffres, lignes) d'après le niveau de l'élève ; null avant le premier examen. */
@@ -55,11 +59,12 @@ export const pointsColonne = (lignes, chiffres) => lignes * chiffres;
 export function creerCircuit(format, { cadence }) {
   const paliers = paliersCircuit(format);
   let marche = 0;
+  let cadenceLievre = cadence;
   let marcheMax = 0;
   let serie = 0;
   let k = 0;
   const st = { points: 0, justes: 0, total: 0, parType: {} };
-  const niveau = () => ({ marche, lignes: paliers[marche], chiffres: format.chiffres, cadence: Math.round(cadence * CIRCUIT.lievreParMarche ** marche * 100) / 100 });
+  const niveau = () => ({ marche, lignes: paliers[marche], chiffres: format.chiffres, cadence: Math.round(cadenceLievre * 100) / 100 });
   return {
     get niveau() { return niveau(); },
     get paliers() { return paliers; },
@@ -75,6 +80,7 @@ export function creerCircuit(format, { cadence }) {
      */
     resultat(type, juste, lignes, chiffres) {
       const t = (st.parType[type] ??= { justes: 0, total: 0, points: 0 });
+      if (type === 'lievre') cadenceLievre = Math.min(6, Math.max(0.5, cadenceLievre * (juste ? CIRCUIT.lievreJuste : CIRCUIT.lievreErreur)));
       st.total += 1;
       t.total += 1;
       if (juste) {
@@ -100,3 +106,5 @@ export function creerCircuit(format, { cadence }) {
 
 /** Clé du record : un record par format (chiffres et lignes de base). */
 export const cleCircuit = (format) => `circuit-${format.chiffres}-${format.lignes}`;
+/** Clé de la cadence du lièvre du circuit (mémoire du lièvre), par nombre de chiffres. */
+export const cleLievreCircuit = (chiffres) => `circuit|${chiffres}`;

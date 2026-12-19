@@ -357,6 +357,7 @@ export function genererTerme(valeur, { chiffres, autorises = null, cibles = null
   let meilleur = null;
   let secours = null; // au-dessus du plafond : gardé seulement si rien d'autre n'est possible
   let identique = null; // chiffres identiques (0.40.11) : idem, avant le dépassement du plafond
+  let quasi = null; // 0.61.1 : quasi-annulation avec la ligne d'avant : en dernier recours
   let valides = 0;
   const candidatesSens = viser && cibles?.length ? cibles.filter((c) => ops.includes(analyserMotif(c).op)) : [];
   for (let essai = 0; essai < 2500 && valides < 15; essai++) {
@@ -416,6 +417,8 @@ export function genererTerme(valeur, { chiffres, autorises = null, cibles = null
     if (plafond && a.resultat >= plafond) { secours ??= { op, n, resultat: a.resultat, motifs: a.motifs, score: 0 }; continue; }
     // 0.40.11 : chiffres tous identiques (44, 99, 333) : gardé seulement si rien d'autre n'est possible.
     if (chiffresIdentiques(n)) { identique ??= { op, n, resultat: a.resultat, motifs: a.motifs, score: 0 }; continue; }
+    // 0.61.1 : quasi-annulation avec la ligne d'avant (« +86 −87 ») : gardée seulement en dernier recours.
+    if (precedents.length && quasiAnnulation([precedents.at(-1), { op, n }])) { quasi ??= { op, n, resultat: a.resultat, motifs: a.motifs, score: 0 }; continue; }
     valides += 1;
     // Score : d'abord les répétitions de la cible TIRÉE (c'est elle qui équilibre les fréquences),
     // un peu les autres cibles, puis les tiges où la cible tirée sera possible à la ligne suivante.
@@ -429,6 +432,7 @@ export function genererTerme(valeur, { chiffres, autorises = null, cibles = null
     if (!meilleur || score > meilleur.score) meilleur = { op, n, resultat: a.resultat, motifs: a.motifs, score };
   }
   if (!meilleur && identique) return identique;
+  if (!meilleur && quasi) return quasi;
   if (!meilleur && secours) return secours;
   if (!meilleur) throw new ErreurGeneration('Impossible de générer une ligne');
   return meilleur;
@@ -513,12 +517,29 @@ export function genererColonne(params) {
  *     compris (0.40.11 ; avant : à 3 chiffres seulement).
  * strict = false : seulement les règles 1 et 2.
  */
+/** 0.61.1 : deux lignes de suite qui s'annulent presque (« +86 −87 »), à 2 chiffres et plus. */
+export function quasiAnnulation(lignes) {
+  for (let i = 1; i < lignes.length; i++) {
+    const a = lignes[i - 1];
+    const b = lignes[i];
+    const la = String(a.n).length;
+    if (a.op === b.op || la < 2 || la !== String(b.n).length) continue;
+    if (Math.abs(a.n - b.n) <= 10 ** (la - 1)) return true;
+  }
+  return false;
+}
+
 export function colonneValide(col, cibles = [], strict = true) {
   const L = col.lignes.slice(1).map((l) => `${l.op}${l.n}`);
   const N = col.lignes.slice(1).map((l) => l.n);
   for (let i = 1; i < L.length; i++) if (N[i] === N[i - 1]) return false;
   for (let i = 3; i < L.length; i++) if (L[i] === L[i - 2] && L[i - 1] === L[i - 3]) return false;
   if (!strict) return true;
+  // 0.61.1 : pas de quasi-annulation (« +86 −87 », « 89 −84 ») : deux lignes de suite de sens
+  // contraires, de même longueur (2 chiffres et plus), qui diffèrent d'au plus une dizaine (une
+  // centaine à 3 chiffres…) : le soroban revient presque où il était, la paire ne travaille rien.
+  // Évitée dès le choix des lignes (genererTerme, colonneGeste) ; vérifiée ici en dernier.
+  if (quasiAnnulation(col.lignes)) return false;
   const total = col.lignes.length;
   if (total >= 5 && new Set(L).size < 3) return false;
   const compte = {};

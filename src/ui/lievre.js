@@ -61,6 +61,7 @@ const sec = (x) => `${x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maxi
  * @param {boolean} [o.metronome]
  * @param {(cadence:number, niveau?:{cadence:number, lignes:number, chiffres:number}) => any} [o.surCadence]  après chaque colonne : la cadence (et le niveau) à retenir
  * @param {(juste:boolean) => any} [o.surColonne]  0.61 : après chaque colonne corrigée (circuit)
+ * @param {(chiffres:number) => (number|null)} [o.cadenceChiffres]  0.61.1 : cadence de départ à ce nombre de chiffres (escalier)
  * @param {boolean} [o.escalier]     0.60 : approche puis escalier vitesse / longueur / nombres
  * @param {number} [o.duree]         escalier : durée de la course (secondes)
  * @param {number} [o.chiffresPlafond] escalier : les nombres grandissent jusque-là (o.chiffres : jamais)
@@ -198,6 +199,8 @@ export function creerLievre(conteneur, o) {
       let texte = '';
       if (esc) {
         const marche = esc.juste();
+        // 0.61.1 : nombres plus grands : la cadence vient de la vitesse à ce nombre de chiffres, si elle est connue.
+        if (marche === 'chiffres') { const c = o.cadenceChiffres?.(esc.etat.chiffres); if (c) esc.fixerCadence(c); }
         const n = esc.etat;
         cadence = n.cadence;
         texte = marche === 'vitesse' ? ` Le lièvre accélère : ${sec(cadence)} par ligne.` : marche === 'longueur' ? ` La colonne s'allonge : ${n.lignes} lignes.`

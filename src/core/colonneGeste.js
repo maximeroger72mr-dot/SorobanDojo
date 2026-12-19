@@ -20,7 +20,7 @@
  * Les règles de qualité de colonneValide s'appliquent en plus.
  */
 
-import { analyserOperation, colonneValide, ErreurGeneration, horsDelai, DIZAINES, PART_INVERSE, chiffresIdentiques, cleDe } from './generateur.js';
+import { analyserOperation, colonneValide, ErreurGeneration, horsDelai, DIZAINES, PART_INVERSE, chiffresIdentiques, cleDe, quasiAnnulation } from './generateur.js';
 import { analyserMotif, famille } from './motifs.js';
 import { alea } from './hasard.js';
 
@@ -313,6 +313,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
         if (interdite(c)) return false;
         const v = `${c.op}${c.n}`;
         if (prec && prec.n === c.n) return false; // ni répétition, ni annulation (+2 −2)
+        if (quasiAnnulation([liste.at(-1), c])) return false; // 0.61.1 : ni quasi-annulation (+86 −87)
         if (prec2 && liste.length > 3 && `${prec2.op}${prec2.n}` === v && `${liste.at(-3).op}${liste.at(-3).n}` === `${prec.op}${prec.n}`) return false;
         if ((valeursCol[v] ?? 0) + 1 > Math.floor(lignes / 2)) return false;
         // Directs : valeurs toutes différentes. 0.40.17 : à 1 chiffre, une valeur peut revenir une fois

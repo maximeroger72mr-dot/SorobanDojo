@@ -4,10 +4,10 @@
  * des leçons validées. Proposé en complément de la séance une fois sur trois ; toujours ouvert ici.
  */
 
-import { CIRCUIT, formatCircuit, creerCircuit, cleCircuit, pointsColonne } from '../core/circuit.js';
+import { CIRCUIT, formatCircuit, creerCircuit, cleCircuit, cleLievreCircuit, pointsColonne } from '../core/circuit.js';
+import { cadenceAuFormat } from '../core/lievreEscalier.js';
 import { genererColonneVariee, creerMemoire } from '../core/generateur.js';
-import { vitesseEleve } from '../core/allure.js';
-import { enregistrerSession, proposerMeilleurScore, progression } from '../core/progression.js';
+import { enregistrerSession, proposerMeilleurScore, progression, niveauLievre, memoriserLievre } from '../core/progression.js';
 import { contraintes, motifsAppris } from './planches.js';
 import { creerSerie } from '../ui/serie.js';
 import { creerLievre, cadenceDepart } from '../ui/lievre.js';
@@ -49,7 +49,7 @@ export default {
           h('tr', {}, h('th', {}, 'Marathon'), h('td', {}, `${CIRCUIT.tranchesMarathon} sous-totaux sans remettre le soroban à zéro`))),
         h('p', {}, h('strong', {}, 'Ordre : '), 'planche, lièvre, planche, marathon, et ainsi de suite.'),
         h('p', {}, h('strong', {}, 'Points : '), `chaque colonne juste (ou sous-total juste) vaut ses chiffres à poser : lignes × chiffres (${pointsColonne(f.lignes, f.chiffres)} points pour ${f.lignes} lignes de ${pluriel(f.chiffres, 'chiffre')}). Une erreur : 0 point. Pas de bouton « passer ».`),
-        h('p', {}, h('strong', {}, 'Difficulté : '), `départ à ${c.paliers[0]} lignes ; 2 justes d'affilée, une ligne de plus (jusqu'à ${c.paliers.at(-1)}) et un lièvre un peu plus rapide ; une erreur, une marche en dessous. Les longues colonnes rapportent plus.`),
+        h('p', {}, h('strong', {}, 'Difficulté : '), `départ à ${c.paliers[0]} lignes ; 2 justes d'affilée, une ligne de plus (jusqu'à ${c.paliers.at(-1)}) ; une erreur, une marche en dessous. Les longues colonnes rapportent plus. Le lièvre part de votre vitesse mesurée à ${pluriel(f.chiffres, 'chiffre')}, accélère de 5 % à chaque colonne juste et ralentit de 10 % sur une erreur ; sa cadence est gardée d'un circuit à l'autre.`),
         h('p', { class: 'discret' }, 'Les gestes sont ceux de vos leçons validées. À la fin du temps, l\'exercice en cours ne compte pas.'),
         rec ? h('p', {}, h('strong', {}, 'Votre record : '), `${rec.points} points`, rec.date ? ` (le ${new Date(`${rec.date}T12:00`).toLocaleDateString('fr-FR')})` : '') : null,
         h('div', { class: 'ligne' }, h('button', { class: 'btn principal grand-bouton', onclick: () => lancer(f) }, 'Commencer le circuit'))));
@@ -58,9 +58,10 @@ export default {
     function lancer(f) {
       arreter();
       const d = progression();
-      const t = vitesseEleve(d).parChiffre ?? null;
-      // Lièvre : départ un peu sous la vitesse mesurée (la vitesse des feuilles compte lecture et écriture).
-      const circuit = creerCircuit(f, { cadence: cadenceDepart(t, f.chiffres, true) });
+      // 0.61.1 : lièvre à la cadence gardée du circuit, sinon à la vitesse mesurée à CE nombre de
+      // chiffres (jamais celle à 1 chiffre), sinon un départ prudent.
+      const cadence0 = niveauLievre(cleLievreCircuit(f.chiffres))?.cadence ?? cadenceAuFormat(d, f.chiffres) ?? cadenceDepart(null, f.chiffres);
+      const circuit = creerCircuit(f, { cadence: cadence0 });
       const appris = motifsAppris();
       const amis = [...appris].filter((x) => !x.endsWith(':direct'));
       const c = contraintes('appris');
@@ -124,6 +125,7 @@ export default {
         el.classList.remove('en-exercice');
         const b = circuit.bilan;
         const dureeMs = performance.now() - debut;
+        if (b.parType.lievre) await memoriserLievre(cleLievreCircuit(f.chiffres), b.niveau.cadence);
         await enregistrerSession({ module: 'circuit', mode: 'circuit', reglages: { chiffres: f.chiffres, lignes: f.lignes, points: b.points, lignesMax: b.lignesMax }, total: b.total, justes: b.justes, dureeMs });
         const ancien = progression().records[cleCircuit(f)]?.points ?? null;
         const nouveau = await proposerMeilleurScore(cleCircuit(f), b.points, { justes: b.justes, total: b.total, lignesMax: b.lignesMax });

@@ -89,7 +89,7 @@ test('règles de variété : passage par zéro, unités répétées, nombres à 
   assert.equal(colonneValide(col(['+', 25], ['+', 13], ['-', 38], ['+', 41], ['+', 17]), [], true), false, 'sous-total nul');
   assert.equal(colonneValide(col(['+', 25], ['+', 13], ['+', 43], ['-', 23], ['+', 17]), [], true), false, 'trois unités identiques');
   assert.equal(colonneValide(col(['+', 125], ['+', 333], ['+', 217], ['+', 111], ['-', 204]), [], true), false, 'deux nombres à chiffres identiques');
-  assert.equal(colonneValide(col(['+', 25], ['+', 13], ['+', 46], ['-', 21], ['+', 17]), [], true), true);
+  assert.equal(colonneValide(col(['+', 25], ['+', 13], ['+', 46], ['-', 21], ['+', 37]), [], true), true);
   // À 1 chiffre, le passage par zéro reste permis (trop peu de colonnes possibles sinon).
   assert.equal(colonneValide(col(['+', 5], ['-', 5], ['+', 3], ['+', 4], ['-', 2]), [], true), true);
 });

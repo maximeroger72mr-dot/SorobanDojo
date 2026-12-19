@@ -16,6 +16,19 @@
  * Fonctions pures, sans DOM.
  */
 
+import { mesuresAuFormat, medianeRecente } from './mesures.js';
+
+/**
+ * 0.61.1 : cadence du lièvre (secondes par ligne) pour des nombres de `chiffres` chiffres, d'après
+ * la vitesse MESURÉE sur les feuilles à ce nombre de chiffres au moins (5 lignes et plus : médiane
+ * des 5 dernières, lecture et écriture retirées), ou null. Un lièvre à 2 chiffres ne se règle pas
+ * sur la vitesse à 1 chiffre.
+ */
+export function cadenceAuFormat(d, chiffres) {
+  const t = medianeRecente(mesuresAuFormat(d, 'colonnes', { lignes: 5, chiffres }));
+  return t ? Math.round(t * chiffres * 100) / 100 : null;
+}
+
 export const ESCALIER = {
   approche: 0.9, // ×0,9 du temps par ligne à chaque colonne juste, jusqu'à la 1re erreur
   vitesse: 0.93, // une marche de vitesse : −7 % de temps par ligne
@@ -66,6 +79,8 @@ export function creerEscalier(o) {
 
   return {
     get etat() { return etat(); },
+    /** 0.61.1 : cadence imposée (nombres plus grands : la vitesse mesurée à ce nombre de chiffres). */
+    fixerCadence(c) { e.cadence = borne(c); },
     /** Une colonne juste. @returns {null|'vitesse'|'longueur'|'chiffres'} la marche montée */
     juste() {
       if (e.phase === 'approche') {

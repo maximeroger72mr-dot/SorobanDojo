@@ -10,7 +10,7 @@
  */
 
 import { enregistrerSession, proposerRecord, proposerMeilleurScore, progression, evaluerMotif, memoriserLievre, niveauLievre } from '../core/progression.js';
-import { repriseEscalier } from '../core/lievreEscalier.js';
+import { repriseEscalier, cadenceAuFormat } from '../core/lievreEscalier.js';
 import { SECONDES_RYTHME } from '../core/rythmeStade.js';
 import { CHIFFRES_GESTE_MAX } from '../core/propositions.js';
 import { gesteTravaillable, libellesModes } from '../core/colonneGeste.js';
@@ -225,7 +225,8 @@ export default {
         lignes: reprise?.lignes ?? r.lignes,
         cadence,
         metronome: r.metronome,
-        ...(escalier ? { escalier: true, ...(r.chrono ? { duree: SECONDES_RYTHME } : {}), chiffresPlafond: r.chiffresMax ? r.chiffres : Math.max(r.chiffres, Math.min(CHIFFRES_GESTE_MAX, r.chiffres + 2)) } : {}),
+        ...(escalier ? { escalier: true, ...(r.chrono ? { duree: SECONDES_RYTHME } : {}),
+          cadenceChiffres: (ch) => niveauLievre(cleLievre({ cibles: c.cibles, mode: c.geste?.mode ?? '', chiffres: ch, lignes: r.lignes }))?.cadence ?? cadenceAuFormat(progression(), ch), chiffresPlafond: r.chiffresMax ? r.chiffres : Math.max(r.chiffres, Math.min(CHIFFRES_GESTE_MAX, r.chiffres + 2)) } : {}),
         ...(surcharge ? { fixe: true, sansNotation: true, colonnes: 1, erreursMax: 99 } : {}),
         ...(format ? { pas: 0.03, serie: 1, colonnes: format.colonnes ?? 6 } : {}),
         ...(!format && !surcharge && impose?.lievre ? { chiffresMax: r.chiffresMax,

@@ -37,6 +37,7 @@ import { entier } from './aleatoire.js';
 import { facteur, genererMultiplicationDecimale, genererDivisionDecimale } from './multiplication.js';
 import { genererDenpyo } from './denpyo.js';
 import { alea } from './hasard.js';
+import { quasiAnnulation } from './generateur.js';
 
 /** Problèmes mêlant additions et soustractions dans les sujets modèles : 3, 5, 7 et 9. */
 export const MIXTES = [2, 4, 6, 8];
@@ -218,6 +219,8 @@ export function genererMitori(f) {
     }
     // Pas deux fois le même nombre de suite (on le devinerait sans calculer).
     if (lignes.some((l, i) => i > 0 && l.n === lignes[i - 1].n)) ok = false;
+    // 0.61.1 : ni quasi-annulation (« +86 −87 ») : la paire ne fait rien calculer.
+    if (ok && quasiAnnulation(lignes)) ok = false;
     if (ok) return { type: 'addsub', lignes, resultat: v };
   }
 }
@@ -237,7 +240,7 @@ export function genererMitoriNegatif(f) {
     for (const i of indices) lignes[i].op = '-';
     let v = 0;
     const sous = lignes.map((l) => (v += l.op === '+' ? l.n : -l.n));
-    if (v >= 0 || sous.some((x) => x <= -k) || lignes.some((l, i) => i > 0 && l.n === lignes[i - 1].n)) continue;
+    if (v >= 0 || sous.some((x) => x <= -k) || lignes.some((l, i) => i > 0 && l.n === lignes[i - 1].n) || quasiAnnulation(lignes)) continue;
     const c = k + v;
     return {
       type: 'addsub', negatif: true, lignes, resultat: v,
