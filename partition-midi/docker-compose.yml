@@ -1,0 +1,23 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      OMR_TIMEOUT_S: ${OMR_TIMEOUT_S:-900}
+      JOB_TTL_S: ${JOB_TTL_S:-21600}
+    volumes:
+      - conversions:/data
+    init: true
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      # Local seulement. « 8080:80 » pour ouvrir l'application aux autres appareils du réseau.
+      - "${BIND:-127.0.0.1}:${PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  conversions:
