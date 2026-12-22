@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.61.2).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.62.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.61.1 : 402 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.62 : 405 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,24 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.62.0 : dictée, ne plus rester bloqué sur un palier trop dur
+
+Constat de l'élève : « je commence, 3 opérations après je suis perdu, ça me saoule et je quitte ».
+Cause : quitter pendant la PREMIÈRE dictée d'une série n'enregistrait rien ; le palier restait le
+même (10 nombres, 0,6 s entre deux nombres), on retombait dessus à chaque fois.
+
+- **« Je suis perdu »** (pendant la lecture ou avant de répondre) : la voix s'arrête, la dictée compte
+  comme ratée, on redescend d'un palier tout de suite (la voix garde le ralentissement accordé), on
+  montre ce qui a été dicté ; la suivante part quand l'élève est prêt. Être perdu n'est pas une
+  erreur de calcul : on allège au lieu d'insister.
+- **Quitter en pleine dictée** (lecture ou réponse) compte de même : un palier en dessous, et la série
+  est enregistrée (interrompue).
+- **Échauffement** (`palierEchauffement`) : après plus de 3 jours sans dictée (même façon), la série
+  commence un palier en dessous.
+- **Palier de 8 nombres** entre 7 et 10 (1 à 4 chiffres, voix normale, 0,8 s) ; le palier gardé
+  est converti une fois (`migrerPaliersDictee`, correctif `dictee-0.62`) : même contenu.
+- Tests : `tests/v062.test.js`.
 
 ## Version 0.61.2 : le lièvre du circuit, un chiffre sous le format
 

@@ -31,7 +31,8 @@ test('0.51 : dictée sur soroban : un palier à 7 nombres entre 5 et 10, jamais 
     if (a.chiffres !== b.chiffres) continue;
     assert.ok(b.nombres - a.nombres <= 3, `palier ${i} : ${a.nombres} → ${b.nombres} nombres`);
   }
-  assert.deepEqual(paliersSoroban(2).filter((p) => p.chiffres === 2).map((p) => p.nombres), [5, 5, 7, 10, 10]);
+  // 0.62 : 8 nombres entre 7 et 10.
+  assert.deepEqual(paliersSoroban(2).filter((p) => p.chiffres === 2).map((p) => p.nombres), [5, 5, 7, 8, 10, 10]);
 });
 
 test('0.51 : sprints et blocs : moins forcés après deux échecs de suite', () => {

@@ -23,7 +23,7 @@
  *        pour repérer les plateaux.
  */
 
-import { palierMigre, PALIERS_DICTEE, PALIERS_DICTEE_SOROBAN, PALIERS_DICTEE_051, PALIERS_DICTEE_SOROBAN_051 } from './dicteeAnzan.js';
+import { palierMigre, PALIERS_DICTEE, PALIERS_DICTEE_SOROBAN, PALIERS_DICTEE_051, PALIERS_DICTEE_SOROBAN_051, PALIERS_DICTEE_SOROBAN_052 } from './dicteeAnzan.js';
 import { nouvelleCarte, reviser, estDue, ajouterJours, INTERVALLES, controleDu, apresControle } from './revision.js';
 import { ajouterColonne, resumerColonne } from './coutGestes.js';
 import { evaluer, ajouterEssai, ajouterSemaine, poidsEquilibre, NIVEAUX, appliquerEchelle, detteEffective } from './maitrise.js';
@@ -254,11 +254,19 @@ export function retimerDirects(d) {
  * le palier gardé est ramené à son équivalent, une fois.
  */
 export function migrerPaliersDictee(d) {
-  if ((d.correctifs ?? []).includes('dictee-0.52')) return d;
+  const c = d.correctifs ?? [];
   const r = d.reglages ?? {};
-  if (Number.isInteger(r.palierDictee)) r.palierDictee = palierMigre(PALIERS_DICTEE_051[r.palierDictee], PALIERS_DICTEE);
-  if (Number.isInteger(r.palierDicteeSoroban)) r.palierDicteeSoroban = palierMigre(PALIERS_DICTEE_SOROBAN_051[r.palierDicteeSoroban], PALIERS_DICTEE_SOROBAN);
-  d.correctifs = [...(d.correctifs ?? []), 'dictee-0.52'];
+  if (!c.includes('dictee-0.52')) {
+    if (Number.isInteger(r.palierDictee)) r.palierDictee = palierMigre(PALIERS_DICTEE_051[r.palierDictee], PALIERS_DICTEE);
+    if (Number.isInteger(r.palierDicteeSoroban)) r.palierDicteeSoroban = palierMigre(PALIERS_DICTEE_SOROBAN_051[r.palierDicteeSoroban], PALIERS_DICTEE_SOROBAN);
+    d.correctifs = [...c, 'dictee-0.52', 'dictee-0.62'];
+    return d;
+  }
+  // 0.62 : palier de 8 nombres ajouté sur soroban : le palier gardé garde le même contenu.
+  if (!c.includes('dictee-0.62')) {
+    if (Number.isInteger(r.palierDicteeSoroban)) r.palierDicteeSoroban = palierMigre(PALIERS_DICTEE_SOROBAN_052[r.palierDicteeSoroban], PALIERS_DICTEE_SOROBAN);
+    d.correctifs = [...c, 'dictee-0.62'];
+  }
   return d;
 }
 

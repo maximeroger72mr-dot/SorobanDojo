@@ -6,6 +6,11 @@
  * 0.51 : chaque erreur ralentit la dictée suivante ; deux erreurs de suite font redescendre d'un
  * palier tout de suite (voir dicteeApresReponse). Une série quittée en cours est enregistrée.
  *
+ * 0.62 : « Je suis perdu » (pendant la lecture ou avant de répondre) : la voix s'arrête, on redescend
+ * d'un palier tout de suite ; quitter en pleine dictée compte de même (avant, rien n'était gardé : on
+ * retombait sur le même palier trop dur). Après plus de 3 jours sans dictée, la série commence un
+ * palier en dessous (échauffement).
+ *
  * Lecture : « On commence. », puis chaque nombre (« moins … » pour une soustraction),
  * puis « C'est tout. ». Les nombres restent dictables : 1 à 10 chiffres (4 avant la 0.38, 6 avant la 0.40.2).
  */
@@ -16,8 +21,8 @@ import { genererColonne, genererColonneVariee, creerMemoire } from '../core/gene
 const memoire = creerMemoire(6);
 import { famille } from '../core/motifs.js';
 import { motifsAppris, chiffresTravail } from '../core/parcours.js';
-import { progression, enregistrerSession, noterReponse, modifierReglages, reglagesUtilisateur } from '../core/progression.js';
-import { PALIERS_DICTEE, DICTEES_PAR_SERIE, palierFinSerie, libellePalier, paliersSoroban, dicteeApresReponse, reglagesApresDescente } from '../core/dicteeAnzan.js';
+import { progression, enregistrerSession, noterReponse, modifierReglages, reglagesUtilisateur, aujourdhui } from '../core/progression.js';
+import { PALIERS_DICTEE, DICTEES_PAR_SERIE, palierFinSerie, libellePalier, paliersSoroban, dicteeApresReponse, reglagesApresDescente, palierEchauffement, DICTEE_ECHAUFFEMENT_JOURS } from '../core/dicteeAnzan.js';
 import { lireReponse } from '../core/nombres.js';
 import { nombreEnMots } from '../core/motsNombre.js';
 import { chargerVoix, parler, taire, voixDisponible, meilleureVoix } from '../ui/voix.js';
@@ -76,6 +81,7 @@ export default {
     const saisie = h('input', { type: 'text', inputmode: 'numeric', class: 'saisie-nombre', placeholder: 'Résultat', autocomplete: 'off', style: 'display:none' });
     const btn = h('button', { class: 'btn principal', onclick: () => action() });
     const btnReecouter = h('button', { class: 'btn', style: 'display:none', onclick: () => lire(true) }, 'Réécouter');
+    const btnPerdu = h('button', { class: 'btn', style: 'display:none', title: 'La voix s\'arrête et la dictée redescend d\'un palier : moins de nombres, ou plus de temps entre eux.', onclick: () => perdu() }, 'Je suis perdu');
     const retour = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });
     saisie.addEventListener('input', () => { if (etat === 'reponse' && dureeCalcul === null && saisie.value.trim()) dureeCalcul = performance.now() - debutReponse; });
 
@@ -111,7 +117,7 @@ export default {
         h('label', { title: 'Septante, huitante, nonante : la dizaine s\'entend tout de suite, on pose le chiffre sans attendre la fin du mot.' }, caseDizaines, ' septante, huitante, nonante'),
         libre(select('questions', [[5, '5 dictées'], [10, '10 dictées']]))),
       avertissement, h('div', { class: 'ligne' }, progres), indicateur,
-      h('div', { class: 'ligne' }, saisie, btn, btnReecouter), retour);
+      h('div', { class: 'ligne' }, saisie, btn, btnReecouter, btnPerdu), retour);
 
     function majBouton(texte) {
       remplir(btn, texte, ' ', h('kbd', {}, 'Entrée'));
@@ -129,6 +135,7 @@ export default {
       etat = 'lecture';
       majBouton('');
       btnReecouter.style.display = 'none';
+      btnPerdu.style.display = '';
       saisie.style.display = 'none';
       remplir(retour);
       const o = { debit: r.debit, voix: reglages.voix };
@@ -142,8 +149,9 @@ export default {
         await parler(`${l.op === '-' ? 'moins ' : ''}${reglagesUtilisateur().dizainesClassiques ? l.n : nombreEnMots(l.n)}`, o);
         await attendre(r.pause * 1000);
       }
-      if (!actif) return;
+      if (!actif || etat !== 'lecture') return;
       await parler('C\'est tout.', o);
+      if (!actif || etat !== 'lecture') return;
       indicateur.textContent = '?';
       etat = 'reponse';
       saisie.style.display = '';
@@ -156,16 +164,59 @@ export default {
       dureeCalcul = null;
     }
 
+    /** 0.62 : perdu pendant la dictée : la voix s'arrête, on redescend d'un palier tout de suite. */
+    async function descendreUnPalier() {
+      if (r.support === 'soroban' || palier() <= 0) return null;
+      const p = palier() - 1;
+      await modifierReglages({ [clePalier()]: p });
+      majPalier();
+      return p;
+    }
+    async function perdu() {
+      if (etat !== 'lecture' && etat !== 'reponse') return;
+      etat = 'corrige';
+      taire();
+      serie.index += 1;
+      serie.fautes = 0;
+      serie.suite = 0;
+      saisie.disabled = true;
+      saisie.style.display = 'none';
+      btnReecouter.style.display = 'none';
+      btnPerdu.style.display = 'none';
+      progres.append(h('span', { class: 'pastille-res ko' }, '✗'));
+      indicateur.textContent = formaterNombre(ex.resultat);
+      const p = await descendreUnPalier();
+      if (p !== null) { r = reglagesApresDescente(r, paliers()[p]); serie.descendu = true; }
+      retour.className = 'retour';
+      remplir(retour, h('div', {}, h('strong', {}, 'Pas de souci. '), p !== null
+        ? `On redescend au palier ${p + 1} : ${r.nombres} nombres à ${r.chiffres} chiffre${r.chiffres > 1 ? 's' : ''}, ${allureVoix(r)}. Remettez le soroban à zéro, et reprenez quand vous êtes prêt.`
+        : 'Remettez le soroban à zéro, et reprenez quand vous êtes prêt.'),
+        h('div', { class: 'discret' }, 'Ce qui a été dicté :'), rendreEnonce(ex, { compact: true, sousTotaux: true }));
+      majBouton(serie.index >= r.questions ? 'Voir le bilan' : 'Dictée suivante');
+    }
+
     async function action() {
       if (etat === 'repos' || etat === 'fin') {
         // 0.56 (audit visuel) : réglages et explications repliés pendant la dictée : l'écran dit « écoutez ».
         el.classList.add('en-exercice');
         el.closest('main')?.scrollTo?.({ top: 0 });
         serie = { index: 0, justes: 0, dureeMs: 0, fautes: 0, suite: 0, descendu: false, enregistree: false };
+        // 0.62 : échauffement après plus de 3 jours sans dictée (même façon : à son niveau, ou de tête).
+        let echauffement = null;
+        if (reglages.support !== 'soroban') {
+          const derniere = progression().sessions.filter((x) => x.module === 'dictee' && (x.reglages?.support ?? 'niveau') === reglages.support).at(-1)?.date ?? null;
+          const p = palierEchauffement(palier(), derniere, aujourdhui());
+          if (p < palier()) {
+            await modifierReglages({ [clePalier()]: p });
+            majPalier();
+            echauffement = `Échauffement : votre dernière dictée date de plus de ${DICTEE_ECHAUFFEMENT_JOURS} jours, on reprend un palier en dessous (${libellePalier(p, paliers())}).`;
+          }
+        }
         r = reglagesSerie();
         remplir(progres);
         ex = colonneADicter(r);
-        lire();
+        await lire();
+        if (echauffement && etat === 'reponse') retour.append(h('p', { class: 'discret' }, echauffement));
       } else if (etat === 'reponse') {
         const rep = lireReponse(saisie.value);
         if (rep === null) return;
@@ -176,6 +227,7 @@ export default {
         await noterReponse(juste);
         saisie.disabled = true;
         btnReecouter.style.display = 'none';
+        btnPerdu.style.display = 'none';
         progres.append(h('span', { class: `pastille-res ${juste ? 'ok' : 'ko'}` }, juste ? '✓' : '✗'));
         indicateur.textContent = formaterNombre(ex.resultat);
         retour.className = `retour ${juste ? 'ok' : 'erreur'}`;
@@ -209,7 +261,7 @@ export default {
         etat = 'fin';
         serie.enregistree = true;
         const tete = r.support === 'tete';
-        await enregistrerSession({ module: 'dictee', mode: tete ? 'anzan' : 'yomiage', reglages: { ...r }, total: serie.index, justes: serie.justes, dureeMs: serie.dureeMs });
+        await enregistrerSession({ module: 'dictee', mode: tete ? 'anzan' : 'yomiage', reglages: { ...r, support: reglages.support }, total: serie.index, justes: serie.justes, dureeMs: serie.dureeMs });
         if (r.support !== 'soroban') {
           const avant = palier();
           const b = baseSerie();
@@ -236,10 +288,14 @@ export default {
       actif = false;
       taire();
       sansRaccourcis();
+      // 0.62 : quitter en pleine dictée (pendant la lecture ou avant de répondre) compte comme « perdu » :
+      // un palier en dessous la prochaine fois (avant, rien n'était gardé et l'on retombait sur le même mur).
+      const enPleineDictee = serie && !serie.enregistree && (etat === 'lecture' || etat === 'reponse');
+      if (enPleineDictee) { serie.index += 1; descendreUnPalier(); }
       // 0.51 : une série quittée en cours compte quand même (la descente de palier est déjà gardée).
       if (serie && serie.index > 0 && !serie.enregistree) {
         serie.enregistree = true;
-        enregistrerSession({ module: 'dictee', mode: r.support === 'tete' ? 'anzan' : 'yomiage', reglages: { ...r, interrompue: true }, total: serie.index, justes: serie.justes, dureeMs: serie.dureeMs });
+        enregistrerSession({ module: 'dictee', mode: r.support === 'tete' ? 'anzan' : 'yomiage', reglages: { ...r, support: reglages.support, interrompue: true }, total: serie.index, justes: serie.justes, dureeMs: serie.dureeMs });
       }
     };
   },

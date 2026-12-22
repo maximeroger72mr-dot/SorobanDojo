@@ -53,6 +53,8 @@ export const PALIERS_DICTEE_SOROBAN = [
     ...(chiffres > 1 ? [{ chiffres, nombres: 5, debit: 0.85, pause: 1.2, soustractions: true }] : []),
     { chiffres, nombres: 5, debit: 1, pause: 0.8, soustractions: true },
     { chiffres, nombres: 7, debit: 1, pause: 0.8, soustractions: true },
+    // 0.62 : 8 nombres entre 7 et 10 (le saut de 7 à 10 nombres était trop grand : on perdait le fil).
+    { chiffres, nombres: 8, debit: 1, pause: 0.8, soustractions: true },
     { chiffres, nombres: 10, debit: 1, pause: 0.8, soustractions: true },
     { chiffres, nombres: 10, debit: 1, pause: 0.6, soustractions: true },
     ...(chiffres === 4 ? [{ chiffres, nombres: 10, debit: 1.2, pause: 0.6, soustractions: true }] : []),
@@ -65,6 +67,21 @@ export const PALIERS_DICTEE_SOROBAN = [
     { chiffres, nombres: 10, debit: 1, pause: 0.8, soustractions: true },
   ]),
 ];
+
+/** Liste de la 0.52 à la 0.61 (sans le palier de 8 nombres), pour la migration. */
+export const PALIERS_DICTEE_SOROBAN_052 = PALIERS_DICTEE_SOROBAN.filter((p) => p.nombres !== 8);
+
+/**
+ * 0.62 : échauffement. Une dictée reprise après plus de 3 jours commence un palier en dessous
+ * (sans échauffement, on retombait sur le palier le plus dur de la dernière fois, et l'on perdait le fil).
+ * @returns {number} le palier où commencer
+ */
+export const DICTEE_ECHAUFFEMENT_JOURS = 3;
+export function palierEchauffement(palier, derniere, date) {
+  if (!derniere || palier <= 0) return palier;
+  const jours = Math.round((new Date(`${date}T12:00`) - new Date(`${derniere}T12:00`)) / 86400000);
+  return jours > DICTEE_ECHAUFFEMENT_JOURS ? palier - 1 : palier;
+}
 
 /** Paliers de la dictée sur soroban ouverts à l'élève : pas plus de chiffres que dans ses leçons validées. */
 export const paliersSoroban = (chiffresAppris) => PALIERS_DICTEE_SOROBAN.filter((p) => p.chiffres <= Math.max(1, chiffresAppris));
