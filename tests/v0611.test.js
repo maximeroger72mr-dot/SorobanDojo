@@ -51,12 +51,22 @@ test('lièvre : la cadence à 2 chiffres vient des feuilles à 2 chiffres, jamai
   assert.equal(e.etat.cadence, 0.93, 'l\'annulation rend la cadence à 1 chiffre');
 });
 
-test('circuit : le lièvre accélère de 5 % par colonne juste, ralentit de 10 % sur une erreur', () => {
-  const c = creerCircuit({ chiffres: 2, lignes: 5 }, { cadence: 4 });
-  c.resultat('lievre', true, 4, 2);
-  assert.equal(c.niveau.cadence, Math.round(4 * CIRCUIT.lievreJuste * 100) / 100);
-  c.resultat('lievre', false, 4, 2);
-  assert.equal(c.niveau.cadence, Math.round(4 * CIRCUIT.lievreJuste * CIRCUIT.lievreErreur * 100) / 100);
+test('circuit : le lièvre accélère de 10 % par colonne juste jusqu\'à la 1re erreur, puis 5 % / −10 %', () => {
+  const r = (x) => Math.round(x * 100) / 100;
+  const c = creerCircuit({ chiffres: 2, lignes: 5 }, { cadence: 2 });
+  assert.equal(c.niveau.chiffresLievre, 1, 'un chiffre sous le format');
+  assert.equal(c.niveau.approche, true);
+  c.resultat('lievre', true, 4, 1);
+  c.resultat('lievre', true, 4, 1);
+  assert.equal(c.niveau.cadence, r(2 * CIRCUIT.lievreApproche ** 2));
+  c.resultat('lievre', false, 4, 1);
+  assert.equal(c.niveau.approche, false);
+  assert.equal(c.niveau.cadence, r(2 * CIRCUIT.lievreApproche), 'la 1re erreur annule la dernière accélération');
+  c.resultat('lievre', true, 4, 1);
+  assert.equal(c.niveau.cadence, r(2 * CIRCUIT.lievreApproche * CIRCUIT.lievreJuste));
+  c.resultat('lievre', false, 4, 1);
+  assert.equal(c.niveau.cadence, r(2 * CIRCUIT.lievreApproche * CIRCUIT.lievreJuste * CIRCUIT.lievreErreur));
   c.resultat('planche', true, 4, 2);
-  assert.equal(c.niveau.cadence, Math.round(4 * CIRCUIT.lievreJuste * CIRCUIT.lievreErreur * 100) / 100, 'une planche ne change pas le lièvre');
+  assert.equal(c.niveau.cadence, r(2 * CIRCUIT.lievreApproche * CIRCUIT.lievreJuste * CIRCUIT.lievreErreur), 'une planche ne change pas le lièvre');
+  assert.equal(creerCircuit({ chiffres: 1, lignes: 5 }, { cadence: 2 }).niveau.chiffresLievre, 1, 'jamais moins de 1 chiffre');
 });

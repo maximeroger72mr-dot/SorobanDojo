@@ -1,6 +1,6 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.61.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.61.2).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
 le tableau ci-dessous. Au 0.61.1 : 402 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
@@ -2141,6 +2141,21 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.61.2 : le lièvre du circuit, un chiffre sous le format
+
+Constat de l'élève : le lièvre du circuit était trop dur. Il partait à la vitesse MÉDIANE mesurée sur
+feuilles (une allure qu'on ne tient qu'une fois sur deux), sans marge ni approche, au format d'examen.
+
+- Le lièvre du circuit travaille la vitesse et la lecture anticipée : **un chiffre sous le format**
+  (1 chiffre pour un examen à 2 chiffres, jamais moins de 1) ; les planches et le marathon portent
+  le format. Ses points : lignes × ses chiffres (`chiffresLievre`).
+- Départ prudent : cadence gardée du circuit + 10 %, sinon vitesse mesurée à ce nombre de chiffres
+  + 20 %, sinon départ lent ; approche : 10 % plus vite à chaque colonne juste jusqu'à la 1re
+  erreur, qui annule la dernière accélération ; ensuite 5 % plus vite par colonne juste, 10 % plus
+  lent sur une erreur. La cadence change dès la colonne suivante (`cadenceSuivante` du lièvre).
+- Le lièvre hors circuit (libre, séance) ne change pas (choix de l'élève).
+- Tests : `tests/v0611.test.js` (approche, chiffres du lièvre).
 
 ## Version 0.61.1 : plus de « +86 −87 », lièvre à 2 chiffres réglé à 2 chiffres
 

@@ -14,9 +14,12 @@
  *    du jour : les scores restent comparables. Une erreur : 0 point pour cet exercice.
  *  - Escalier : départ une marche sous le format, 2 justes d'affilée font monter d'une marche
  *    (une ligne de plus, jusqu'à 10), une erreur fait redescendre.
- *  - Lièvre (0.61.1) : départ à la cadence gardée du circuit à ce nombre de chiffres, sinon à la
- *    vitesse MESURÉE sur les feuilles à ce nombre de chiffres (jamais celle à 1 chiffre) ; 5 % plus
- *    vite après chaque colonne juste, 10 % plus lent après une erreur ; la cadence est gardée.
+ *  - Lièvre (0.61.2) : UN CHIFFRE SOUS LE FORMAT (1 chiffre pour un examen à 2 chiffres) : il
+ *    travaille la vitesse et la lecture anticipée, les planches et le marathon portent le format.
+ *    Départ prudent (cadence gardée du circuit + 10 %, sinon vitesse mesurée à ce nombre de
+ *    chiffres + 20 %) ; approche : 10 % plus vite à chaque colonne juste jusqu'à la 1re erreur, qui
+ *    annule la dernière accélération ; ensuite 5 % plus vite par colonne juste, 10 % plus lent sur
+ *    une erreur. Ses points : lignes × ses chiffres.
  * Fonctions pures.
  */
 
@@ -31,8 +34,11 @@ export const CIRCUIT = {
   chiffresMax: 2, // format du 10e kyū : des nombres de 2 chiffres au plus
   colonnesLievre: 2,
   tranchesMarathon: 2,
+  lievreApproche: 0.9,
   lievreJuste: 0.95,
   lievreErreur: 1.1,
+  margeLievre: 1.2, // départ sur la vitesse mesurée : 20 % plus lent (une médiane ne se tient qu'une fois sur deux)
+  repriseLievre: 1.1, // départ sur la cadence gardée : 10 % plus lent, l'approche la retrouve vite
 };
 
 /** Format de base (chiffres, lignes) d'après le niveau de l'élève ; null avant le premier examen. */
@@ -49,6 +55,9 @@ export function paliersCircuit(format) {
   return p;
 }
 
+/** 0.61.2 : chiffres du lièvre du circuit : un de moins que le format, 1 au moins. */
+export const chiffresLievre = (format) => Math.max(1, format.chiffres - 1);
+
 /** Points d'une colonne (ou d'une tranche) juste : les chiffres à poser. */
 export const pointsColonne = (lignes, chiffres) => lignes * chiffres;
 
@@ -60,11 +69,12 @@ export function creerCircuit(format, { cadence }) {
   const paliers = paliersCircuit(format);
   let marche = 0;
   let cadenceLievre = cadence;
+  let approche = true; // 0.61.2 : le lièvre cherche l'allure jusqu'à sa 1re erreur
   let marcheMax = 0;
   let serie = 0;
   let k = 0;
   const st = { points: 0, justes: 0, total: 0, parType: {} };
-  const niveau = () => ({ marche, lignes: paliers[marche], chiffres: format.chiffres, cadence: Math.round(cadenceLievre * 100) / 100 });
+  const niveau = () => ({ marche, lignes: paliers[marche], chiffres: format.chiffres, chiffresLievre: chiffresLievre(format), cadence: Math.round(cadenceLievre * 100) / 100, approche });
   return {
     get niveau() { return niveau(); },
     get paliers() { return paliers; },
@@ -80,7 +90,12 @@ export function creerCircuit(format, { cadence }) {
      */
     resultat(type, juste, lignes, chiffres) {
       const t = (st.parType[type] ??= { justes: 0, total: 0, points: 0 });
-      if (type === 'lievre') cadenceLievre = Math.min(6, Math.max(0.5, cadenceLievre * (juste ? CIRCUIT.lievreJuste : CIRCUIT.lievreErreur)));
+      if (type === 'lievre') {
+        // Approche : −10 % par colonne juste ; la 1re erreur annule la dernière accélération.
+        const f = approche ? (juste ? CIRCUIT.lievreApproche : 1 / CIRCUIT.lievreApproche) : juste ? CIRCUIT.lievreJuste : CIRCUIT.lievreErreur;
+        if (!juste) approche = false;
+        cadenceLievre = Math.min(6, Math.max(0.5, cadenceLievre * f));
+      }
       st.total += 1;
       t.total += 1;
       if (juste) {

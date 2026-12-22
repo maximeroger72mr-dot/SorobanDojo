@@ -60,6 +60,7 @@ const sec = (x) => `${x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maxi
  * @param {boolean} [o.sansNotation] ne rien inscrire sur la carte de maîtrise (cadence volontairement trop haute)
  * @param {boolean} [o.metronome]
  * @param {(cadence:number, niveau?:{cadence:number, lignes:number, chiffres:number}) => any} [o.surCadence]  après chaque colonne : la cadence (et le niveau) à retenir
+ * @param {() => number} [o.cadenceSuivante]  0.61.2 : cadence de la colonne qui commence (circuit)
  * @param {(juste:boolean) => any} [o.surColonne]  0.61 : après chaque colonne corrigée (circuit)
  * @param {(chiffres:number) => (number|null)} [o.cadenceChiffres]  0.61.1 : cadence de départ à ce nombre de chiffres (escalier)
  * @param {boolean} [o.escalier]     0.60 : approche puis escalier vitesse / longueur / nombres
@@ -139,6 +140,8 @@ export function creerLievre(conteneur, o) {
   function lancerColonne() {
     phase = 'defile';
     debutCourse ??= performance.now();
+    // 0.61.2 (circuit) : la cadence peut être redonnée avant chaque colonne.
+    if (o.cadenceSuivante) cadence = borne(o.cadenceSuivante());
     racine.dataset.enCours = '1';
     majEntete();
     majBouton('');
