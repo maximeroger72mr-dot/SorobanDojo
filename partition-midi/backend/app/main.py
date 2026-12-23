@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import mimetypes
 import re
 import shutil
 import unicodedata
@@ -22,6 +23,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config
@@ -195,6 +197,14 @@ def read_page(number: int, job: Annotated[Job, Depends(get_job)]) -> FileRespons
     if not path.is_file():
         raise HTTPException(404, "Page introuvable.")
     return FileResponse(path, media_type="image/png")
+
+
+if config.STATIC_DIR:
+    # Sous Windows, ces types viennent du registre, qui est souvent faux ou incomplet.
+    mimetypes.add_type("text/javascript", ".js")
+    mimetypes.add_type("text/javascript", ".mjs")
+    mimetypes.add_type("text/css", ".css")
+    app.mount("/", StaticFiles(directory=config.STATIC_DIR, html=True))
 
 
 def _slug(job: Job) -> str:

@@ -19,7 +19,6 @@ from argparse import Namespace
 
 import cv2
 import numpy as np
-from PIL import Image
 
 # Les « print » d'oemer partent vers stderr : stdout est réservé au protocole.
 _protocol = sys.stdout
@@ -41,9 +40,8 @@ def _positions(length: int, window: int) -> list[int]:
 
 
 def fast_inference(model_path: str, img_path: str, **_ignored):
-    """Remplace oemer.inference.inference : mêmes modèles, mais les tuiles vides sont sautées."""
+    """Remplace oemer.inference.inference : mêmes modèles, sans les tuiles vides."""
     import onnxruntime as rt
-    from oemer.inference import resize_image
 
     with open(os.path.join(model_path, "metadata.pkl"), "rb") as handle:
         meta = pickle.load(handle)
@@ -52,7 +50,8 @@ def fast_inference(model_path: str, img_path: str, **_ignored):
     providers = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in available]
     session = rt.InferenceSession(os.path.join(model_path, "model.onnx"), providers=providers)
 
-    image = np.array(resize_image(Image.fromarray(cv2.imread(img_path))))
+    # Pas de redimensionnement ici, contrairement à oemer : imaging.py a déjà mis à l'échelle.
+    image = cv2.imread(img_path)
     height, width = image.shape[:2]
     # Une image très allongée peut être plus petite que la fenêtre du réseau.
     image = np.pad(
@@ -116,9 +115,10 @@ def staves_per_system() -> int:
         return 0
 
 
-if __name__ == "__main__":
+def main(img_path: str, out_path: str) -> int:
     try:
-        run(sys.argv[1], sys.argv[2])
+        run(img_path, out_path)
+        return 0
     except Exception:
         traceback.print_exc()
         staves = staves_per_system()
@@ -126,4 +126,8 @@ if __name__ == "__main__":
             emit(error="unsupported_layout", staves=staves)
         else:
             emit(error="omr_failed")
-        sys.exit(1)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1], sys.argv[2]))

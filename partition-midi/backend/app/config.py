@@ -21,5 +21,9 @@ OMR_TIMEOUT_S = _int("OMR_TIMEOUT_S", 900)
 # Durée de conservation d'une conversion terminée.
 JOB_TTL_S = _int("JOB_TTL_S", 6 * 3600)
 
+# Dossier du frontend compilé, à servir en plus de l'API (application de bureau). Avec Docker, c'est
+# nginx qui s'en charge.
+STATIC_DIR = os.environ.get("STATIC_DIR", "")
+
 # Seulement pour un frontend servi depuis une autre origine (inutile avec docker compose).
 CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]

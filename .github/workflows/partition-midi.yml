@@ -1,0 +1,51 @@
+# Construit Partition-MIDI.exe (dossier partition-midi/), l'essaie sur une vraie partition, puis le publie
+# dans sa propre publication « partition-midi », sans toucher à celle de Soroban.
+name: Partition vers MIDI
+
+on:
+  push:
+    branches: [main, claude/keen-einstein-mr3mdd]
+    paths: ['partition-midi/**', '.github/workflows/partition-midi.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: partition-midi
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: partition-midi/backend
+    env:
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: npm ci && npm run build
+        working-directory: partition-midi/frontend
+      - run: pip install -r requirements.txt pyinstaller && pip install --no-deps -r requirements-omr.txt
+      - run: python scripts/download_models.py
+      - run: pyinstaller --noconfirm desktop.spec
+      # Rien n'est publié si l'exécutable ne sait pas convertir la partition d'exemple.
+      - run: python scripts/check_desktop.py dist/Partition-MIDI.exe
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view partition-midi >/dev/null 2>&1 || gh release create partition-midi \
+            --target "$GITHUB_SHA" --prerelease --title "Partition vers MIDI : à télécharger" \
+            --notes "Windows : Partition-MIDI.exe (double-clic, aucune installation). Convertit une photo ou un PDF de partition en fichier MIDI ; tout se passe sur l'ordinateur."
+          gh release upload partition-midi dist/Partition-MIDI.exe --clobber

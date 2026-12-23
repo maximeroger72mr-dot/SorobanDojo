@@ -49,7 +49,8 @@ def convert(
             with _page_context(number):
                 prepared = imaging.preprocess(rgb, number in options.black_and_white)
             path = workdir / f"page-{number}.png"
-            cv2.imwrite(str(path), prepared.image)
+            # Pas cv2.imwrite : sous Windows, il échoue si le chemin contient des accents.
+            path.write_bytes(cv2.imencode(".png", prepared.image)[1].tobytes())
             images.append(path)
             warnings += [(number, text) for text in prepared.warnings]
 

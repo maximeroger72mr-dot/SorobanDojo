@@ -22,7 +22,12 @@ from .. import config, errors
 
 Image.MAX_IMAGE_PIXELS = config.MAX_IMAGE_PIXELS
 
-# Le moteur ramène de toute façon les pages à environ 3,7 millions de pixels.
+# Écart entre deux lignes de portée (pixels) dans l'image donnée au moteur. oemer ramène toutes les
+# pages à la même surface, si bien qu'un recadrage grossit les notes au point de les rendre
+# illisibles (77 notes lues sur 86, contre 86 à cette échelle).
+TARGET_SPACING = 17
+MAX_OMR_PIXELS = 9_000_000
+
 WORK_PIXELS = 6_000_000
 PDF_WIDTH_PX = 2000
 MIN_WIDTH, MIN_HEIGHT = 500, 150
@@ -113,6 +118,7 @@ def preprocess(rgb: np.ndarray, black_and_white: bool = False) -> Prepared:
     if sharpness(gray) < 0.12:
         warnings.append("L'image manque de netteté : des notes peuvent être mal lues.")
 
+    gray = scale_for_engine(gray, spacing)
     return Prepared(to_black_and_white(gray) if black_and_white else gray, warnings)
 
 
@@ -225,6 +231,12 @@ def denoise(gray: np.ndarray) -> np.ndarray:
     if noise < 1.5:
         return gray
     return cv2.fastNlMeansDenoising(gray, None, h=min(6 + 2 * noise, 20), searchWindowSize=15)
+
+
+def scale_for_engine(gray: np.ndarray, spacing: float) -> np.ndarray:
+    ratio = min(TARGET_SPACING / spacing, math.sqrt(MAX_OMR_PIXELS / gray.size))
+    method = cv2.INTER_AREA if ratio < 1 else cv2.INTER_CUBIC
+    return cv2.resize(gray, None, fx=ratio, fy=ratio, interpolation=method)
 
 
 def to_black_and_white(gray: np.ndarray) -> np.ndarray:

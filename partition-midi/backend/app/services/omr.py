@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -16,6 +17,12 @@ log = logging.getLogger("partition.omr")
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
+def _worker_command() -> list[str]:
+    if getattr(sys, "frozen", False):  # application de bureau : l'exécutable se relance lui-même
+        return [sys.executable, "--omr-worker"]
+    return [sys.executable, "-m", "app.services.omr_worker"]
+
+
 def recognize(
     image: Path,
     output: Path,
@@ -26,8 +33,10 @@ def recognize(
     log_path = output.with_suffix(".log")
     with open(log_path, "wb") as stderr:
         process = subprocess.Popen(
-            [sys.executable, "-m", "app.services.omr_worker", str(image), str(output)],
-            cwd=BACKEND_DIR,
+            [*_worker_command(), image.name, output.name],
+            # Noms relatifs : sous Windows, OpenCV n'ouvre pas un chemin contenant des accents.
+            cwd=image.parent,
+            env={**os.environ, "PYTHONPATH": str(BACKEND_DIR), "PYTHONIOENCODING": "utf-8"},
             stdout=subprocess.PIPE,
             stderr=stderr,
             text=True,
@@ -66,7 +75,7 @@ def recognize(
     if timed_out.is_set():
         raise errors.omr_timeout()
     if process.returncode != 0 or not output.exists():
-        tail = log_path.read_text(errors="replace")[-3000:]
+        tail = log_path.read_text(encoding="utf-8", errors="replace")[-3000:]
         log.error("oemer a échoué (code %s) :\n%s", process.returncode, tail)
         if failure.get("error") == "unsupported_layout":
             raise errors.unsupported_layout(failure["staves"])

@@ -5,7 +5,18 @@ dans le navigateur, puis on télécharge le `.mid` (et le `.musicxml` pour corri
 
 Ce dossier est indépendant de l'application Soroban du reste du dépôt.
 
-## Lancer l'application
+## Version Windows, sans installation
+
+Télécharger
+[`Partition-MIDI.exe`](https://github.com/maximeroger72mr-dot/SorobanDojo/releases/download/partition-midi/Partition-MIDI.exe)
+et double-cliquer dessus. Une fenêtre noire s'ouvre, puis l'application apparaît dans le navigateur ;
+fermer la fenêtre noire pour quitter. Au premier lancement, Windows peut afficher « Windows a protégé
+votre ordinateur » : *Informations complémentaires*, puis *Exécuter quand même* (le programme n'est
+pas signé). Aucune image n'est envoyée sur Internet.
+
+Le fichier est construit et essayé par `.github/workflows/partition-midi.yml`.
+
+## Lancer l'application avec Docker
 
 Il faut [Docker Desktop](https://www.docker.com/products/docker-desktop/) (ou Docker Engine avec
 Compose), environ 3 Go de disque et 4 Go de mémoire.
@@ -57,7 +68,8 @@ partition-midi/
 │   ├── requirements.txt          dépendances du serveur et d'oemer
 │   ├── requirements-omr.txt      oemer, installé avec --no-deps
 │   ├── requirements-dev.txt      tests
-│   ├── scripts/download_models.py
+│   ├── desktop.py, desktop.spec  version Windows autonome
+│   ├── scripts/                  modèles, essai de la version Windows
 │   ├── app/
 │   │   ├── main.py               API HTTP
 │   │   ├── jobs.py               file d'attente, suivi, annulation, nettoyage
@@ -87,7 +99,7 @@ partition-midi/
    graphique).
 4. **music21 et mido** : reconstruction des mesures, MusicXML propre, MIDI.
 
-Trois choix qui ne vont pas de soi :
+Quatre choix qui ne vont pas de soi :
 
 - **Le moteur reçoit des niveaux de gris, pas l'image binarisée.** Celle-ci sert à trouver
   l'inclinaison et les portées. Envoyée au moteur, elle fait tomber les notes bien placées de 100 %
@@ -96,6 +108,8 @@ Trois choix qui ne vont pas de soi :
   le reste du morceau. Le chiffrage est donc déduit (ou imposé dans l'interface) et chaque mesure
   ramenée à sa longueur. Sur la même partition, cela fait passer les notes bien placées de 33 % à
   100 %.
+- **Les pages sont mises à l'échelle d'après l'écart entre les lignes de portée**, et non d'après leur
+  surface comme le fait oemer : sinon, recadrer une image dégrade la lecture.
 - **Des versions sont figées** (`onnxruntime`, `scikit-learn`, Python 3.11) : les versions récentes
   d'onnxruntime refusent le modèle d'oemer.
 

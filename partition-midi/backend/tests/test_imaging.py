@@ -61,6 +61,12 @@ def test_photo_is_flattened(piano_page):
     assert np.median(border) > 230
 
 
+def test_staves_get_the_same_scale_whatever_the_framing(piano_page):
+    for page in (piano_page, piano_page[:500], np.kron(piano_page, np.ones((2, 2, 1), np.uint8))):
+        image = imaging.preprocess(page).image
+        assert abs(imaging.find_staves(imaging.to_ink(image))[1] - 17) < 1
+
+
 def test_deskew(piano_page):
     h, w = piano_page.shape[:2]
     matrix = cv2.getRotationMatrix2D((w / 2, h / 2), 6, 1)
