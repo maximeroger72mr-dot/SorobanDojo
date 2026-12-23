@@ -15,9 +15,10 @@ mido>=1.3,<2
 
 # Dépendances d'oemer. oemer lui-même s'installe à part, avec --no-deps (voir
 # requirements-omr.txt) : son paquet exige onnxruntime-gpu, inutile sans carte NVIDIA.
-# - onnxruntime : les versions récentes (constaté en 1.32) refusent le modèle d'oemer.
+# - onnxruntime : les versions récentes (constaté en 1.32) refusent le modèle d'oemer, et sous
+#   Windows les versions intermédiaires exigent une bibliothèque Microsoft très récente.
 # - scikit-learn : version exacte avec laquelle ses classifieurs ont été enregistrés.
-onnxruntime==1.23.2
+onnxruntime==1.18.1
 scikit-learn==1.2.0
 scipy>=1.10
 matplotlib>=3.8

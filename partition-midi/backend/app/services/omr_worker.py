@@ -79,6 +79,9 @@ def fast_inference(model_path: str, img_path: str, **_ignored):
 
 
 def run(img_path: str, out_path: str) -> None:
+    # En premier : sous Windows, scikit-learn charge une vieille msvcp140.dll qui empêcherait
+    # ensuite onnxruntime de démarrer.
+    import onnxruntime  # noqa: F401
     from oemer import build_system, ete
 
     original_get_key = build_system.Measure.get_key
