@@ -1,0 +1,122 @@
+// 0.64 : données fiables (réparation, import, séries interrompues) et suivi juste (justesse estimée, or, plan).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.localStorage = { m: new Map(), getItem(k) { return this.m.get(k) ?? null; }, setItem(k, v) { this.m.set(k, v); }, removeItem(k) { this.m.delete(k); } };
+const p = await import('../src/core/progression.js');
+const { partsColonne, gestesFragiles, estimer, COLONNES_MIN } = await import('../src/core/justesse.js');
+const { categorieSession, planMois } = await import('../src/core/semaine.js');
+const { SOUS_PALIERS } = await import('../src/core/curriculum.js');
+const { bilanHebdo } = await import('../src/core/bilan.js');
+const { gestesCibles } = await import('../src/core/cinqBlocs.js');
+await p.chargerProgression();
+const seance = (n, date = '2026-12-01') => ({ date, horodatage: n, module: 'planches', mode: 'x', total: 10, justes: 9, dureeMs: 1000 });
+const save = (o = {}) => ({ version: 2, sessions: [seance(1)], motifs: {}, paliers: {}, records: {}, reglages: {}, ...o });
+
+test('réparation : blocs à null, éléments null, geste inconnu : le reste est gardé', () => {
+  const d = p.reparer(save({ motifs: { '+1:petit': { hist: [null, { ok: 1, t: 1 }] }, zz: { hist: [] }, '+2:petit': null }, paliers: null, tables: null, mesures: [null, { a: 1 }], drills: { x: null }, stats: null, seance: 'x' }));
+  assert.equal(d.sessions.length, 1);
+  assert.deepEqual(Object.keys(d.motifs), ['+1:petit']);
+  assert.equal(d.motifs['+1:petit'].hist.length, 1);
+  assert.deepEqual(d.mesures, [{ a: 1 }]);
+  assert.deepEqual(d.drills, {});
+  for (const k of ['paliers', 'tables', 'stats', 'seance']) assert.equal(k in d, false, k);
+  assert.equal(d.avis.length, 1);
+  assert.equal(p.reparer(save()).avis, undefined, 'une sauvegarde saine n\'est pas annoncée abîmée');
+});
+
+test('import : un texte refusé ne change rien ; remplacer se prévoit et s\'annule', async () => {
+  await p.importerDonnees(JSON.stringify(save({ sessions: [seance(1), seance(2)] })), 'remplacer');
+  const avant = JSON.stringify(p.progression());
+  await assert.rejects(p.importerDonnees('{"version":3,"sessions":[]}', 'remplacer'), /plus récente/);
+  await assert.rejects(p.importerDonnees('{', 'remplacer'), /JSON illisible/);
+  assert.equal(JSON.stringify(p.progression()), avant);
+  const autre = JSON.stringify(save({ sessions: [seance(2), null], paliers: null }));
+  const a = p.apercuImport(autre);
+  assert.deepEqual([a.seances, a.actuelles, a.perdues], [1, 2, 1]);
+  await p.importerDonnees(autre, 'remplacer');
+  assert.equal(p.progression().sessions.length, 1);
+  assert.ok(p.avantImport());
+  await p.annulerImport();
+  assert.equal(p.progression().sessions.length, 2);
+  await p.importerDonnees(JSON.stringify(save({ sessions: [seance(3)] })), 'fusionner');
+  assert.equal(p.progression().sessions.length, 3);
+});
+
+test('parts d\'erreur : partagées entre les amis, tout sur le geste situé, rien si juste', () => {
+  const gestes = ['+1:direct', '+3:petit', '+8:grand', '+3:petit'];
+  assert.deepEqual(partsColonne({ juste: true, gestes }), { '+1:direct': 0, '+3:petit': 0, '+8:grand': 0 });
+  assert.deepEqual(partsColonne({ juste: false, gestes }), { '+1:direct': 0, '+3:petit': 0.5, '+8:grand': 0.5 });
+  assert.deepEqual(partsColonne({ juste: false, gestes, situes: ['+8:grand'] }), { '+1:direct': 0, '+3:petit': 0, '+8:grand': 1 });
+  assert.deepEqual(partsColonne({ juste: false, gestes: ['+1:direct'] }), { '+1:direct': 1 });
+});
+
+test('gestes fragiles : seulement celui qui porte bien plus d\'erreurs, et jamais sur peu de colonnes', () => {
+  const serie = (n, tous) => Array.from({ length: n }, (_, i) => (i % tous === 0 ? 0.5 : 0));
+  const m = { '+3:petit': { estime: serie(80, 3) }, '+8:grand': { estime: serie(80, 20) }, '-7:grand': { estime: serie(80, 20) }, '+6:mixte': { estime: serie(80, 20) }, '+4:petit': { estime: serie(80, 20) } };
+  assert.deepEqual(gestesFragiles(m).map((x) => x.cle), ['+3:petit']);
+  assert.equal(estimer({ estime: serie(COLONNES_MIN - 1, 2) }), null);
+  assert.deepEqual(gestesFragiles(Object.fromEntries(Object.keys(m).map((c) => [c, { estime: serie(80, 10) }]))), []);
+});
+
+test('un geste fragile mais rapide entre dans les deux gestes du jour', () => {
+  const paliers = Object.fromEntries(SOUS_PALIERS.filter((s) => /^p[1-4]-\d/.test(s.id)).map((s) => [s.id, { reps: 20, justes: 20, valide: '2026-11-01' }]));
+  const f = (tous, t) => ({ essais: 80, erreurs: 0, hist: [], sem: { '2026-12-07': [t, t, t, t] }, estime: Array.from({ length: 80 }, (_, i) => (i % tous === 0 ? 0.5 : 0)) });
+  const d = { sessions: [], paliers, records: {}, reglages: {}, motifs: { '+3:petit': f(3, 1), '+8:grand': f(20, 3), '+7:grand': f(20, 2.6), '-7:grand': f(20, 1.2), '-2:petit': f(20, 1.2) } };
+  assert.deepEqual(gestesCibles(d, '2026-12-16'), ['+3:petit', '+8:grand']);
+});
+
+test('noterGestes : la colonne fausse est comptée ; désigner la ligne corrige les parts', async () => {
+  const d = p.progression();
+  d.motifs = {};
+  const col = ['+3:petit', '+8:grand'];
+  await p.noterGestes(col, [], 2);
+  const b = await p.noterGestes([], [], 2, { colonne: col });
+  assert.deepEqual([d.motifs['+3:petit'].estime.at(-1), d.motifs['+8:grand'].estime.at(-1)], [0.5, 0.5]);
+  await p.noterGestes([], ['+3:petit'], 2, { confirme: true, corrige: true, retirerProbables: b });
+  assert.deepEqual([d.motifs['+3:petit'].estime.at(-1), d.motifs['+8:grand'].estime.at(-1)], [1, 0]);
+  const n = d.motifs['+3:petit'].estime.length;
+  await p.noterGestes([], [], 2, { colonne: col });
+  await p.noterGestes([], [], null, { corrige: true }); // « mon soroban était juste »
+  assert.equal(d.motifs['+3:petit'].estime.length, n + 1);
+  assert.equal(d.motifs['+3:petit'].estime.at(-1), 0);
+  await p.noterGestes([], [], 2, { colonne: ['-9:grand'] });
+  assert.equal(d.motifs['-9:grand'].estime, undefined);
+});
+
+test('or : daté au premier passage, annoncé une seule semaine', async () => {
+  const d = p.progression();
+  d.motifs = {};
+  for (let i = 0; i < 40; i++) await p.noterGestes(['+3:petit'], [], 1.2);
+  const date = p.aujourdhui();
+  assert.equal(d.motifs['+3:petit'].orLe, date);
+  assert.equal(bilanHebdo(d, date).enOr.length, 1);
+  assert.equal(bilanHebdo(d, '2099-01-01').enOr.length, 0);
+  const ancien = p.daterOrs({ motifs: { '+4:petit': { hist: Array.from({ length: 30 }, () => ({ ok: 1, t: 1 })) } } });
+  assert.equal(ancien.motifs['+4:petit'].orLe, 'avant');
+});
+
+test('série interrompue : comptée, sans cocher l\'activité', async () => {
+  await p.enregistrerSession({ module: 'quotidien', mode: 'ticket', reglages: { interrompue: true }, total: 4, justes: 3, dureeMs: 9000 });
+  assert.equal(p.faitAujourdhui('quotidien'), false);
+  assert.equal(p.progression().sessions.at(-1).total, 4);
+});
+
+test('catégorie d\'une séance : anzan, dictée, vérification', () => {
+  const anzan = SOUS_PALIERS.find((s) => s.type === 'anzan').id;
+  assert.equal(categorieSession({ module: 'lecons', reglages: { sousPalier: anzan } }), 'anzan');
+  assert.equal(categorieSession({ module: 'lecons', reglages: { sousPalier: 'p3-1' } }), 'apprendre');
+  assert.equal(categorieSession({ module: 'dictee', mode: 'yomiage' }), 'vitesse');
+  assert.equal(categorieSession({ module: 'dictee', mode: 'anzan' }), 'anzan');
+  assert.equal(categorieSession({ module: 'minaoshi' }), 'consolider');
+});
+
+test('plan du mois : la multiplication suit la porte de l\'application, dès les grands amis en addition', () => {
+  const ids = SOUS_PALIERS.filter((s) => /^p[012]-|^p3-[0-4]$|^p6-a$/.test(s.id)).map((s) => s.id);
+  const d = { sessions: [], tables: {}, motifs: {}, records: {}, paliers: Object.fromEntries(ids.map((id) => [id, { valide: '2026-11-01' }])) };
+  assert.ok(planMois(d, '2026-12-16').some((s) => s.lecons.some((x) => /^p6-/.test(x.id))));
+  delete d.paliers['p6-a'];
+  const suite = planMois(d, '2026-12-16').flatMap((s) => s.lecons.map((x) => x.id));
+  const mul = suite.findIndex((id) => /^p6-\d/.test(id));
+  assert.ok(suite.includes('p6-a') && (mul < 0 || mul > suite.indexOf('p6-a')));
+});

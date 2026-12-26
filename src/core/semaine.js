@@ -7,15 +7,25 @@
  * Fonctions pures.
  */
 
-import { SOUS_PALIERS, pisteDe } from './curriculum.js';
+import { SOUS_PALIERS, sousPalier, pisteDe } from './curriculum.js';
+import { porteMulDiv } from './parcours.js';
 
 const CATEGORIES = [
-  { id: 'apprendre', nom: 'Apprendre', modules: ['lecons'] },
-  { id: 'consolider', nom: 'Consolider', modules: ['revisions', 'erreurs', 'verification'] },
-  { id: 'vitesse', nom: 'Vitesse et volume', modules: ['planches', 'rythme', 'drills', 'defis', 'marches', 'muldiv', 'jeux', 'quotidien'] },
-  { id: 'anzan', nom: 'Anzan', modules: ['anzan', 'dictee'] },
-  { id: 'examens', nom: 'Examens', modules: ['examen', 'epreuves'] },
+  { id: 'apprendre', nom: 'Apprendre', modules: ['lecons', 'lecture'] },
+  { id: 'consolider', nom: 'Consolider', modules: ['revisions', 'erreurs', 'verification', 'minaoshi', 'naoshi'] },
+  { id: 'vitesse', nom: 'Vitesse et volume', modules: ['planches', 'rythme', 'drills', 'defis', 'marches', 'muldiv', 'jeux', 'quotidien', 'circuit', 'dictee', 'denpyo'] },
+  { id: 'anzan', nom: 'Anzan', modules: ['anzan'] },
+  { id: 'examens', nom: 'Examens', modules: ['examen', 'epreuves', 'positionnement'] },
 ];
+/**
+ * 0.64 (audit 0.62, B6) : la catégorie d'une séance. Les leçons d'anzan et la dictée de tête comptent en
+ * anzan ; la dictée sur soroban, en vitesse et volume.
+ */
+export function categorieSession(s) {
+  if (s.module === 'lecons' && sousPalier(s.reglages?.sousPalier)?.mental) return 'anzan';
+  if (s.module === 'dictee' && s.mode === 'anzan') return 'anzan';
+  return CATEGORIES.find((x) => x.modules.includes(s.module))?.id ?? null;
+}
 const ajouter = (date, n) => new Date(new Date(`${date}T12:00`).getTime() + n * 86400000).toISOString().slice(0, 10);
 
 /** Répartition du temps des 7 derniers jours (minutes et parts) et la catégorie qui a manqué. */
@@ -24,8 +34,8 @@ export function equilibreSemaine(d, date) {
   const min = Object.fromEntries(CATEGORIES.map((c) => [c.id, 0]));
   for (const s of d.sessions ?? []) {
     if (s.date < depuis || s.date > date) continue;
-    const c = CATEGORIES.find((x) => x.modules.includes(s.module));
-    if (c) min[c.id] += (s.dureeMs ?? 0) / 60000;
+    const c = categorieSession(s);
+    if (c) min[c] += (s.dureeMs ?? 0) / 60000;
   }
   const total = Object.values(min).reduce((a, b) => a + b, 0);
   const parts = CATEGORIES.map((c) => ({ ...c, minutes: Math.round(min[c.id]), part: total ? min[c.id] / total : 0 }));
@@ -45,19 +55,20 @@ export function planMois(d, date) {
   const rythme = Math.max(1, Math.round(recentes / 4));
   const colonnes = SOUS_PALIERS.filter((sp) => pisteDe(sp) === 'colonnes' && !valide(sp.id) && sp.type !== 'theorie');
   const muldiv = SOUS_PALIERS.filter((sp) => pisteDe(sp) === 'muldiv' && !valide(sp.id));
-  // Alternance des deux pistes (la piste × ÷ seulement quand ses portes sont passées, ce qu'on ne peut
-  // pas prévoir ici : on la montre à partir de la leçon des tables, une fois les grands amis faits).
-  let muldivPossible = valide('p3-0');
-  let mulOk = valide('p5-4');
+  // Alternance des deux pistes. 0.64 (audit 0.62, B7) : la porte de × ÷ est celle du reste de l'application
+  // (parcours.porteMulDiv) ; les leçons qu'elle attend peuvent être validées, ou placées plus tôt dans ce
+  // plan. L'argent et les tables, imprévisibles, sont supposés acquis d'ici là.
+  const placees = new Set();
+  const ouverte = (sp) => porteMulDiv(d, sp).conditions.every((c) => c.ok || !c.lecon || valide(c.lecon) || placees.has(c.lecon));
   const file = [];
   let ic = 0;
   let im = 0;
-  while (file.length < rythme * 4 && (ic < colonnes.length || (muldivPossible && im < muldiv.length))) {
-    if (ic < colonnes.length) { const x = colonnes[ic++]; file.push(x); if (x.id === 'p3-0') muldivPossible = true; if (x.id === 'p5-4') mulOk = true; }
-    // (les tables dès les grands amis ; la multiplication sur le soroban après les cascades, voir porteMulDiv)
-    if (muldivPossible && im < muldiv.length && file.length < rythme * 4 && (mulOk || muldiv[im].id === 'p6-a')) file.push(muldiv[im++]);
-    else if (ic >= colonnes.length && muldivPossible && im < muldiv.length) file.push(muldiv[im++]);
-    else if (ic >= colonnes.length) break;
+  const placer = (x) => { file.push(x); placees.add(x.id); };
+  while (file.length < rythme * 4) {
+    const avant = file.length;
+    if (ic < colonnes.length) placer(colonnes[ic++]);
+    if (file.length < rythme * 4 && im < muldiv.length && ouverte(muldiv[im])) placer(muldiv[im++]);
+    if (file.length === avant) break;
   }
   const lundi = (x) => { const j = new Date(`${x}T12:00`); j.setDate(j.getDate() - ((j.getDay() + 6) % 7)); return j.toISOString().slice(0, 10); };
   const debut = lundi(date);

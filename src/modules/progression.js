@@ -21,7 +21,9 @@ import { estimerCouts, NOMS_COUT } from '../core/coutGestes.js';
 import { ouvrirDialogue, ouvrirDemo } from '../ui/panneauDemo.js';
 import { prochainSousPalier } from './lecons.js';
 import { meilleurPrekyu } from '../core/examen.js';
-import { revisionsDues, gestesAnzanFaibles } from '../core/progression.js';
+import { revisionsDues, gestesAnzanFaibles, CAUSES } from '../core/progression.js';
+import { estimer, gestesFragiles } from '../core/justesse.js';
+import { sansVitesse } from '../core/curriculum.js';
 import { volumeAuFormat } from '../core/formatKyu.js';
 
 /**
@@ -38,7 +40,7 @@ function ouJenSuis(app, d) {
     ['Leçons validées', 'LE fil du parcours : chaque leçon se valide par un mini-test (justesse et vitesse).'],
     ['Grade', '20e au 11e kyū : jalons propres à l\'application, par le passage de kyū. 10e au 1er kyū : obtenus quand les DEUX épreuves sont réussies, Nisshō et Zenkoren.'],
     ['Niveau d\'un geste', 'À découvrir, puis bronze → platine : la justesse ET la vitesse sur un geste précis (carte de maîtrise). Sert à choisir quoi retravailler.'],
-    ['Boîte de révision (1 à 5)', 'Combien de temps une leçon validée tient sans être revue. Sert à planifier les révisions.'],
+    ['Boîte de révision (1 à 6)', 'Combien de temps une leçon validée tient sans être revue. Sert à planifier les révisions.'],
     ['Médailles des drills, étoiles, records', 'Votre vitesse sur des exercices précis : pour le plaisir de progresser, sans effet sur le parcours.'],
     ['Série de jours', 'Votre régularité : quelques minutes chaque jour valent mieux qu\'une longue séance par semaine.'],
   ];
@@ -90,6 +92,14 @@ function detailGeste(app, cle) {
         h('button', { class: 'btn', onclick: (e) => { e.target.closest('dialog').close(); app.aller('rythme', { jeu: 'marathon', cibles: [cle], lignes: 40, auto: true }); } }, 'Marathon de ce geste (40 lignes)'),
         h('button', { class: 'btn', onclick: (e) => { e.target.closest('dialog').close(); app.aller('rythme', { jeu: 'lievre', cibles: [cle], chiffres: 1, auto: true }); } }, 'Lièvre sur ce geste')));
   });
+}
+
+/** 0.64 : décompte des causes d'erreur dites par l'élève (les 200 dernières). */
+function causesErreurs(d) {
+  const l = d.causes ?? [];
+  if (l.length < 5) return null;
+  const n = Object.entries(CAUSES).map(([cle, nom]) => ({ nom, k: l.filter((x) => x.cause === cle).length })).filter((x) => x.k).sort((a, b) => b.k - a.k);
+  return h('p', {}, h('strong', {}, 'D\'où viennent vos erreurs (vos réponses) : '), n.map((x) => `${x.nom} ${Math.round((100 * x.k) / l.length)} %`).join(' · '), `, sur ${l.length} erreurs.`);
 }
 
 /** Carte de maîtrise (consultation) avec les cascades et le décompte des gestes acquis. */
@@ -250,7 +260,8 @@ export default {
           const ev = evaluerPalier(sp.id, familleLecon(sp));
           return h('tr', {}, h('td', {}, sp.titre), h('td', {}, `${e.reps} / ${sp.repetitions}`),
             h('td', {}, ev.essais ? `${Math.round(ev.reussite * 100)} %` : formaterPourcent(e.justes, e.reps)),
-            h('td', {}, formaterVitesse(ev.temps, familleLecon(sp))), h('td', {}, evolution(e.hist)), h('td', {}, badgeNiveau(ev)),
+            // 0.64 (B8) : au flash, le temps de réponse n'est pas une vitesse de calcul : on dit la durée d'affichage.
+            h('td', {}, sansVitesse(sp) ? (sp.duree ? `affichage ${sp.duree.toLocaleString('fr-FR')} s` : '—') : formaterVitesse(ev.temps, familleLecon(sp))), h('td', {}, sansVitesse(sp) ? '—' : evolution(e.hist)), h('td', {}, badgeNiveau(ev)),
             h('td', {}, !e.valide ? 'en cours' : e.carte?.acquise ? 'acquise' : e.carte ? `validée (boîte ${e.carte.boite})` : sp.type === 'theorie' ? 'lue' : 'validée'));
         })));
 
@@ -258,11 +269,14 @@ export default {
     const motifs = Object.entries(d.motifs).map(([cle, f]) => ({ cle, f, ev: evaluerMotif(cle) }))
       .sort((a, b) => a.ev.index - b.ev.index || detteEffective(b.f) - detteEffective(a.f) || b.f.essais - a.f.essais);
     if (motifs.length) {
+      const fragiles = new Set(gestesFragiles(d.motifs).map((x) => x.cle));
       el.append(h('h2', {}, 'Gestes en détail'),
+        h('p', { class: 'discret' }, 'Justesse estimée : une colonne fausse dit rarement quel geste a lâché ; l\'erreur est donc partagée entre ses amis. À partir de 30 colonnes, un geste « fragile » porte nettement plus d\'erreurs que les autres : la séance le fait travailler en premier. Une estimation, sans effet sur les médailles.'),
+        causesErreurs(d),
         h('p', { class: 'discret' }, `Seuils : ${NIVEAUX.filter((n) => n.reussite).map((n) => `${n.nom} ≥ ${Math.round(n.reussite * 100)} % de justes et ≥ ${cpm(n.temps.addsub)} CPM (≤ ${n.temps.addsub.toLocaleString('fr-FR')} s par chiffre)`).join(' ; ')}. Leçons après le 6e kyū : l'argent demande l'allure du grade préparé, l'or 20 % de mieux.`),
-        h('table', {}, h('tr', {}, ['Geste', 'Essais', 'Erreurs avérées', 'Réussite récente', 'Cadence', 'Niveau', 'À faire'].map((x) => h('th', {}, x))), // 0.42.1 : plus d'en-tête vide
+        h('table', {}, h('tr', {}, ['Geste', 'Essais', 'Erreurs avérées', 'Réussite récente', 'Justesse estimée', 'Cadence', 'Niveau', 'À faire'].map((x) => h('th', {}, x))), // 0.42.1 : plus d'en-tête vide
           motifs.map(({ cle, f, ev }) => h('tr', { class: 'cliquable', onclick: () => detailGeste(app, cle) }, h('td', {}, nomMotif(cle)), h('td', {}, f.essais), h('td', {}, f.erreurs),
-            h('td', {}, ev.essais ? `${Math.round(ev.reussite * 100)} %` : '—'), h('td', {}, formaterVitesse(ev.temps)), h('td', {}, badgeNiveau(ev)),
+            h('td', {}, ev.essais ? `${Math.round(ev.reussite * 100)} %` : '—'), h('td', { class: fragiles.has(cle) ? 'a-retravailler' : '' }, estimer(f) ? `${Math.round(estimer(f).justesse * 100)} %${fragiles.has(cle) ? ' · fragile' : ''}` : '—'), h('td', {}, formaterVitesse(ev.temps)), h('td', {}, badgeNiveau(ev)),
             h('td', { class: detteEffective(f) > SEUIL_DIFFICULTE ? 'a-retravailler' : 'discret' }, detteEffective(f) > SEUIL_DIFFICULTE ? 'à retravailler' : ev.manque.length && ev.prochain ? `→ ${ev.manque.join(', ')}` : '')))),
         h('button', {
           class: 'btn', style: 'margin-top:12px',

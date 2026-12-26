@@ -478,9 +478,10 @@ export function porteMulDiv(d, sp) {
   // 0.41.1 : chaque condition en clair, cochée ou non (liste affichée une fois, au-dessus de la
   // première leçon fermée), et un résumé court pour la ligne de la leçon.
   const conditions = [];
-  const cond = (ok, texte, court) => conditions.push({ ok, texte, court });
+  // lecon : la leçon attendue par la condition (pour le plan du mois, voir semaine.planMois).
+  const cond = (ok, texte, court, lecon = null) => conditions.push({ ok, texte, court, lecon });
   if (sp.id === 'p6-a') {
-    cond(estValide(d, 'p3-0'), 'la leçon « Les paires qui font 10 » validée', 'les paires qui font 10');
+    cond(estValide(d, 'p3-0'), 'la leçon « Les paires qui font 10 » validée', 'les paires qui font 10', 'p3-0');
   } else {
     const lecons = (ids, quoi) => {
       for (const x of ids.map((id) => SOUS_PALIERS.find((y) => y.id === id)).filter(Boolean)) {
@@ -489,12 +490,12 @@ export function porteMulDiv(d, sp) {
         // passe en rattrapage (voir prof.leconsSousArgent) et la piste × ÷ s'ouvre quand même.
         const valide = estValide(d, x.id);
         const ok = valide && (niveauLeconCourt(d, x) >= 2 || joursPratiqueDepuis(d, d.paliers[x.id].valide) >= JOURS_PORTE_MULDIV);
-        cond(ok, valide ? `« ${x.titre} » en argent (ou ${JOURS_PORTE_MULDIV} jours de pratique après sa validation)` : `« ${x.titre} » validée`, quoi);
+        cond(ok, valide ? `« ${x.titre} » en argent (ou ${JOURS_PORTE_MULDIV} jours de pratique après sa validation)` : `« ${x.titre} » validée`, quoi, x.id);
       }
     };
     const parUn = estMulParUn(sp);
     lecons(parUn ? GESTES_MUL_1 : GESTES_MUL, 'gestes d\'addition');
-    cond(estValide(d, 'p6-a'), 'la leçon des tables « 1 × 1 » validée', 'leçon des tables');
+    cond(estValide(d, 'p6-a'), 'la leçon des tables « 1 × 1 » validée', 'leçon des tables', 'p6-a');
     const diag = diagnosticTablesFait(d.tables ?? {});
     if (!parUn) cond(diag, 'le diagnostic des 81 produits fait (Drills, Tables)', 'diagnostic des tables');
     if (diag && !parUn) {

@@ -80,7 +80,6 @@ export function apresControle(carte, reussi, date) {
   return reussi ? { ...carte, controle: date } : { boite: 3, echeance: ajouterJours(date, INTERVALLES[2]) };
 }
 
-/** Révision mélangée (0.38) : 3 leçons au plus ; 5 calculs chacune à 2 leçons, 4 à 3 leçons. */
-// 0.41 : 8 leçons au plus (avant 3) : 5 calculs chacune à 2, 4 à 3, 3 au-delà (24 au plus).
+/** Révision mélangée : 8 leçons au plus ; 5 calculs chacune à 2 leçons, 4 à 3, 3 au-delà (24 au plus). */
 export const MELANGE_MAX = 8;
 export const calculsMelange = (n) => (n <= 2 ? 5 * n : n === 3 ? 12 : Math.min(24, 3 * n));

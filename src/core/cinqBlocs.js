@@ -20,6 +20,7 @@ import { gesteTravaillable } from './colonneGeste.js';
 import { motifsAppris } from './parcours.js';
 import { NIVEAUX, SURCOUT_FEUILLE_S, mediane } from './maitrise.js';
 import { nomMotif } from './motifs.js';
+import { gestesFragiles } from './justesse.js';
 import { sousPalier } from './curriculum.js';
 
 export const OBJECTIF_CINQ_BLOCS = 20; // minutes par jour : en dessous, la séance courte (3 blocs)
@@ -103,15 +104,17 @@ export function suiviGeste(d, cle, date) {
 
 /**
  * Les deux gestes du moment : ceux déjà commencés et pas encore acquis d'abord (un geste ne change pas
- * d'un jour à l'autre au gré des mesures), puis les plus lents. Vide : rien de lent, séance classique.
+ * d'un jour à l'autre au gré des mesures), puis (0.64) les fragiles, même rapides : ils portent nettement
+ * plus d'erreurs que les autres ; puis les plus lents. Vide : rien à travailler, séance classique.
  */
 export function gestesCibles(d, date, nombre = 2) {
   const suivis = [...motifsAppris(d)].filter(gesteTravaillable).map((cle) => ({ ...suiviGeste(d, cle, date), temps: tempsRecent(d.motifs?.[cle]) }));
   const repose = (x) => (x.acquisLe && x.acquisLe > ajouterJours(date, -REPOS)) || (x.jours >= JOURS_MAX && x.dernier > ajouterJours(date, -REPOS));
   const libres = suivis.filter((x) => !repose(x));
   const enCours = libres.filter((x) => x.jours && !x.acquisLe).sort((a, b) => (a.dernier < b.dernier ? 1 : a.dernier > b.dernier ? -1 : b.jours - a.jours));
-  const lents = libres.filter((x) => !enCours.includes(x) && x.temps != null && x.temps > seuil()).sort((a, b) => b.temps - a.temps);
-  return [...enCours, ...lents].slice(0, nombre).map((x) => x.cle);
+  const fragiles = gestesFragiles(d.motifs).map((g) => libres.find((x) => x.cle === g.cle)).filter((x) => x && !enCours.includes(x));
+  const lents = libres.filter((x) => !enCours.includes(x) && !fragiles.includes(x) && x.temps != null && x.temps > seuil()).sort((a, b) => b.temps - a.temps);
+  return [...enCours, ...fragiles, ...lents].slice(0, nombre).map((x) => x.cle);
 }
 
 const rythmeFait = (s, mode, cibles) => s.module === 'rythme' && s.mode === mode && s.reglages?.cibles?.length === cibles.length && cibles.every((c) => s.reglages.cibles.includes(c));
@@ -137,10 +140,11 @@ const POURQUOI = {
 /** Bloc 2 : une planche (ou, un jour sur deux à la dernière étape, le lièvre) pour chaque geste. */
 export function pointsGestes(d, date, cibles, minutes, depuis) {
   const part = Math.max(3, Math.round(minutes / cibles.length));
+  const fragiles = new Set(gestesFragiles(d.motifs).map((x) => x.cle));
   return cibles.map((cle) => {
     const s = suiviGeste(d, cle, date);
     const e = s.etape;
-    const commun = { blocSeance: 'gestes', titre: `${nomMotif(cle)} · ${e.nom} (${s.numero} sur ${s.sur})`, pourquoi: POURQUOI[e.id] };
+    const commun = { blocSeance: 'gestes', titre: `${nomMotif(cle)} · ${e.nom} (${s.numero} sur ${s.sur})`, pourquoi: `${fragiles.has(cle) ? 'Vos colonnes fausses contiennent ce geste bien plus souvent que les autres. ' : ''}${POURQUOI[e.id]}` };
     if (e.id === 'accelerer' && s.jours % 2 === 1) {
       const f = formatRythme(d, date, 'lievre');
       return { ...commun, id: `geste-lievre:${cle}`, minutes: 4, detail: 'le lièvre sur ce geste, 3 min 30 : il accélère tant que vous tenez',

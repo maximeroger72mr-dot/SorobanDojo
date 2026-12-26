@@ -54,6 +54,18 @@ ipcMain.handle('progression:ecrire', (evt, donnees) => {
   return true;
 });
 
+/** 0.64 : les copies automatiques (écran de secours, Réglages) : leurs dates, et le contenu de l'une d'elles. */
+const dossierCopies = () => path.join(path.dirname(fichierProgression()), 'sauvegardes');
+ipcMain.handle('progression:copies', () => {
+  try {
+    return fs.readdirSync(dossierCopies()).map((n) => /^progression-(\d{4}-\d{2}-\d{2})\.json$/.exec(n)?.[1]).filter(Boolean).sort().reverse();
+  } catch { return []; }
+});
+ipcMain.handle('progression:copie', (evt, jour) => {
+  if (!evt.senderFrame?.url?.startsWith('file://') || !/^\d{4}-\d{2}-\d{2}$/.test(jour)) return null;
+  try { return fs.readFileSync(path.join(dossierCopies(), `progression-${jour}.json`), 'utf8'); } catch { return null; }
+});
+
 function creerMenu() {
   const mac = process.platform === 'darwin';
   const modele = [

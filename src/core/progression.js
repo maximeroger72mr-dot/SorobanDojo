@@ -32,7 +32,8 @@ import { correctionsDrills } from './drills.js';
 import { SYSTEMES } from './epreuves.js';
 import { succesObtenus, SUCCES } from './succes.js';
 import { instantane, bilanSeance } from './bilan.js';
-import { exporter, lireExport, fusionner } from './sauvegarde.js';
+import { exporter, lireExport, fusionner, apercu } from './sauvegarde.js';
+import { partsColonne, ajouterPart } from './justesse.js';
 import { VERSION_APPLI, comparerVersions } from './version.js';
 import { SOUS_PALIERS, PALIERS, chiffresColonne, evaluerLecon, familleLecon, pisteDe, definirExclusMul } from './curriculum.js';
 import { evaluerTestTables, apresTestTables } from './testTables.js';
@@ -166,16 +167,27 @@ export function rattraperLecons(d) {
 const FORMES = {
   sessions: 'liste', records: 'dico', motifs: 'dico', paliers: 'dico', reglages: 'dico', avis: 'liste', stats: 'dico', succes: 'dico',
   tables: 'dico', memoTables: 'dico', drills: 'dico', erreursColonnes: 'liste', volume: 'dico', vitesseFamilles: 'dico', feuilles: 'liste',
-  rythmes: 'liste', planches: 'liste', lecture: 'liste', testTables: 'dico', verifications: 'liste', colonnesTemps: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste',
+  rythmes: 'liste', planches: 'liste', lecture: 'liste', testTables: 'dico', verifications: 'liste', colonnesTemps: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste', causes: 'liste',
 };
+/** Dictionnaires de fiches : une fiche à null y est toujours une donnée abîmée. */
+const FICHES = ['tables', 'memoTables', 'drills', 'gestesAnzan', 'vitesseFamilles'];
 const estDico = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 export function reparer(lu) {
   const abimes = [];
   for (const [k, forme] of Object.entries(FORMES)) {
     const v = lu[k];
-    if (v === undefined || v === null) continue;
-    if (forme === 'liste' ? !Array.isArray(v) : !estDico(v)) { abimes.push(k); delete lu[k]; }
+    if (v === undefined) continue;
+    // 0.64 (audit 0.62, B2) : un bloc à null, ou un élément null dans une liste, donnait un écran blanc.
+    if (forme === 'liste' ? !Array.isArray(v) : !estDico(v)) { abimes.push(k); delete lu[k]; continue; }
+    if (forme === 'liste' && k !== 'sessions') { // les séances sont vérifiées plus bas
+      const sains = v.filter((x) => x !== null && x !== undefined);
+      if (sains.length < v.length) { abimes.push(k); lu[k] = sains; }
+    } else if (FICHES.includes(k)) {
+      for (const [c, x] of Object.entries(v)) if (x === null) { delete v[c]; abimes.push(c); }
+    }
   }
+  // La séance en cours et la séance terminée se recalculent : mal formées, elles s'oublient sans bruit.
+  for (const k of ['seance', 'seanceTerminee']) if (lu[k] != null && !estDico(lu[k])) delete lu[k];
   if (typeof lu.version !== 'number') lu.version = VERSION;
   if (Array.isArray(lu.sessions)) {
     const n = lu.sessions.length;
@@ -184,8 +196,11 @@ export function reparer(lu) {
   }
   for (const k of ['motifs', 'paliers', 'records']) {
     for (const [c, f] of Object.entries(lu[k] ?? {})) {
-      if (!estDico(f)) { delete lu[k][c]; abimes.push(c); continue; }
+      // Un geste au nom inconnu faisait planter l'accueil (0.64).
+      if (!estDico(f) || (k === 'motifs' && !/^([+-]\d:(direct|petit|grand|mixte)|cascade[+-])$/.test(c))) { delete lu[k][c]; abimes.push(c); continue; }
       if (f.hist !== undefined && !Array.isArray(f.hist)) { f.hist = []; abimes.push(c); }
+      if (f.hist && k !== 'records' && !f.hist.every(estDico)) { f.hist = f.hist.filter(estDico); abimes.push(c); }
+      if (f.estime !== undefined && !(Array.isArray(f.estime) && f.estime.every(Number.isFinite))) delete f.estime;
     }
   }
   if (!estDico(lu.stats)) delete lu.stats;
@@ -197,7 +212,18 @@ export function reparer(lu) {
 }
 
 /** Complète des données lues avec les champs par défaut. */
-const completer = (lu) => migrerPaliersDictee(dedoublerVerifications(retimerDirects(corrigerDirects(rattraperLecons({ ...vide(), ...lu, reglages: { ...vide().reglages, ...lu.reglages } })))));
+const completer = (lu) => daterOrs(migrerPaliersDictee(dedoublerVerifications(retimerDirects(corrigerDirects(rattraperLecons({ ...vide(), ...lu, reglages: { ...vide().reglages, ...lu.reglages } }))))));
+
+/**
+ * 0.64 (une fois) : la date du premier passage en or de chaque geste (audit 0.62, B4 : le bilan annonçait
+ * chaque semaine les mêmes gestes). Ceux qui sont déjà en or : date inconnue, jamais annoncés.
+ */
+export function daterOrs(d) {
+  if ((d.correctifs ?? []).includes('or-0.64')) return d;
+  for (const f of Object.values(d.motifs ?? {})) if (!f.orLe && evaluer(f.hist ?? []).index >= 3) f.orLe = 'avant';
+  d.correctifs = [...(d.correctifs ?? []), 'or-0.64'];
+  return d;
+}
 
 /**
  * 0.46 (une fois) : le temps des gestes directs était celui de toutes leurs colonnes, ralenties par
@@ -298,6 +324,18 @@ export function heriterMarches(d) {
   return d;
 }
 
+/** 0.64 : la sauvegarde n'a pas pu être lue au démarrage (l'application propose alors l'écran de secours). */
+let perdue = false;
+export const sauvegardePerdue = () => perdue;
+/** 0.64 : les copies automatiques des jours précédents (application seulement) : dates, de la plus récente. */
+export const copiesDuJour = async () => { try { return await globalThis.stockage?.copies?.() ?? []; } catch { return []; } };
+/** Revient à la copie automatique d'un jour. */
+export async function restaurerCopie(jour) {
+  const texte = await globalThis.stockage?.copie?.(jour);
+  if (!texte) throw new Error('Cette copie est introuvable.');
+  await importerDonnees(texte, 'remplacer');
+}
+
 /**
  * À appeler une fois au démarrage. Ne lève jamais : en cas de problème, l'état du stockage
  * (stockage()) le dit, et rien n'est écrasé.
@@ -312,12 +350,14 @@ export async function chargerProgression() {
     return donnees;
   }
   if (lu?.illisible) {
+    perdue = true;
     donnees = vide();
     donnees.avis.push(`Votre sauvegarde était illisible (fichier abîmé). Elle a été mise de côté sans être effacée (${lu.illisible}) ; l'application repart de zéro. Si vous avez un export récent, importez-le dans Progression → Sauvegarde.`);
     lu = null;
   } else if (lu && !estDico(lu)) {
     // 0.48 : un fichier lisible mais qui n'est pas une sauvegarde (un nombre, une liste…).
     donnees = vide();
+    perdue = true;
     donnees.avis.push('Le fichier de sauvegarde ne contenait pas une progression : l\'application repart de zéro. Si vous avez un export récent, importez-le dans Progression → Sauvegarde.');
     lu = null;
   } else if (lu && typeof lu.version === 'number' && lu.version > VERSION) {
@@ -512,6 +552,20 @@ export function statistiques() {
 // ------------------------------------------------------------------ gestes (motifs)
 
 const fiche = (c) => (donnees.motifs[c] ??= { essais: 0, erreurs: 0, dette: 0, hist: [] });
+/** 0.64 : parts d'erreur de la dernière colonne fausse (corrigées si l'élève désigne la ligne). */
+let dernieresParts = null;
+// Seulement pour les gestes déjà pratiqués : une colonne fausse ne crée pas de fiche.
+const noterParts = (parts) => { for (const [c, x] of Object.entries(parts)) if (donnees.motifs[c]) ajouterPart((donnees.motifs[c].estime ??= []), x); };
+
+/** 0.64 : cause d'une erreur, dite par l'élève (facultatif, voir ui/serie.js) : les 200 dernières. */
+export const CAUSES = { lu: 'nombre mal lu', geste: 'mauvais geste', retenue: 'retenue oubliée', tape: 'résultat mal tapé' };
+export async function noterCause(cause) {
+  if (!CAUSES[cause]) return;
+  const l = (donnees.causes ??= []);
+  l.push({ date: aujourdhui(), cause });
+  if (l.length > 200) l.shift();
+  await sauver();
+}
 
 /**
  * Enregistre les gestes d'un exercice.
@@ -567,7 +621,20 @@ export function gestesAnzanFaibles(d, n = 3) {
  *   le ou les gestes les plus durs reçoivent une erreur probable, partagée entre eux) ;
  *   retirerProbables : erreurs probables de la même colonne à annuler (l'élève a désigné la ligne)
  */
-export async function noterGestes(reussis, rates, t, { confirme = false, format = null, horsReference = false, colonne = null, retirerProbables = [], unites = null } = {}) {
+export async function noterGestes(reussis, rates, t, { confirme = false, format = null, horsReference = false, colonne = null, retirerProbables = [], unites = null, corrige = false } = {}) {
+  // 0.64 : justesse estimée (core/justesse.js) : toute colonne compte, même si l'erreur n'est pas située.
+  // corrige : l'élève précise la dernière colonne fausse (ligne désignée, ou aucun geste en cause).
+  if (corrige) {
+    if (dernieresParts) {
+      for (const c of Object.keys(dernieresParts)) donnees.motifs[c]?.estime?.pop();
+      noterParts(partsColonne({ juste: !rates.length, gestes: Object.keys(dernieresParts), situes: rates }));
+    }
+    dernieresParts = null;
+  } else if (reussis.length || colonne?.length) {
+    const parts = partsColonne({ juste: reussis.length > 0, gestes: reussis.length ? reussis : colonne, situes: rates });
+    noterParts(parts);
+    dernieresParts = reussis.length ? null : parts;
+  } else dernieresParts = null;
   // 0.50 : colonne juste et chronométrée, au format de référence : pour estimer le coût de chaque famille.
   if (reussis.length && t != null && unites && !horsReference) ajouterColonne((donnees.colonnesTemps ??= []), resumerColonne(reussis, unites, t * unites));
   // Vitesse « isolée » : mesurée dans une colonne où le geste n'a pour voisins que des gestes de
@@ -601,6 +668,11 @@ export async function noterGestes(reussis, rates, t, { confirme = false, format 
       (f.isole ??= []).push(Math.round(t * 100) / 100);
       if (f.isole.length > 40) f.isole.shift();
     }
+  }
+  // 0.64 : premier passage en or, daté une fois pour toutes.
+  for (const c of new Set(reussis)) {
+    const f = fiche(c);
+    if (!f.orLe && evaluer(f.hist).index >= 3) f.orLe = aujourdhui();
   }
   const bilan = [];
   const limite = ajouterJours(aujourdhui(), -FENETRE_SOUPCON);
@@ -1425,24 +1497,66 @@ export function minutesAujourdhui() {
 /** Activités déjà faites aujourd'hui (modules et modes). */
 export function faitAujourdhui(module, mode) {
   const j = aujourdhui();
-  return donnees.sessions.some((s) => s.date === j && s.module === module && (mode === undefined || s.mode === mode));
+  return donnees.sessions.some((s) => s.date === j && s.module === module && !(s.reglages?.interrompue && module !== 'dictee') && (mode === undefined || s.mode === mode));
 }
 
 // ------------------------------------------------------------------ export / import
 
 export const exporterDonnees = () => exporter(donnees);
 
+/** Lit, vérifie, répare et complète un export, sans toucher aux données actuelles. Lève une erreur lisible. */
+function preparerImport(texte) {
+  const lu = lireExport(texte);
+  if (lu.version > VERSION) throw new Error('Cette sauvegarde vient d\'une version plus récente de l\'application : mettez-la à jour d\'abord.');
+  try {
+    const d = reparer(lu);
+    const complet = completer(d.version < VERSION ? migrer(d) : d);
+    instantane(complet, []); // lit les gestes, les leçons et les records : illisibles, ils sont refusés ici
+    return complet;
+  } catch {
+    throw new Error('Cette sauvegarde est trop abîmée pour être lue. Rien n\'a été changé.');
+  }
+}
+
+/** 0.64 : ce que contient un export, et ce que « Remplacer » ferait perdre. */
+export const apercuImport = (texte) => apercu(preparerImport(texte), donnees);
+
 /**
- * Importe une sauvegarde (texte JSON).
+ * Importe une sauvegarde (texte JSON). 0.64 (audit 0.62, B3) : tout est préparé sur une copie, réparée
+ * comme au démarrage ; les données actuelles ne changent qu'à la fin, et sont gardées 30 jours.
  * @param {'remplacer'|'fusionner'} mode
  */
 export async function importerDonnees(texte, mode) {
-  let d = lireExport(texte);
-  if (d.version < VERSION) d = migrer(d);
-  if (d.version > VERSION) throw new Error('Cette sauvegarde vient d\'une version plus récente de l\'application : mettez-la à jour d\'abord.');
-  const complet = rattraperLecons({ ...vide(), ...d, reglages: { ...vide().reglages, ...d.reglages } });
-  donnees = mode === 'fusionner' ? fusionner(donnees, complet) : complet;
-  heriterMarches(donnees);
-  donnees.reglages = mode === 'fusionner' ? donnees.reglages : complet.reglages;
+  const complet = preparerImport(texte);
+  const actuel = structuredClone(donnees);
+  const nouveau = heriterMarches(mode === 'fusionner' ? fusionner(actuel, complet) : complet);
+  garderAvantImport(actuel);
+  donnees = nouveau;
   await sauver();
+  // Version navigateur, plus de place : la progression passe avant la copie de secours.
+  if (etatStockage.etat === 'echec' && avantImport()) { oublierAvantImport(); await sauver(); }
+}
+
+const CLE_AVANT_IMPORT = `${CLE_LOCALE}-avant-import`;
+export const JOURS_AVANT_IMPORT = 30;
+const oublierAvantImport = () => { try { globalThis.localStorage?.removeItem(CLE_AVANT_IMPORT); } catch { /* sans effet */ } };
+function garderAvantImport(d) {
+  if (!d.sessions.length && !Object.keys(d.paliers).length) return;
+  try { globalThis.localStorage?.setItem(CLE_AVANT_IMPORT, JSON.stringify({ date: aujourdhui(), donnees: d })); } catch { oublierAvantImport(); }
+}
+/** La progression d'avant le dernier import : { date, donnees }, ou null (aucune, ou plus de 30 jours). */
+export function avantImport() {
+  try {
+    const x = JSON.parse(globalThis.localStorage?.getItem(CLE_AVANT_IMPORT) ?? 'null');
+    if (!estDico(x?.donnees)) return null;
+    if (x.date < ajouterJours(aujourdhui(), -JOURS_AVANT_IMPORT)) { oublierAvantImport(); return null; }
+    return x;
+  } catch { return null; }
+}
+/** Revient à la progression d'avant le dernier import (l'actuelle prend sa place : on peut encore changer d'avis). */
+export async function annulerImport() {
+  const x = avantImport();
+  if (!x) return false;
+  await importerDonnees(JSON.stringify(x.donnees), 'remplacer');
+  return true;
 }

@@ -48,6 +48,7 @@ export default {
         generer: () => SORTES[r.sorte].generer(r.niveau),
         nombre: r.nombre,
         chrono: true,
+        surInterruption: (b) => enregistrerSession({ module: 'quotidien', mode: r.sorte, reglages: { ...r, interrompue: true }, total: b.total, justes: b.justes, dureeMs: b.dureeMs }),
         surFin: async (b) => {
           serie.detruire();
           serie = null;

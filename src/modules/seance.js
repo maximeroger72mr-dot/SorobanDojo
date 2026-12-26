@@ -118,7 +118,8 @@ export function relireSeance(seance) {
 export function plan(d, debut, seance0 = null) {
   const seance = relireSeance(seance0);
   const date = aujourdhui();
-  const depuis = d.sessions.filter((s) => (s.horodatage ?? 0) >= debut);
+  // 0.64 : une série interrompue compte dans le temps, mais ne coche pas son point (la dictée, si : voir 0.51).
+  const depuis = d.sessions.filter((s) => (s.horodatage ?? 0) >= debut && !(s.reglages?.interrompue && s.module !== 'dictee'));
   const fait = (f) => depuis.some(f);
   const essentiel = [];
   const sp = prochainSousPalier();
@@ -891,12 +892,12 @@ function carteObjectif(d, rafraichir) {
   const o = reglagesUtilisateur().objectifGrade;
   const nf = (x) => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
   const formulaire = () => {
-    const choixGrade = h('select', {}, GRADES.map((g) => h('option', { value: g.id }, g.nom)));
+    const choixGrade = h('select', { 'aria-label': 'Grade visé' }, GRADES.map((g) => h('option', { value: g.id }, g.nom)));
     const g = grade(d).prochain;
     choixGrade.value = o?.grade ?? g?.id ?? '10';
     const dans3mois = new Date(Date.now() + 90 * 86400000);
-    const date = h('input', { type: 'date', value: o?.date ?? aujourdhui(dans3mois) });
-    const pourquoi = h('input', { type: 'text', placeholder: 'Mon pourquoi (facultatif) : ex. additionner un ticket de courses de tête', value: o?.pourquoi ?? '', style: 'flex:1;min-width:260px' });
+    const date = h('input', { type: 'date', 'aria-label': 'Date visée', value: o?.date ?? aujourdhui(dans3mois) });
+    const pourquoi = h('input', { type: 'text', 'aria-label': 'Mon pourquoi', placeholder: 'Mon pourquoi (facultatif) : ex. additionner un ticket de courses de tête', value: o?.pourquoi ?? '', style: 'flex:1;min-width:260px' });
     return h('div', { class: 'reglages', style: 'margin-top:8px' }, choixGrade, date, pourquoi,
       h('button', { class: 'btn principal', onclick: async () => {
         if (!date.value) return;
@@ -1092,7 +1093,7 @@ export default {
         // Premier lancement (ou « Revoir l'accueil ») : une action, pas de compteurs à zéro.
         const sp = prochainSousPalier();
         // 0.38 : le temps par jour se choisit dès le début ; 25 minutes conseillées.
-        const choixDepart = h('select', { onchange: (e) => modifierReglages({ objectifMinutes: Number(e.target.value), objectif25Vu: true }) },
+        const choixDepart = h('select', { 'aria-label': 'Objectif du jour, en minutes', onchange: (e) => modifierReglages({ objectifMinutes: Number(e.target.value), objectif25Vu: true }) },
           OBJECTIFS.map((m) => h('option', { value: m }, `${m} min${m === 25 ? ' (conseillé)' : ''}`)));
         choixDepart.value = String(objectif);
         el.append(h('h1', {}, 'Bienvenue'),

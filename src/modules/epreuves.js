@@ -328,6 +328,7 @@ export default {
 
     function demarrerAnzan(g) {
       el.replaceChildren(h('button', { class: 'lien', onclick: () => liste() }, '← Toutes les épreuves'),
+        h('h1', {}, `Épreuve d'anzan · ${g.nom}`),
         h('p', { class: 'consigne' }, 'De tête, sans toucher le soroban : imaginez-le, puis écrivez le résultat.'));
       const sujet = genererSujetAnzan(g);
       const max = totalPointsAnzan(g);

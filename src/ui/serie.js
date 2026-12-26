@@ -26,7 +26,7 @@ import { lireReponse, egal } from '../core/nombres.js';
 import { aideDivision } from '../core/multiplication.js';
 import { Soroban } from '../core/soroban.js';
 import { SorobanVue } from './sorobanVue.js';
-import { motifsEnDifficulte, noterGestes, noterReponse, reglagesUtilisateur, modifierReglages, noterErreurColonne, noterErreurOperation, signalerLenteur, noterVolume, noterRythme, MESSAGE_RYTHME, noterErreurLecture } from '../core/progression.js';
+import { motifsEnDifficulte, noterGestes, noterReponse, reglagesUtilisateur, modifierReglages, noterErreurColonne, noterErreurOperation, signalerLenteur, noterVolume, noterRythme, MESSAGE_RYTHME, noterErreurLecture, noterCause, CAUSES } from '../core/progression.js';
 import { erreurLecture, NOMS_LECTURE } from '../core/lectureResultat.js';
 import { scoreRythme } from '../core/regularite.js';
 import { notifier } from './toast.js';
@@ -77,6 +77,8 @@ export function encadreDiagnostic(filtre = null, max = 2) {
  * @param {() => boolean} [o.fin]           vrai : la série s'arrête avant le prochain exercice
  * @param {(res, ex, i) => any} [o.surExercice]
  * @param {(bilan) => void} [o.surFin]      { justes, total, dureeMs, resultats: [{ex, reponse, juste, dureeMs}] }
+ * @param {(bilan) => void} [o.surInterruption]  0.64 : écran quitté en cours de série, après au moins une
+ *   réponse : même bilan que surFin (sans affichage : l'écran n'est plus là)
  * @param {(i) => string} [o.compteur]
  * @param {() => boolean} [o.doigteMasque]  vrai : rappel doigté masqué (geste déjà acquis)
  * @param {(ex) => boolean} [o.doigteForce]  vrai : doigté affiché d'office (filet d'une leçon à phases, 0.40)
@@ -183,6 +185,7 @@ export function creerSerie(conteneur, o) {
   let sousTotauxVisibles = false;
   let attribue = false;
   let probablesColonne = []; // 0.48 : erreurs probables de la colonne, annulées si l'élève désigne la ligne
+  let erreursVues = 0; // 0.64 : la question « D'où venait l'erreur ? » n'apparaît qu'une fois sur trois
   let lectureSignalee = false; // 0.49 : erreur de lecture déjà notée pour cette colonne
   let zoneLectureCourante = null;
   let dureeCalcul = null;   // temps jusqu'à la première touche
@@ -563,7 +566,7 @@ export function creerSerie(conteneur, o) {
     }
     if (juste) {
       // 0.56 : record de vitesse battu (secondes par chiffre, sur l'historique de la leçon) : un signal net, après coup.
-      if (recordAvant && t && ex.type === 'addsub' && !ex.voix && !aideUtilisee && t < recordAvant) {
+      if (recordAvant && t && ex.type === 'addsub' && !ex.flash && !ex.voix && !aideUtilisee && t < recordAvant) {
         signalerRecord(`Meilleur temps : ${Math.round(60 / t)} CPM`, `(avant ${Math.round(60 / recordAvant)})`);
         recordAvant = t;
       }
@@ -621,11 +624,30 @@ export function creerSerie(conteneur, o) {
       ex.type === 'photo' ? h('div', {}, h('div', { class: 'discret' }, 'Le soroban montrait :'), rendreEnonce(ex, { compact: true })) : null,
       causes.length ? h('ul', { class: 'detail' }, causes.map((c) => h('li', {}, c))) : null,
       zoneLocalisation,
+      questionCause(!!lecture),
       h('div', { class: 'ligne', style: 'margin-top:8px' },
         ex.type === 'addsub' ? h('button', { class: 'btn', onclick: () => basculerSousTotaux() }, 'Sous-totaux ', h('kbd', {}, 'S')) : null,
         explicable(ex) ? h('button', { class: 'btn', onclick: () => ouvrirExplication(ex) }, 'Expliquer ', h('kbd', {}, 'E')) : null,
         boutonLecture(),
         h('button', { class: 'btn principal', onclick: () => valider() }, 'Suivant ', h('kbd', {}, 'Entrée'))));
+  }
+
+  /**
+   * 0.64 : une erreur sur trois environ, « D'où venait l'erreur ? » (facultatif). Une erreur de lecture ou
+   * de frappe n'accuse aucun geste ; le décompte est dans Progression.
+   */
+  function questionCause(dejaLecture) {
+    if (ex.type !== 'addsub' || ex.voix || dejaLecture) return null;
+    erreursVues += 1;
+    if (erreursVues % 3 !== 1) return null;
+    const ligne = h('div', { class: 'ligne question-cause' }, h('span', { class: 'discret' }, 'D\'où venait l\'erreur ? (facultatif)'),
+      Object.entries(CAUSES).map(([cle, nom]) => h('button', { class: 'btn petit', onclick: async () => {
+        await noterCause(cle);
+        if (cle === 'lu' || cle === 'tape') await signalerLecture();
+        remplir(ligne, h('span', { class: 'discret' }, `Noté : ${nom}.`));
+        saisie.focus();
+      } }, nom[0].toUpperCase() + nom.slice(1))));
+    return ligne;
   }
 
   /** 0.49 : « Mon soroban était juste » : le résultat a été mal lu ou mal tapé ; aucun geste n'est accusé. */
@@ -638,7 +660,7 @@ export function creerSerie(conteneur, o) {
     lectureSignalee = true;
     attribue = true;
     await noterErreurLecture('eleve', 'eleve');
-    if (probablesColonne.length) await noterGestes([], [], null, { retirerProbables: probablesColonne });
+    await noterGestes([], [], null, { retirerProbables: probablesColonne, corrige: true });
     probablesColonne = [];
     if (zoneLectureCourante) remplir(zoneLectureCourante, h('strong', {}, 'Noté : erreur de lecture. '), 'Aucun geste n\'est accusé. Relisez par groupes de 3 tiges, et comptez les chiffres avant de taper.');
     return true;
@@ -691,7 +713,7 @@ export function creerSerie(conteneur, o) {
     if (attribue || phase !== 'corrige') return;
     attribue = true;
     const motifs = motifsDeLigne(ex, ligne);
-    await noterGestes([], motifs, tempsParUnite(ex, resultats.at(-1).dureeMs), { confirme: true, retirerProbables: probablesColonne });
+    await noterGestes([], motifs, tempsParUnite(ex, resultats.at(-1).dureeMs), { confirme: true, retirerProbables: probablesColonne, corrige: true });
     probablesColonne = [];
     majDiag();
     remplir(zoneLocalisationCourante, h('strong', {}, `Ligne ${ligne + 1} : `),
@@ -705,6 +727,8 @@ export function creerSerie(conteneur, o) {
     afficherEnonce();
   }
 
+  const bilanSerie = () => ({ justes: resultats.filter((r) => r.juste).length, total: resultats.length, dureeMs: performance.now() - debut, resultats });
+
   function terminer() {
     // Calculs longs pas encore revus : ils ressortiront à la prochaine séance (« À revoir »).
     for (const x of aRevoir.splice(0)) noterErreurColonne(x.ex);
@@ -713,8 +737,7 @@ export function creerSerie(conteneur, o) {
     clearInterval(minuterie);
     saisie.disabled = true;
     btnValider.disabled = true;
-    const justes = resultats.filter((r) => r.juste).length;
-    opts.surFin?.({ justes, total: resultats.length, dureeMs: performance.now() - debut, resultats });
+    opts.surFin?.(bilanSerie());
   }
 
   const sansRaccourcis = raccourcis({
@@ -741,6 +764,7 @@ export function creerSerie(conteneur, o) {
     terminer() { if (phase !== 'fin') { clearTimeout(timer); terminer(); } },
     detruire() {
       clearTimeout(minuterieRecord);
+      if (phase !== 'fin' && resultats.length) opts.surInterruption?.(bilanSerie());
       phase = 'fin';
       if (ex?.voix) taire();
       clearTimeout(timer);

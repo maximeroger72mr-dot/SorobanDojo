@@ -251,8 +251,8 @@ export function prochainJalon(d, date) {
 
 /** Temps fixe : 2,5 s par chiffre + 3 s de lecture et d'écriture par colonne, arrondi à la minute. */
 export function minutesExamen(g) {
-  // × et ÷ : 5 s par produit de table (m × n produits), plus la lecture et l'écriture.
-  const produits = (sp) => (sp ? 5 * ((sp.m ?? sp.nd ?? 2) * (sp.n ?? sp.nq ?? 1) * 5 + 3) : 0);
+  // 0.64 (B11) : 5 opérations de chaque, à la même durée que secOperation (une seule formule).
+  const produits = (sp) => (sp ? 5 * secOperation(sp) : 0);
   const s = (g.colonnes ?? COLONNES) * (g.chiffres * g.lignes * 2.5 + 3) + produits(g.mul) + produits(g.div);
   return Math.max(3, Math.ceil(s / 60));
 }

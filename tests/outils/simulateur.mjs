@@ -75,7 +75,7 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
   const { programmeDuJour, apresControle, produitsARetenir } = await import(src('core/memoTables.js'));
   const { cleProduit, produitLent } = await import(src('core/tables.js'));
   const { serieTestTables } = await import(src('core/testTables.js'));
-  const { cleSemaine, PREKYU } = await import(src('core/examen.js'));
+  const { cleSemaine, PREKYU, examenCompletHebdo } = await import(src('core/examen.js'));
   const { prochainSousPalier, testOuvertLecon } = await import(src('modules/lecons.js'));
   const { plan, planSur } = await import(src('modules/seance.js'));
   const { contraintes, contraintesCibles } = await import(src('modules/planches.js'));
@@ -350,7 +350,12 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
         if (reussi) for (const x of PREKYU) if (!d.records[`prekyu-${x.id}`]) { await pr.proposerMeilleurScore(`prekyu-${x.id}`, 9, { reussi: true, socle: true }); break; }
         break;
       }
-      case 'epreuves': await session({ module: 'epreuves', mode: p.grade ?? 'dan', reglages: { ...p } }); break;
+      case 'epreuves': { // le vrai nom des séances (audit 0.62, B17), voir examen.examenCompletHebdo
+        const c = examenCompletHebdo(d, aujourdhui());
+        const mode = p.grade || p.dan || p.danZenkoren ? c?.mode ?? p.grade : 'melee';
+        await session({ module: 'epreuves', mode: p.sprints ? `${mode}-sprints` : mode, reglages: { ...p } });
+        break;
+      }
       default: signaler(aujourdhui(), 'module inconnu', `${mod} (${it.titre})`);
     }
     avancer(it.minutes ?? 3);

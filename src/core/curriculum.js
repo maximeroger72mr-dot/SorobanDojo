@@ -69,7 +69,7 @@ export const PALIERS = [
           ['La mémoire de travail est petite', 'De tête, on ne garde qu\'un petit nombre d\'éléments à la fois (environ 4 selon les études de psychologie cognitive, avec de grandes différences entre personnes). Sur papier, retenues et chiffres intermédiaires l\'encombrent vite. Le soroban la décharge : le total est posé sur les boules, la tête n\'a rien à retenir à part le nombre qu\'on lit.'],
           ['Pourquoi 5 et 4 boules', 'L\'œil reconnaît d\'un coup, sans compter, jusqu\'à 3 ou 4 objets (c\'est la « subitisation », bien étudiée en psychologie). Une tige se lit donc en un regard : la céleste (5 ou rien) plus un petit groupe de terrestres. C\'est aussi pour cela qu\'on lit les grands nombres par tranches de 3 chiffres.'],
           ['Du geste au réflexe', 'Au début, chaque ami demande une réflexion (« 4 = 5 − 1 »). Avec la répétition, le cerveau transforme cette règle en geste automatique, qui ne coûte plus d\'attention. D\'où les volumes d\'entraînement, et la vitesse qui vient d\'elle-même : on ne peut pas aller vite tant qu\'on réfléchit.'],
-          ['Pourquoi les révisions espacées', 'Revoir une leçon juste avant de l\'oublier (après 1, 3, 7, 14, 30 jours) la fixe bien mieux que de la répéter le même jour. C\'est le rôle des révisions du jour.'],
+          ['Pourquoi les révisions espacées', 'Revoir une leçon juste avant de l\'oublier (après 1, 3, 7, 14, 30, puis 90 jours) la fixe bien mieux que de la répéter le même jour. C\'est le rôle des révisions du jour.'],
           ['Pourquoi mélanger ensuite', 'Répéter un geste en bloc l\'installe vite ; le mélanger ensuite avec les autres oblige à le CHOISIR, comme dans un vrai calcul. C\'est ce qui le rend durable : d\'où les séances de consolidation après chaque leçon.'],
           ['Et la tête dans tout ça ?', 'À force de manipuler, l\'image du soroban s\'installe dans la tête : c\'est l\'anzan. Le calcul mental des bons joueurs n\'est pas un don, c\'est ce soroban imaginaire, construit geste après geste.'],
         ],
@@ -567,8 +567,8 @@ export const PALIERS = [
       { id: 'p4-a', titre: 'Anzan : grands amis (soustraction)', type: 'anzan', apres: 'p4-5', image: true, cibles: moins(GRAND), chiffres: 1, lignes: 5, duree: 2, repetitions: 30, testMin: 12,
         pourquoi: 'L\'emprunt se voit sur la tige des dizaines avant le complément sur les unités : même ordre qu\'au soroban.',
         demos: [] },
-      { id: 'pa-5', titre: 'Anzan : 5 nombres, tous les amis', type: 'anzan', apres: 'p5-5', image: true, cibles: TOUS_LES_MOTIFS.filter((c) => !c.startsWith('cascade') && !c.endsWith(':direct')), chiffres: 1, lignes: 6, duree: 2, repetitions: 30, testMin: 12, lignesDepart: 3,
-        pourquoi: 'Avant de passer à deux chiffres, on consolide à un chiffre : tous les gestes mélangés, des chaînes de 5 ou 6 nombres, un peu plus vite. C\'est ici que l\'image devient vraiment stable.',
+      { id: 'pa-5', titre: 'Anzan : 6 nombres, tous les amis', type: 'anzan', apres: 'p5-5', image: true, cibles: TOUS_LES_MOTIFS.filter((c) => !c.startsWith('cascade') && !c.endsWith(':direct')), chiffres: 1, lignes: 6, duree: 2, repetitions: 30, testMin: 12, lignesDepart: 3,
+        pourquoi: 'Avant de passer à deux chiffres, on consolide à un chiffre : tous les gestes mélangés, des chaînes de 6 nombres, un peu plus vite. C\'est ici que l\'image devient vraiment stable.',
         demos: [] },
       { id: 'pa-6', titre: 'Anzan : 2 chiffres, sans retenue', type: 'anzan', apres: 'p1-4', image: true, cibles: DIRECT, chiffres: 2, lignes: 4, duree: 3, repetitions: 30, testMin: 12,
         pourquoi: 'Deux tiges dans la tête, mais rien que des gestes directs : aucune retenue, aucun ami. Les dizaines et les unités bougent chacune de leur côté. C\'est la marche entre un chiffre et le vrai calcul à deux chiffres : on y apprend seulement à tenir deux tiges nettes, de gauche à droite.',
@@ -577,7 +577,7 @@ export const PALIERS = [
         pourquoi: 'Deux tiges, et maintenant tous les gestes : la retenue passe d\'une tige à l\'autre dans l\'image. On revient à des chaînes courtes et à un affichage lent, avec l\'image d\'aide : la difficulté a changé, on repart doucement.',
         demos: [] },
       { id: 'pa-m1', titre: 'Anzan : multiplier 2 chiffres par 1', type: 'mul', m: 2, n: 1, apres: 'p6-1', repetitions: 30, testMin: 12,
-        pourquoi: 'Soroban rangé. La multiplication se fait dans la tête exactement comme sur les boules : on voit le premier produit se poser sur ses deux tiges, puis le second une tige plus à droite, et on LIT le total. Pour 37 × 8 : 24 d\'abord (2 et 4), puis 56 une tige à droite : le 5 s\'ajoute au 4 (grand ami), il reste 6. Faites les gestes dans l\'air. Si l\'image se brouille, ne devinez pas : reprenez depuis le premier produit.',
+        pourquoi: 'Soroban rangé. La multiplication se fait dans la tête exactement comme sur les boules : on voit le premier produit se poser sur ses deux tiges, puis le second une tige plus à droite, et on LIT le total. Pour 37 × 8 : 24 d\'abord (2 et 4), puis 56 une tige à droite : le 5 s\'ajoute au 4 (geste direct : 9), et le 6 se pose à droite : 296. Faites les gestes dans l\'air. Si l\'image se brouille, ne devinez pas : reprenez depuis le premier produit.',
         demos: [{ a: 37, b: 8 }] },
       { id: 'pa-m2', titre: 'Anzan : multiplier 3 chiffres par 1', type: 'mul', m: 3, n: 1, apres: 'p6-2', repetitions: 30, testMin: 12,
         pourquoi: 'Un produit de plus, donc une tige de plus dans l\'image : quatre tiges à tenir. Gardez les yeux (intérieurs) sur la tige où tombe le produit en cours ; les tiges de gauche, déjà finies, ne bougent plus.',
@@ -598,7 +598,7 @@ export const PALIERS = [
         pourquoi: 'Le format du 1er kyū d\'anzan (3けた10口, 30 chiffres) : c\'est une épreuve d\'endurance de l\'image. Gardez le même rythme jusqu\'au dixième nombre ; si l\'image se brouille, reprenez la colonne plutôt que de deviner.',
         demos: [] },
       { id: 'pa-m3', titre: 'Anzan : multiplier 2 chiffres par 2', type: 'mul', m: 2, n: 2, apres: 'p6-3', repetitions: 30, testMin: 12,
-        pourquoi: 'Quatre produits au lieu de deux, sur quatre tiges. On fait d\'abord tout le premier chiffre du multiplicateur, puis on recommence une tige plus à droite avec le second. Entre les deux passes, « relisez » l\'image une fois : c\'est ce total intermédiaire qu\'il faut tenir.',
+        pourquoi: 'Quatre produits au lieu de deux, sur quatre tiges. On prend d\'abord le premier chiffre du multiplicande par les deux chiffres du multiplicateur, puis on recommence une tige plus à droite avec le second. Entre les deux passes, « relisez » l\'image une fois : c\'est ce total intermédiaire qu\'il faut tenir.',
         demos: [{ a: 37, b: 46 }] },
       { id: 'pa-d2', titre: 'Anzan : diviser par 2 chiffres', type: 'div', nd: 2, nq: 1, apres: 'p7-3', repetitions: 30, testMin: 12,
         pourquoi: 'On estime le chiffre du quotient avec le premier chiffre du diviseur, puis on retire les deux produits dans la tête. Un seul chiffre au quotient pour commencer : tout l\'effort va à l\'estimation et à la soustraction mentale.',
@@ -607,7 +607,7 @@ export const PALIERS = [
         pourquoi: 'Le format des 3e et 2e kyū d\'anzan : diviseur et quotient font 4 chiffres (1 512 ÷ 24 = 63 ; 5 712 ÷ 816 = 7 ; 2 856 ÷ 7 = 408). Deux estimations au plus, mais il faut garder le reste dans la tête entre les deux : relisez-le une fois avant d\'estimer le chiffre suivant.',
         demos: [{ a: 1512, b: 24 }] },
       { id: 'pa-m4', titre: 'Anzan : multiplier 3 chiffres par 2', type: 'mul', m: 3, n: 2, apres: 'p6-4', repetitions: 30, testMin: 12,
-        pourquoi: 'Le format du 1er kyū d\'anzan : 5 chiffres au total (607 × 38, 24 × 480). Six produits, sur cinq tiges : faites une passe complète par chiffre du multiplicateur, et relisez le total intermédiaire entre les deux passes.',
+        pourquoi: 'Le format du 1er kyū d\'anzan : 5 chiffres au total (607 × 38, 24 × 480). Six produits, sur cinq tiges : faites une passe complète par chiffre du multiplicande, et relisez le total intermédiaire entre deux passes.',
         demos: [{ a: 607, b: 38 }] },
       { id: 'pa-d3', titre: 'Anzan : diviser, 5 chiffres au total', type: 'div', nd: 2, nq: 3, formes: [[2, 3], [3, 2]], apres: 'p8-7', repetitions: 30, testMin: 12,
         pourquoi: 'Le format du 1er kyū d\'anzan : diviseur et quotient font 5 chiffres (38 857 ÷ 49 = 793, ou 35 778 ÷ 534 = 67). Jusqu\'à trois estimations à la suite : après chaque chiffre du quotient, relisez le reste dans l\'image avant d\'estimer le suivant.',
@@ -676,6 +676,9 @@ export function chiffresColonne(sp) {
 let seuilsLecon = () => null;
 export function definirSeuilsLecon(f) { seuilsLecon = f; }
 export const evaluerLecon = (hist, sp) => evaluer(hist ?? [], familleLecon(sp), { chiffres: chiffresColonne(sp), seuils: sp ? seuilsLecon(sp) : null });
+
+/** 0.64 (audit 0.62, B8) : leçons au flash : l'élève répond après l'affichage, son temps n'est pas une vitesse. */
+export const sansVitesse = (sp) => ['photo', 'tenir', 'lire', 'anzan'].includes(sp?.type);
 
 export function familleLecon(sp) {
   if (sp.type === 'placement' || sp.type === 'table') return sp.type;

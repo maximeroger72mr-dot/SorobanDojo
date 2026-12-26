@@ -29,6 +29,7 @@ export default {
       sansMemoireErreurs: true,
       // Réussie : elle revient encore à J+3 puis J+7, puis plus. Encore ratée : elle reviendra à la prochaine séance.
       surExercice: async (res, ex) => { if (res.juste) await retirerErreurColonne(ex); else await relancerErreurColonne(ex); },
+      surInterruption: (b) => enregistrerSession({ module: 'erreurs', mode: 'rejouer', reglages: { interrompue: true }, total: b.total, justes: b.justes, dureeMs: b.dureeMs }),
       surFin: async (b) => {
         serie.detruire();
         serie = null;

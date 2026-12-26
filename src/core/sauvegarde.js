@@ -33,6 +33,22 @@ export function lireExport(texte) {
   return d;
 }
 
+const cleSession = (s) => `${s.horodatage ?? ''}|${s.date}|${s.module}|${s.mode ?? ''}|${s.total}|${s.dureeMs}`;
+
+/** 0.64 : résumé d'une sauvegarde à importer, et exercices d'ici qu'elle ne contient pas. */
+export function apercu(importe, actuel) {
+  const cles = new Set(importe.sessions.map(cleSession));
+  const dates = importe.sessions.map((s) => s.date).sort();
+  return {
+    seances: importe.sessions.length,
+    premiere: dates[0] ?? null,
+    derniere: dates.at(-1) ?? null,
+    lecons: Object.values(importe.paliers ?? {}).filter((x) => x.valide).length,
+    actuelles: actuel.sessions.length,
+    perdues: actuel.sessions.filter((s) => !cles.has(cleSession(s))).length,
+  };
+}
+
 const meilleurRecord = (a, b) => {
   if (!a) return b;
   if (!b) return a;
@@ -44,7 +60,7 @@ const minDate = (a, b) => (!a ? b : !b ? a : a < b ? a : b);
 /** Fusionne deux jeux de données de même version. */
 export function fusionner(actuel, importe) {
   const r = structuredClone(actuel);
-  const cle = (s) => `${s.horodatage ?? ''}|${s.date}|${s.module}|${s.mode ?? ''}|${s.total}|${s.dureeMs}`;
+  const cle = cleSession;
   const vues = new Set(r.sessions.map(cle));
   for (const s of importe.sessions ?? []) if (!vues.has(cle(s))) r.sessions.push(s);
   r.sessions.sort((a, b) => (a.horodatage ?? 0) - (b.horodatage ?? 0));

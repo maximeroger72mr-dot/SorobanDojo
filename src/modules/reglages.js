@@ -9,12 +9,13 @@
  */
 
 import {
-  progression, exporterDonnees, importerDonnees, versionNavigateur, noterExport, toutEffacer, reglagesUtilisateur, modifierReglages,
+  progression, exporterDonnees, avantImport, annulerImport, copiesDuJour, JOURS_AVANT_IMPORT, versionNavigateur, noterExport, toutEffacer, reglagesUtilisateur, modifierReglages,
 } from '../core/progression.js';
 import { telechargerExport } from '../ui/exporter.js';
 import { VERSION_APPLI } from '../core/version.js';
 import { selecteursTheme, appliquerTheme } from '../ui/theme.js';
-import { ouvrirDialogue } from '../ui/panneauDemo.js';
+import { ouvrirImport } from '../ui/importer.js';
+import { boutonsCopies } from '../ui/secours.js';
 import { h } from '../ui/dom.js';
 import { SYSTEMES } from '../core/epreuves.js';
 
@@ -67,24 +68,13 @@ function sectionSauvegarde(app) {
     await toutEffacer();
     app.aller('seance');
   };
-  const importer = () => ouvrirDialogue('Importer une sauvegarde', 'Choisissez un fichier .json exporté, ou collez le texte copié.', (corps) => {
-    const fichier = h('input', { type: 'file', accept: '.json,application/json' });
-    const zone = h('textarea', { class: 'zone-import', placeholder: 'ou collez ici le texte de la sauvegarde' });
-    const mode = h('select', {}, h('option', { value: 'fusionner' }, 'Fusionner avec mes données (garder le meilleur des deux)'), h('option', { value: 'remplacer' }, 'Remplacer mes données'));
-    const erreur = h('p', { class: 'retour erreur' });
-    fichier.addEventListener('change', async () => { zone.value = await fichier.files[0]?.text() ?? ''; });
-    corps.append(fichier, zone, h('div', { class: 'ligne' }, mode,
-      h('button', { class: 'btn principal', onclick: async (e) => {
-        try {
-          if (mode.value === 'remplacer' && !window.confirm('Remplacer toutes vos données actuelles par cette sauvegarde ?')) return;
-          await importerDonnees(zone.value, mode.value);
-          e.target.closest('dialog').close();
-          app.aller('reglages');
-        } catch (err) {
-          erreur.textContent = err.message;
-        }
-      } }, 'Importer')), erreur);
-    return null;
+  const importer = () => ouvrirImport(() => app.aller('reglages'));
+  const avant = avantImport();
+  const copies = h('details', { hidden: true }, h('summary', {}, 'Revenir à une copie automatique'));
+  copiesDuJour().then((l) => {
+    if (!l.length) return;
+    copies.hidden = false;
+    copies.append(h('div', { class: 'ligne' }, ...boutonsCopies(l, () => app.aller('reglages'), message)));
   });
   return h('div', {}, h('h2', {}, 'Sauvegarde'),
     versionNavigateur
@@ -95,6 +85,12 @@ function sectionSauvegarde(app) {
       h('button', { class: 'btn', onclick: telecharger }, 'Exporter (fichier .json)'),
       h('button', { class: 'btn', onclick: copier }, 'Copier dans le presse-papiers'),
       h('button', { class: 'btn', onclick: importer }, 'Importer une sauvegarde')),
+    avant ? h('p', {}, `Progression d'avant le dernier import (${new Date(`${avant.date}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}), gardée ${JOURS_AVANT_IMPORT} jours : `,
+      h('button', { class: 'btn', onclick: async () => {
+        if (!window.confirm('Revenir à la progression d\'avant l\'import ? L\'actuelle prendra sa place : vous pourrez encore changer d\'avis.')) return;
+        try { await annulerImport(); app.aller('reglages'); } catch (e) { message.textContent = e.message; }
+      } }, 'Annuler l\'import')) : null,
+    copies,
     message,
     h('div', { class: 'ligne', style: 'margin-top:18px' }, h('button', { class: 'btn danger', onclick: effacer }, 'Tout effacer…')));
 }

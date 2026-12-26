@@ -10,7 +10,8 @@
 
 import { h, remplir } from './ui/dom.js';
 import { leconsParEquivalence } from './core/examen.js';
-import { progression, validerParEquivalence, chargerProgression, surSucces, surChangement, stockage, surStockage, versionNavigateur, rechargerDepuis, CLE_STOCKAGE, aujourdhui } from './core/progression.js';
+import { progression, validerParEquivalence, chargerProgression, surSucces, surChangement, stockage, surStockage, versionNavigateur, rechargerDepuis, CLE_STOCKAGE, aujourdhui, sauvegardePerdue, copiesDuJour } from './core/progression.js';
+import { ecranSecours } from './ui/secours.js';
 import { VERSION_APPLI } from './core/version.js';
 import { telechargerExport, telechargerTexte } from './ui/exporter.js';
 import { pictogramme } from './ui/perles.js';
@@ -255,8 +256,15 @@ appliquerTheme();
 surSucces((s) => notifier(`Succès : ${s.nom}`, s.description));
 majBandeau(stockage());
 if (versionNavigateur) { surveillerOnglets(); prevenirAvantDeQuitter(); }
+// 0.64 (audit 0.62) : fermer l'application au milieu d'une série : ce qui est fait est enregistré.
+window.addEventListener('pagehide', () => { const n = nettoyage; nettoyage = null; n?.(); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 if (stockage().etat === 'lecture-seule') ecranLectureSeule(stockage().brut);
 else {
   construireNavigation();
-  app.aller('seance');
+  const secours = async (erreur = null) => ecranSecours(zone, { erreur, copies: await copiesDuJour(), continuer: () => app.aller('seance') });
+  if (sauvegardePerdue()) await secours();
+  else {
+    try { app.aller('seance'); } catch (e) { console.error(e); await secours(e); }
+  }
 }

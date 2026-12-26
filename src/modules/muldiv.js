@@ -134,6 +134,7 @@ export default {
       }
       courant = creerSerie(zone, {
         generer, nombre: r.nombre, chrono: true,
+        surInterruption: (b) => enregistrerSession({ module: 'muldiv', mode: r.type, reglages: { ...r, proposition, interrompue: true }, total: b.total, justes: b.justes, dureeMs: b.dureeMs }),
         surFin: async (b) => {
           courant.detruire();
           courant = null;

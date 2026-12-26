@@ -31,7 +31,7 @@ export function testOuvertLecon(sp, e) {
 }
 import { etapesRattrapage } from '../core/multiplication.js';
 import { PONTS_ANZAN } from '../core/conseils.js';
-import { PALIERS, SOUS_PALIERS, sousPalier, TEST, genererExercice, fluxEquilibre, familleLecon, imageChaine, chaineAnzan, dureePhoto, pisteDe, objectifLecon, chiffresColonne, CHAINE } from '../core/curriculum.js';
+import { PALIERS, SOUS_PALIERS, sousPalier, TEST, genererExercice, fluxEquilibre, familleLecon, imageChaine, chaineAnzan, dureePhoto, pisteDe, objectifLecon, chiffresColonne, CHAINE, sansVitesse } from '../core/curriculum.js';
 
 /** 0.59 : pas de coupe-file en anzan (l'entraînement y commence volontairement court : voir testOuvertLecon). */
 const coupeFileActif = (sp, e) => !!e?.coupeFile && sp.type !== 'anzan';
@@ -767,7 +767,7 @@ export default {
             h('div', { class: 'jauge', title: detail }, h('div', { style: `width:${pct}%` })),
             h('span', { title: detail }, `Entraînement : ${pct} %`, h('span', { class: 'discret' }, et.valide ? '' : pret ? ' · le mini-test est ouvert' : ' · le mini-test s\'ouvre à 100 %')),
             badgeNiveau(evaluerPalier(sp.id, famille(sp))),
-            h('span', { class: 'discret bandeau-texte' }, texteEvaluation(evaluerPalier(sp.id, famille(sp)), famille(sp))),
+            h('span', { class: 'discret bandeau-texte' }, texteEvaluation(evaluerPalier(sp.id, famille(sp)), famille(sp), { flash: sansVitesse(sp) })),
             sp.type === 'anzan' ? h('span', { class: 'discret' }, `· chaîne de ${chaine.lignes} nombres${et.valide ? '' : ` · à ${sp.lignes} nombres : ${Math.min(fait, obj)} / ${obj} calculs`} · ${reglagesUtilisateur().anzanSansImage ? 'sans image d\'aide' : imageChaine(sp, chaine.justesLongueur).nom}`) : null,
             photo ? h('span', { class: 'discret' }, `· image visible ${photo.secondes.toLocaleString('fr-FR')} s (elle raccourcit quand vous enchaînez les bonnes réponses)`) : null,
           ].filter(Boolean));

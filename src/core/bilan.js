@@ -48,15 +48,12 @@ export function bilanSeance(avant, d, debut, succes) {
   return { exercices, justes, dureeMs, progres, records, nouveauxSucces };
 }
 
-const jourMs = (x) => new Date(`${x}T12:00`).getTime();
 const moinsJours = (date, n) => { const t = new Date(`${date}T12:00`); t.setDate(t.getDate() - n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
-const medianeDe = (ts) => { const t = [...ts].sort((a, b) => a - b); return t.length ? t[Math.floor(t.length / 2)] : null; };
 
 /**
  * Bilan hebdomadaire, sur les 7 derniers jours (aujourd'hui compris), comparés aux 7 d'avant :
  *  - la pratique (jours, minutes, exercices, réussite) ;
- *  - ce qui est passé en or : gestes au niveau confirmé dont aucune semaine précédente n'avait
- *    la vitesse de l'or, et leçons validées dans la semaine ;
+ *  - ce qui est passé en or pour la première fois, et les leçons validées dans la semaine ;
  *  - ce qui stagne (plateaux fournis par l'appelant, voir parcours.plateaux).
  * Fonction pure.
  * @param {Array<{nom: string}>} stagne  plateaux du moment
@@ -72,16 +69,8 @@ export function bilanHebdo(d, date, stagne = []) {
   });
   const semaine = somme(d.sessions.filter((s) => s.date >= debut && s.date <= date));
   const precedente = somme(d.sessions.filter((s) => s.date >= avantDebut && s.date < debut));
-  const tOr = NIVEAUX[3].temps.addsub;
-  const enOr = [];
-  for (const [k, f] of Object.entries(d.motifs ?? {})) {
-    if (evaluer(f.hist ?? []).index < 3) continue;
-    const sem = Object.entries(f.sem ?? {});
-    // Mesuré cette semaine (la semaine du lundi peut avoir commencé jusqu'à 6 jours avant `debut`).
-    const recentes = sem.filter(([lundi]) => jourMs(lundi) >= jourMs(debut) - 6 * 86400000);
-    const anciennes = sem.filter(([lundi]) => jourMs(lundi) < jourMs(debut) - 6 * 86400000);
-    if (recentes.length && !anciennes.some(([, ts]) => ts.length >= 5 && medianeDe(ts) <= tOr)) enOr.push(nomMotif(k));
-  }
+  // 0.64 : date du PREMIER passage en or (progression.noterGestes) : un geste n'est annoncé qu'une fois.
+  const enOr = Object.entries(d.motifs ?? {}).filter(([, f]) => f.orLe >= debut && f.orLe <= date).map(([k]) => nomMotif(k));
   const validees = SOUS_PALIERS.filter((sp) => { const v = d.paliers[sp.id]?.valide; return v && v >= debut && v <= date; }).map((sp) => sp.titre);
   return { debut, semaine, precedente, enOr, validees, stagne: stagne.map((p) => p.nom) };
 }

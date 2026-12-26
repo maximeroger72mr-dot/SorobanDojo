@@ -32,12 +32,12 @@ export default {
     const valeurTotale = h('div', { class: 'nombre-cible' });
     const btnZero = h('button', { class: 'btn', onclick: () => remettreAZero() }, 'Remettre à zéro ', h('kbd', {}, 'Échap'));
 
-    const choixOp = h('select', {}, h('option', { value: '+' }, 'Ajouter'), h('option', { value: '-' }, 'Retirer'));
-    const saisie = h('input', { type: 'text', inputmode: 'numeric', placeholder: 'ex. 7', style: 'width:120px' });
-    const choixMode = h('select', { onchange: (e) => { reglages.mode = e.target.value; } },
+    const choixOp = h('select', { 'aria-label': 'Opération' }, h('option', { value: '+' }, 'Ajouter'), h('option', { value: '-' }, 'Retirer'));
+    const saisie = h('input', { type: 'text', inputmode: 'numeric', 'aria-label': 'Nombre', placeholder: 'ex. 7', style: 'width:120px' });
+    const choixMode = h('select', { 'aria-label': 'Déroulement', onchange: (e) => { reglages.mode = e.target.value; } },
       h('option', { value: 'manuel' }, 'Étape par étape'), h('option', { value: 'auto' }, 'Automatique'));
     choixMode.value = reglages.mode;
-    const choixVitesse = h('select', { onchange: (e) => { reglages.vitesse = e.target.value; } },
+    const choixVitesse = h('select', { 'aria-label': 'Vitesse', onchange: (e) => { reglages.vitesse = e.target.value; } },
       Object.keys(VITESSES).map((v) => h('option', { value: v }, v[0].toUpperCase() + v.slice(1))));
     choixVitesse.value = reglages.vitesse;
     const btnMontrer = h('button', { class: 'btn principal', onclick: () => montrer() }, 'Montrer');

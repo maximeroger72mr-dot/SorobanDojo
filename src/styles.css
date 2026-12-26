@@ -805,3 +805,18 @@ body.concentration .bandeau .jauge { flex: 1 1 200px; }
 
 /* 0.52 : décimales manquantes, invisibles, pour aligner les colonnes sur la virgule. */
 .decimales-vides { visibility: hidden; }
+
+/* 0.64 (audit 0.62, B14) : téléphone : rien ne dépasse de l'écran. Les tableaux larges défilent dans leur cadre. */
+@media (max-width: 640px) {
+  main select, main input, main textarea, main button, dialog.dialogue select { max-width: 100%; }
+  main .reglages label, main .ligne > * { min-width: 0; max-width: 100%; }
+  main .reglages label { flex-wrap: wrap; }
+  main table:not(.colonne, .planche) { display: block; max-width: 100%; overflow-x: auto; }
+  main .graphique, main svg { max-width: 100%; }
+}
+
+/* 0.64 (B15) : écran peu haut : lignes un peu plus serrées, deux rangées de cinq colonnes tiennent à 850 px. */
+@media screen and (min-width: 641px) and (max-height: 900px) {
+  .grille-feuille.colonnes table.colonne.compacte { line-height: 1.22; }
+  .grille-feuille.colonnes .probleme { padding-top: 4px; padding-bottom: 4px; }
+}

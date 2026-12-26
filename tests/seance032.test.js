@@ -116,8 +116,8 @@ test('bilan hebdomadaire : pratique, gestes passés en or, leçons validées', (
       { date: '2026-11-01', total: 10, justes: 5, dureeMs: 1200000 },
     ],
     motifs: {
-      '+4:petit': { hist: h(1.2), sem: { '2026-11-09': [1.2, 1.2, 1.2, 1.2, 1.2] } }, // en or, mesuré cette semaine seulement
-      '+3:petit': { hist: h(1.2), sem: { '2026-10-05': [1.1, 1.1, 1.1, 1.1, 1.1], '2026-11-09': [1.2] } }, // déjà en or avant
+      '+4:petit': { hist: h(1.2), orLe: '2026-11-09' }, // en or cette semaine
+      '+3:petit': { hist: h(1.2), orLe: 'avant', sem: { '2026-11-09': [1.2] } }, // déjà en or avant (date inconnue)
       '+2:petit': { hist: h(2.5), sem: { '2026-11-09': [2.5] } }, // en argent
     },
   });

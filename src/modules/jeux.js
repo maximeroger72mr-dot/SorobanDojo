@@ -225,7 +225,7 @@ export default {
       let faux = 0;
       let fin = false;
       const nombre = h('div', { class: 'flash-ecran' });
-      const saisie = h('input', { type: 'text', inputmode: 'numeric', class: 'saisie-nombre', autocomplete: 'off', placeholder: `complément à ${m}` });
+      const saisie = h('input', { type: 'text', inputmode: 'numeric', class: 'saisie-nombre', autocomplete: 'off', placeholder: `complément à ${m}`, 'aria-label': `Complément à ${m}` });
       const temps = h('strong', {});
       const score = h('span', { class: 'discret' });
       const retourEl = h('div', { class: 'retour' });
@@ -283,7 +283,7 @@ export default {
       let faux = 0;
       let fin = false;
       const ecran = h('div', { class: 'flash-ecran sprint-ecran' });
-      const saisie = h('input', { type: 'text', inputmode: d.clavier ?? 'numeric', class: 'saisie-nombre', autocomplete: 'off', placeholder: d.aide });
+      const saisie = h('input', { type: 'text', inputmode: d.clavier ?? 'numeric', class: 'saisie-nombre', autocomplete: 'off', placeholder: d.aide, 'aria-label': 'Réponse' });
       const temps = h('strong', {});
       const score = h('span', { class: 'discret' });
       const retourEl = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });
@@ -417,7 +417,7 @@ export default {
       let phase = 'pret';
       let duree = progression().reglages?.eclair?.[chiffres] ?? dureeEclairDepart(chiffres);
       const ecran = h('div', { class: 'flash-ecran' });
-      const saisie = h('input', { type: 'text', inputmode: 'numeric', class: 'saisie-nombre', autocomplete: 'off', placeholder: 'ce que votre soroban affiche', disabled: true });
+      const saisie = h('input', { type: 'text', inputmode: 'numeric', class: 'saisie-nombre', autocomplete: 'off', placeholder: 'ce que votre soroban affiche', 'aria-label': 'Ce que votre soroban affiche', disabled: true });
       const btn = h('button', { class: 'btn principal', onclick: () => action() });
       const info = h('span', { class: 'discret' });
       const retourEl = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });

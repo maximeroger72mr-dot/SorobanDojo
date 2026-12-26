@@ -37,6 +37,7 @@ export default {
       generer: () => genererColonneVariee({ chiffres: 2, lignes: 5, autorises, cibles, poids: poidsAdaptatifs(cibles) }, memoire),
       nombre: COLONNES_VERIFICATION,
       chrono: true,
+      surInterruption: (b) => enregistrerSession({ module: 'verification', mode: params.geste ?? `famille:${params.famille}`, reglages: { interrompue: true }, total: b.total, justes: b.justes, dureeMs: b.dureeMs }),
       surFin: async (b) => {
         serie.detruire();
         serie = null;

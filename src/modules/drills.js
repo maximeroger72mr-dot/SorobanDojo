@@ -241,6 +241,7 @@ export default {
         chrono: true,
         defi: true,
         surExercice: (res, ex) => (ex.b < 10 && ex.a < 10 ? noterProduit(cleProduit(ex.a, ex.b), res.juste, res.dureeMs / 1000, res.reponse) : null),
+        surInterruption: (b) => interrompre(`tables-${mode}`, b.total, b.justes, b.dureeMs),
         surFin: async (b) => {
           serie.detruire();
           const score = b.dureeMs + (b.total - b.justes) * 3000;
@@ -261,6 +262,11 @@ export default {
         },
       });
       return () => serie.detruire();
+    }
+
+    /** 0.64 : écran quitté en cours de route : ce qui est fait compte pour le temps, jamais pour un record. */
+    function interrompre(mode, total, justes, dureeMs) {
+      if (total) enregistrerSession({ module: 'drills', mode, reglages: { interrompue: true }, total, justes, dureeMs: Math.round(dureeMs) });
     }
 
     /**
@@ -331,7 +337,10 @@ export default {
           h('div', { class: 'ligne' }, h('button', { class: 'btn principal', onclick: () => changer(catalogueTables) }, 'Toutes les tables'))));
       }
       poser();
-      return () => { fini = true; };
+      return () => {
+        if (!fini) interrompre('tables-test', reponses.length, reponses.filter((r) => r.juste).length, reponses.reduce((s, x) => s + x.t, 0) * 1000);
+        fini = true;
+      };
     }
 
     /**
@@ -448,7 +457,12 @@ export default {
         enonce.before(bloc);
         rappel = setInterval(() => { reste -= 1; if (reste <= 0) partir(); else majDecompte(); }, 1000);
       }
-      return () => { fini = true; clearInterval(minuterie); clearInterval(rappel); };
+      return () => {
+        if (!fini) interrompre(`tables-${mode}`, resultats.length, resultats.filter((r) => r.juste).length, performance.now() - (debut ?? performance.now()));
+        fini = true;
+        clearInterval(minuterie);
+        clearInterval(rappel);
+      };
     }
 
     /**
@@ -514,7 +528,12 @@ export default {
       const table = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [String(n), () => repondre(n)]));
       const sans = raccourcis({ ...table, Enter: () => (attente && retour.classList.contains('erreur') ? suivant() : false) });
       montrer();
-      return () => { clearInterval(minuterie); sans(); };
+      return () => {
+        const faits = i + (attente ? 1 : 0);
+        if (i < couples.length) interrompre(cfg.mode, faits, faits - erreurs.length, performance.now() - debut);
+        clearInterval(minuterie);
+        sans();
+      };
     }
 
     const ecranQuotient = () => ecranSprint({ couples: sprintQuotient, titre: 'Estimation du quotient', mode: 'quotient', record: 'sprint-quotient',

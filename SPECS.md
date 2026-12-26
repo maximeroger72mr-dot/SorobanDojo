@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.63.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.64.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.63 : 415 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.64 : 425 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,29 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.64.0 : données sûres, suivi juste
+
+Regroupe les lots « fiabilité » et « suivi » du plan issu de l'audit 0.62 (défauts B1 à B17, textes D1 à D3).
+
+- **Justesse estimée** (`core/justesse.js`) : une colonne fausse, le plus souvent, ne dit pas quel geste a lâché ;
+  l'erreur est partagée entre ses amis (1/n), ou mise sur le geste situé. Historique séparé (`motifs[c].estime`,
+  80 colonnes), sans effet sur les médailles. Dès 30 colonnes, « fragile » : 5 % d'erreurs au moins, 1,5 fois la
+  moyenne et 2,5 écarts-types. Tirages au hasard : un geste signalé à tort dans 10 % des profils ; un geste raté
+  une fois sur cinq trouvé dans 82 % des profils (34 % si les autres sont ratés à 6 %).
+- **Gestes du jour** : ceux déjà commencés, puis les fragiles, puis les plus lents.
+- **« D'où venait l'erreur ? »** : facultatif, une erreur sur trois ; décompte dans Progression (`causes`).
+- **Import** : préparé et réparé sur une copie, aperçu (dates, séries perdues), progression d'avant gardée 30 jours.
+- **Réparation** : blocs et éléments à null, gestes inconnus. **Écran de secours** si la sauvegarde ou l'accueil
+  ne s'ouvre pas : copie automatique, import, export. Les copies sont aussi dans Réglages (application).
+- **Séries interrompues** : au quotidien, vitesse, à revoir, tables, × ÷ : ce qui est fait est enregistré, avec
+  `interrompue`, sans cocher le point ni compter pour un record. Restent non gardés : marathon, lièvre, révisions.
+- **Or** : daté une fois (`motifs[c].orLe`) ; le bilan n'annonce que l'or de la semaine.
+- **Semaine et mois** : leçons d'anzan comptées en anzan, dictée sur soroban en vitesse ; le plan du mois ouvre
+  × ÷ par la même porte que la leçon du jour (`porteMulDiv`).
+- Plus de CPM pour les leçons au flash ; une seule durée d'opération en examen ; champs étiquetés ; titres ;
+  téléphone sans débordement ; deux rangées de colonnes à 850 px ; trois textes de leçons corrigés.
+- Règles d'examen inchangées. Tests : `tests/v064.test.js`.
 
 ## Version 0.63.0 : la séance en 5 blocs
 
