@@ -684,6 +684,10 @@ button.lien.terme { padding: 0; font: inherit; text-decoration: underline dotted
 .bloc-lecon { --couleur-bloc: var(--accent); }
 .bloc-volume { --couleur-bloc: var(--niveau-confirme); }
 .bloc-anzan { --couleur-bloc: var(--niveau-expert); }
+.bloc-reveil { --couleur-bloc: var(--niveau-progres); }
+.bloc-gestes { --couleur-bloc: var(--niveau-confirme); }
+.bloc-format { --couleur-bloc: var(--niveau-debutant); }
+.bloc-rotation { --couleur-bloc: var(--niveau-expert); }
 .bloc-seance { border-left: 4px solid var(--couleur-bloc, var(--ligne)); padding-left: 10px; margin: 8px 0; }
 .bloc-seance > summary { cursor: pointer; padding: 6px 0; list-style-position: inside; }
 .bloc-seance.fait > summary { color: var(--discret); }

@@ -411,7 +411,7 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
     for (const [c, t] of g) parGeste.set(c, [...(parGeste.get(c) ?? []), t]);
     for (const [c, t] of parGeste) if (t.length > 1) { stats.rappelsDoubles += 1; signaler(date, 'geste rappelé deux fois', `${c} : ${t.join(' / ')}`); }
 
-    await pr.commencerSeance({ decision: p0.decision, gesteBloc: p0.gesteBloc, blocIds: p0.blocIds, prevus: p0.prevus, minutesPrevues: p0.minutesPrevues, pointsPrevus: p0.pointsPrevus, partie: p0.partie });
+    await pr.commencerSeance({ decision: p0.decision, gesteBloc: p0.gesteBloc, gestesCibles: p0.gestesCibles, blocIds: p0.blocIds, prevus: p0.prevus, minutesPrevues: p0.minutesPrevues, pointsPrevus: p0.pointsPrevus, partie: p0.partie });
     stats.seances += 1;
     let cur = p0;
     const prevus = new Set(p0.essentiel.filter((it) => !it.fait).map((it) => it.titre));

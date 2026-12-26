@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.62.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.63.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.62 : 405 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.63 : 415 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,29 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.63.0 : la séance en 5 blocs
+
+Constat de l'élève : trop de petites activités par jour, et des colonnes lentes dès qu'il y a plus de
+chiffres. La sauvegarde montre surtout des gestes encore lents (grands amis en addition).
+
+- **Cinq blocs** (`core/cinqBlocs.js`), pour 30 min : réveil 2, deux gestes 8, leçon 10, colonnes 6, rotation 4.
+  Dès 20 min d'objectif, s'il reste un geste appris plus lent que l'or. Sinon : séance classique.
+- **Deux gestes à la fois**, les plus lents, gardés d'un jour à l'autre. Étapes : isoler (1 chiffre), choisir
+  (parmi sa famille, 2 chiffres), allonger (3 chiffres, si le format visé les a), accélérer (planche et lièvre
+  en alternance). Une étape se passe à 90 % de colonnes justes.
+- **Acquis** : 90 % de colonnes justes à l'allure de l'or, deux jours différents. Après 8 jours sans y arriver, le
+  geste se repose 14 jours.
+- **Paliers de chiffres** : départ un chiffre sous le format visé ; deux planches à 90 % sans perdre plus de
+  0,3 s par chiffre : un de plus ; sous 70 % : un de moins. Une fois sans faute, la fois suivante au chrono.
+- **Rotation** : erreurs et révisions un jour sur deux ; sinon ce qui attend depuis le plus longtemps. Contrepartie :
+  l'anzan revient moins souvent (simulation, élève rapide, 30 jours : 13 leçons d'anzan au lieu de 15).
+- Une grosse révision prend la place des colonnes, puis d'un geste (séance limitée à l'objectif + 6 min).
+- L'examen blanc prend la place de toute la séance (réveil compris avant).
+- Rien de nouveau dans la sauvegarde, sauf `reglages.formatSeance` (« classique » pour revenir en arrière, en bas du plan)
+  et `seance.gestesCibles` : tout se relit dans les propositions des planches.
+- Seuils (90 %, 0,3 s, 8 jours, 14 jours) : choisis, pas mesurés ; à revoir après deux semaines.
+- Tests : `tests/v063.test.js`.
 
 ## Version 0.62.0 : dictée, ne plus rester bloqué sur un palier trop dur
 

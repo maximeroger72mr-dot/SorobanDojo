@@ -36,6 +36,7 @@ import { JOURS_VERIFICATION } from '../core/minaoshi.js';
 import { lectureRecente } from '../core/lectureResultat.js';
 import { decisionDuJour, motDuProf, gestesLecon, derniereLecon, leconsSousArgent } from '../core/prof.js';
 import { exercicesBloc, jourVitesse, gesteDuJour, gesteExercice } from '../core/blocs.js';
+import { OBJECTIF_CINQ_BLOCS, budgets, gestesCibles, pointReveil, pointsGestes, pointFormat, repartir } from '../core/cinqBlocs.js';
 import { hakariActif, partieDuJour, calculsHakari, NOMS_PARTIES } from '../core/hakari.js';
 import { gradeOperation } from '../core/formatKyu.js';
 import { chargeGrade } from '../core/allure.js';
@@ -270,6 +271,11 @@ export function plan(d, debut, seance0 = null) {
   const partLecon = Math.max(5, Math.min(10, Math.round(objectif * 0.35)));
   // 0.40.4 : 5 minutes au moins (un bloc plus court ne laisse pas le temps de s'installer).
   const minutesAnzan = Math.max(BLOC_MIN, Math.min(8, Math.round(objectif * 0.15)));
+  // 0.63 : la séance en 5 blocs (core/cinqBlocs.js), dès qu'il y a des gestes appris encore lents. Séance en
+  // cours : le format et les deux gestes du début sont gardés.
+  const cibles5 = seance?.prevus ? seance.gestesCibles ?? []
+    : reglagesUtilisateur().formatSeance !== 'classique' && objectif >= OBJECTIF_CINQ_BLOCS && !remplacee ? gestesCibles(d, date) : [];
+  const cinqBlocs = cibles5.length > 0;
   const exclus = [];
   let isolesBloc3 = 0;
   // Trois premiers grades préparatoires, pas encore obtenus : le socle (10 colonnes, sans chrono).
@@ -544,7 +550,7 @@ export function plan(d, debut, seance0 = null) {
   const genres = decision.type === 'automatiser'
     ? (enVitesse ? ['vitesse-melange', 'volume-melange', 'vitesse-isole', 'volume-isole'] : ['volume-melange', 'vitesse-isole', 'volume-isole', 'vitesse-melange'])
     : (enVitesse ? ['vitesse-isole', 'vitesse-melange', 'volume-melange'] : ['volume-melange', 'volume-isole', 'vitesse-melange']);
-  const resteBloc = objectif - prevu;
+  const resteBloc = cinqBlocs ? budgets(objectif).format : objectif - prevu;
   // 0.38 : à partir du 7e kyū, UN bloc de vitesse par jour, sur la partie la plus en retard (deux
   // jours sur trois) ou à tour de rôle : colonnes, ×, ÷. Pour × et ÷, une feuille chronométrée au
   // format du kyū, à la longueur du temps qui reste.
@@ -627,6 +633,9 @@ export function plan(d, debut, seance0 = null) {
     }
   }
   if (itemAnzan) essentiel.push(itemAnzan);
+  // 0.63 : les points propres aux 5 blocs.
+  const estLecon = (it) => !!(it.examen || it.decision || (decision.type === 'automatiser' && exclus.includes(it.id)));
+  const points5 = cinqBlocs ? { reveil: pointReveil(cibles5, depuis), gestes: pointsGestes(d, date, cibles5, budgets(objectif).gestes, depuis), format: pointFormat(d, date, budgets(objectif).format, depuis) } : null;
 
   // ---- Calibrage : l'essentiel tient dans l'objectif (durées estimées sur la vitesse réelle de
   //      l'apprenant). Ce qui dépasse passe dans « Pour compléter ».
@@ -643,6 +652,12 @@ export function plan(d, debut, seance0 = null) {
   const prevus = prevusDebut;
   const examDansSeance = examEssentiel || essentiel.some((it) => it.examen && !it.fait);
   const reserve = itemAnzan ? itemAnzan.minutes : 0;
+  if (points5 && !prevus) {
+    const x = repartir(d, date, { points: essentiel, ...points5, objectif, estLecon });
+    garde.push(...x.garde);
+    reportes.push(...x.reportes);
+    essentiel.length = 0;
+  } else if (points5) essentiel.unshift(...[points5.reveil, ...points5.gestes, points5.format].filter((it) => prevus.has(clePoint(it))));
   for (const [i, it] of essentiel.entries()) {
     const reste = objectif - cumul - (it === itemAnzan ? 0 : reserve);
     // L'examen blanc garde TOUJOURS sa place (c'est lui, la séance du jour), même s'il dépasse
@@ -673,6 +688,7 @@ export function plan(d, debut, seance0 = null) {
   }
   // Les 5 blocs de la séance : chaque point appartient à l'un d'eux (dans cet ordre).
   for (const it of garde) {
+    if (cinqBlocs) { it.blocSeance = seance?.pointsPrevus?.find((x) => x.cle === clePoint(it))?.blocSeance ?? it.blocSeance ?? (estLecon(it) ? 'lecon' : 'rotation'); continue; }
     it.blocSeance = it.titre === 'Échauffement' ? 'echauffement' : ['À revoir', 'Révision'].includes(it.titre) || it.rattrapage || it.verification ? 'revision'
       : it.examen || it.garder || it.decision || (decision.type === 'automatiser' && exclus.includes(it.id)) ? 'lecon' : it === itemAnzan ? 'anzan' : 'volume';
   }
@@ -712,7 +728,7 @@ export function plan(d, debut, seance0 = null) {
   }
   // Examen fait aujourd'hui à la place de la séance : il est, à lui seul, la séance du jour.
   if (remplacee) for (let i = garde.length - 1; i >= 0; i--) if (!garde[i].examen && !garde[i].fait) reportes.unshift(...garde.splice(i, 1));
-  garde.sort((a, b) => ORDRE_BLOCS.indexOf(a.blocSeance) - ORDRE_BLOCS.indexOf(b.blocSeance));
+  garde.sort((a, b) => ordreBlocs(cinqBlocs).indexOf(a.blocSeance) - ordreBlocs(cinqBlocs).indexOf(b.blocSeance));
   const minutes = garde.reduce((t, it) => t + it.minutes, 0);
   const theme = themeDuJour(decision, examEssentiel ? exam : null, garde);
   const mot = motDuProf(d, date, decision, { theme, difficiles, vitesse, examenHorsSeance: socleEnBonus ? 'socle' : !!exam && !examEssentiel, examenAuPlan: !!exam && !!examEssentiel && !socleEnBonus, leconEnBonus: !!leconEnBonus && !leconEnBonus.fait });
@@ -735,7 +751,7 @@ export function plan(d, debut, seance0 = null) {
   }
   const vus = new Set(garde.map(leconDe).filter(Boolean));
   for (let i = complements.length - 1; i >= 0; i--) { const id = leconDe(complements[i]); if (id && vus.has(id)) complements.splice(i, 1); }
-  return { essentiel: garde, bonus: complements, mot, minutes, decision, theme, gesteBloc: gesteDuJour(d, ciblesBloc, difficiles), blocIds: garde.filter((it) => it.id).map((it) => it.id), prevus: garde.map(clePoint), minutesPrevues: Object.fromEntries(garde.map((it) => [clePoint(it), it.minutes])),
+  return { essentiel: garde, bonus: complements, mot, minutes, decision, theme, gesteBloc: gesteDuJour(d, ciblesBloc, difficiles), gestesCibles: cinqBlocs ? cibles5 : null, blocIds: garde.filter((it) => it.id).map((it) => it.id), prevus: garde.map(clePoint), minutesPrevues: Object.fromEntries(garde.map((it) => [clePoint(it), it.minutes])),
     pointsPrevus: garde.filter((it) => !it.fait && it.aller).map((it) => ({ cle: clePoint(it), id: it.id ?? null, titre: it.titre, detail: it.detail ?? '', minutes: it.minutes, aller: it.aller, pourquoi: it.pourquoi ?? '', blocSeance: it.blocSeance })),
     partie, seanceLongue: remplacee ? null : seanceLongue };
 }
@@ -804,7 +820,12 @@ const nf = (x) => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
  * l'échauffement, l'attention encore fraîche (avant, il fermait la séance).
  */
 export const ORDRE_BLOCS = ['echauffement', 'anzan', 'revision', 'lecon', 'volume'];
-const NOMS_BLOCS = { echauffement: 'Échauffement', revision: 'Révision', lecon: 'Leçon', volume: 'Volume, vitesse, réflexes', anzan: 'Anzan' };
+/** 0.63 : la séance en 5 blocs (core/cinqBlocs.js). */
+export const ORDRE_CINQ_BLOCS = ['reveil', 'gestes', 'lecon', 'format', 'rotation'];
+const TOUS_LES_BLOCS = [...ORDRE_CINQ_BLOCS, ...ORDRE_BLOCS.filter((b) => !ORDRE_CINQ_BLOCS.includes(b))];
+const ordreBlocs = (cinq) => (cinq ? TOUS_LES_BLOCS : ORDRE_BLOCS);
+const NOMS_BLOCS = { echauffement: 'Échauffement', revision: 'Révision', lecon: 'Leçon', volume: 'Volume, vitesse, réflexes', anzan: 'Anzan',
+  reveil: 'Réveil', gestes: 'Deux gestes', format: 'Colonnes', rotation: 'Rotation' };
 
 /** Une leçon se révise-t-elle dans une série mélangée ? (pas les placements ni les lectures) */
 /**
@@ -830,7 +851,7 @@ const melangeable = (sp) => !['placement', 'lire', 'complement', 'theorie', 'pho
 function themeDuJour(decision, exam, garde) {
   // 0.38.2 : la suite se lit dans les exercices RETENUS (avant, le thème recalculait son propre
   // « geste du jour » et pouvait annoncer +8 grand ami quand les blocs portaient sur les petits amis).
-  const vol = garde.filter((it) => it.blocSeance === 'volume');
+  const vol = garde.filter((it) => ['volume', 'gestes'].includes(it.blocSeance));
   const suite = vol.length ? `, puis ${vol.slice(0, 2).map((it) => `« ${it.titre} »`).join(' et ')}${vol.length > 2 ? ` (et ${vol.length - 2} autre${vol.length > 3 ? 's' : ''})` : ''}` : '';
   const premierAuto = garde.find((it) => it.blocSeance === 'lecon' && it.id);
   if (exam) return `Aujourd'hui : l'examen blanc, sur tout ce que vous savez${suite}.`;
@@ -1175,7 +1196,7 @@ export default {
       }, h('span', { class: `icone${it.fait ? ' etat-fait' : ' numero'}` }, it.fait ? '✓' : i !== null ? String(i + 1) : '+'),
       h('span', { class: 'titre' }, h('strong', {}, it.titre), it.but ? h('span', { class: 'but-proposition' }, ` · ${it.but}`) : null, ' · ', ...avecInfobulles(String(it.detail ?? '')), it.pourquoi && !it.fait ? h('span', { class: 'pourquoi-point' }, ...avecInfobulles(it.pourquoi)) : null),
       h('span', { class: 'statut' }, it.fait ? 'fait' : `${it.minutes} min`));
-      const demarrer = () => commencerSeance({ priorite: prioriteDuJour(d, aujourdhui(), motifsEnDifficulte()), decision: p.decision, gesteBloc: p.gesteBloc, blocIds: p.blocIds, prevus: p.prevus, minutesPrevues: p.minutesPrevues, pointsPrevus: p.pointsPrevus, partie: p.partie });
+      const demarrer = () => commencerSeance({ priorite: prioriteDuJour(d, aujourdhui(), motifsEnDifficulte()), decision: p.decision, gesteBloc: p.gesteBloc, gestesCibles: p.gestesCibles, blocIds: p.blocIds, prevus: p.prevus, minutesPrevues: p.minutesPrevues, pointsPrevus: p.pointsPrevus, partie: p.partie });
       // Séance longue (0.38) : l'examen de la semaine, proposé à part quand l'objectif est court.
       const carteLongue = p.seanceLongue ? h('div', { class: 'carte avis' },
         h('p', { style: 'margin-top:0' }, h('strong', {}, `Séance longue du week-end · ${p.seanceLongue.titre}`), ` : ${p.seanceLongue.detail}, environ ${p.seanceLongue.minutes} min.`),
@@ -1238,7 +1259,7 @@ export default {
         seance ? h('button', { class: 'lien', onclick: async () => { const b = await finirSeance(); afficher(b); } }, 'Finir maintenant et voir le bilan') : null);
       // Les 5 blocs : une barre de temps (la répartition d'un coup d'œil), puis chaque bloc
       // repliable ; un bloc terminé se referme, le bloc en cours reste ouvert.
-      const blocs = ORDRE_BLOCS.map((id) => ({ id, nom: NOMS_BLOCS[id], points: p.essentiel.filter((it) => it.blocSeance === id) })).filter((b) => b.points.length)
+      const blocs = ordreBlocs(p.gestesCibles).map((id) => ({ id, nom: NOMS_BLOCS[id], points: p.essentiel.filter((it) => it.blocSeance === id) })).filter((b) => b.points.length)
         .map((b) => ({ ...b, minutes: b.points.reduce((t, it) => t + it.minutes, 0), fait: b.points.every((it) => it.fait) }));
       const enCours = blocs.find((b) => !b.fait);
       const nomBloc = (b) => (b.id === 'lecon' ? (b.points.some((it) => it.examen) ? 'Examen blanc' : p.decision.type === 'automatiser' ? 'Automatiser' : 'Leçon') : b.nom);
@@ -1255,6 +1276,12 @@ export default {
         h('h3', { class: 'titre-plan' }, 'Pour compléter', h('span', { class: 'discret' }, resteMin > p.minutes ? ` : il vous reste du temps, piochez ici (une nouvelle planche remplace celle qui est faite)` : ' : si vous avez encore du temps')),
         h('div', { class: 'liste-paliers' }, p.bonus.map((it) => ligne(it, null))),
         h('p', { class: 'discret' }, `La séance se termine d'elle-même quand les ${p.essentiel.length} points de l'essentiel sont faits (${Math.floor(minutes)} min aujourd'hui, objectif ${objectif} min) : la liste est fixée au début de la séance, aucun exercice ne s'y ajoute en route. « Pour compléter » est facultatif.`)),
+        // 0.63 : revenir à la séance classique, ou l'inverse ; le choix vaut dès la prochaine séance.
+        objectif >= OBJECTIF_CINQ_BLOCS && (p.gestesCibles || reglagesUtilisateur().formatSeance === 'classique')
+          ? h('p', { class: 'discret choix-seance' }, p.gestesCibles ? 'Séance en 5 blocs : vos deux gestes les plus lents, gardés jusqu\'à ce qu\'ils soient acquis. ' : 'Séance classique. ',
+            h('button', { class: 'lien', onclick: async () => { await modifierReglages({ formatSeance: reglagesUtilisateur().formatSeance === 'classique' ? 'cinq' : 'classique' }); afficher(bilan); } },
+              reglagesUtilisateur().formatSeance === 'classique' ? 'Passer à la séance en 5 blocs' : 'Revenir à la séance classique'),
+            seance ? ' (à partir de la prochaine séance)' : null) : null,
         carteHebdo(d), carteSemaineMois(d), objectifLointain);
     }
     afficher();
