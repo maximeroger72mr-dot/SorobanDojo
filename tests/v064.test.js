@@ -120,3 +120,43 @@ test('plan du mois : la multiplication suit la porte de l\'application, dès les
   const mul = suite.findIndex((id) => /^p6-\d/.test(id));
   assert.ok(suite.includes('p6-a') && (mul < 0 || mul > suite.indexOf('p6-a')));
 });
+
+test('0.64.1 : avant le 10e kyū, 20 minutes et toujours moins de travail qu\'au 10e', async () => {
+  const x = await import('../src/core/examen.js');
+  const { GRADES } = await import('../src/core/epreuves.js');
+  const g10 = GRADES.find((g) => g.id === '10');
+  // Secondes de calcul, à 2,5 s par chiffre et 3 s par problème (2 × 1 chiffre : deux produits de deux chiffres).
+  const effort = (g) => g.sujet.colonnes * (g.chiffres * g.lignes * 2.5 + 3);
+  const dixieme = g10.mitori.nb * (g10.mitori.lignes * g10.mitori.chiffres * 2.5 + 3) + g10.mul.nb * (4 * 2.5 + 3);
+  let avant = 0;
+  for (const id of ['17', '15', '14', '13', '12', '11']) {
+    const g = x.PREKYU.find((y) => y.id === id);
+    assert.ok(effort(g) > avant && effort(g) < dixieme, `${id}e kyū`);
+    avant = effort(g);
+  }
+  const d = { sessions: [], motifs: {}, records: {}, reglages: {}, paliers: Object.fromEntries(SOUS_PALIERS.filter((s) => /^p[0-4]-\d/.test(s.id)).map((s) => [s.id, { valide: '2026-11-01' }])) };
+  for (const g of x.PREKYU) {
+    for (const date of ['2026-12-18', '2026-12-25']) assert.equal(x.formatSemaine(g, date), 'long');
+    assert.equal(x.minutesBlanc('long'), 20);
+    const n = x.sectionsBlanc(d, g, 'long').flatMap((s) => s.problemes).length;
+    assert.equal(n, g.sujet.colonnes);
+    const juste = (k) => x.chiffresVerdict(k, n, x.seuilExamen(g)).reussi;
+    assert.deepEqual([juste(g.sujet.justes), juste(g.sujet.justes - 1)], [true, false], g.nom);
+  }
+});
+
+test('0.64.1 : l\'examen de la semaine sans grade en jeu est allégé lui aussi avant le 10e kyū', async () => {
+  const x = await import('../src/core/examen.js');
+  const ids = SOUS_PALIERS.filter((s) => /^p[0-3]-\d/.test(s.id)).map((s) => s.id);
+  const d = { sessions: [], motifs: {}, records: { 'prekyu-15': { reussi: true } }, reglages: {}, paliers: Object.fromEntries(ids.map((id) => [id, { valide: '2026-11-01' }])) };
+  const g = x.examenDeLaSemaine(d);
+  assert.equal(g.id, 'hebdo');
+  assert.ok(x.sectionsBlanc(d, g, 'long').flatMap((s) => s.problemes).length <= 20);
+});
+
+test('0.64.1 : une réussite au sujet court remplace un échec à l\'ancien format', async () => {
+  await p.proposerMeilleurScore('kyu-semaine-essai', 25, { total: 43, reussi: false });
+  assert.equal(await p.proposerMeilleurScore('kyu-semaine-essai', 9, { total: 14, reussi: true }), true);
+  assert.equal(p.progression().records['kyu-semaine-essai'].points, 9);
+  assert.equal(await p.proposerMeilleurScore('kyu-semaine-essai', 8, { total: 14, reussi: true }), false);
+});

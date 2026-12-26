@@ -1,11 +1,11 @@
 /**
  * Passage de kyū (voir core/examen.js) : l'examen du niveau où l'on se trouve, accessible en
- * permanence. Chaque tentative compte : réussi (70 %), il donne le grade préparatoire ; raté, il
+ * permanence. Chaque tentative compte : réussi, il donne le grade préparatoire ; raté, il
  * ne retire rien. Le ton est volontairement calme : un échec à un examen est normal.
  */
 
 import { epreuveDemontree } from '../core/permis.js';
-import { examenDeLaSemaine, resultatSemaine, cleSemaine, PREKYU, prekyuAccessible, prekyuObtenu, cleBlanc, SOCLE, aSocle, chiffresVerdict, completObtenu, sujetExamen, SEUIL, formatBlanc, minutesBlanc, sectionsBlanc, MINUTES_BLANC_SPRINT } from '../core/examen.js';
+import { examenDeLaSemaine, resultatSemaine, cleSemaine, PREKYU, prekyuAccessible, prekyuObtenu, cleBlanc, SOCLE, aSocle, chiffresVerdict, completObtenu, sujetExamen, SEUIL, seuilExamen, formatSemaine, minutesBlanc, sectionsBlanc, MINUTES_BLANC_SPRINT } from '../core/examen.js';
 import { progression, aujourdhui, enregistrerSession, proposerMeilleurScore } from '../core/progression.js';
 import { SYSTEMES } from '../core/epreuves.js';
 import { creerFeuille } from '../ui/feuille.js';
@@ -29,22 +29,25 @@ export default {
       const g = examenDeLaSemaine(d);
       const r = resultatSemaine(d, aujourdhui());
       el.append(h('h1', {}, 'Passage de kyū'),
-        h('p', { class: 'discret' }, `L'examen de votre niveau, sur tout ce que vous avez appris, ${Math.round(SEUIL * 100)} % de justes pour réussir. Deux formats, en alternance d'une semaine à l'autre : un sujet de 20 minutes (tenir la concentration longtemps), puis deux sprints de ${MINUTES_BLANC_SPRINT} minutes, chacun avec son chrono et son verdict (aller vite, sans compensation). Ouvert en permanence ; la séance du jour le propose du vendredi au dimanche.`));
+        h('p', { class: 'discret' }, `L'examen de votre niveau, sur tout ce que vous avez appris. ${g?.sujet
+          ? 'Avant le 10e kyū : 20 minutes, comme au vrai examen, pour apprendre à tenir cette durée, mais avec moins de travail. Le nombre de colonnes monte un peu à chaque grade, sans atteindre l\'effort du 10e.'
+          : `${Math.round(SEUIL * 100)} % de justes pour réussir. Deux formats, en alternance d'une semaine à l'autre : un sujet de 20 minutes (tenir la concentration longtemps), puis deux sprints de ${MINUTES_BLANC_SPRINT} minutes, chacun avec son chrono et son verdict (aller vite, sans compensation).`} Ouvert en permanence ; la séance du jour le propose du vendredi au dimanche.`));
       if (!g) {
         el.append(h('div', { class: 'carte' }, h('p', {}, 'Le premier examen (20e kyū) s\'ouvre dès que les leçons « Ajouter 1 à 4 », « Retirer 1 à 4 » et « Le 5 et la pincée » sont validées.'),
           h('button', { class: 'btn principal', onclick: () => app.aller('lecons') }, 'Aller aux leçons')));
       } else {
-        const format = formatBlanc(aujourdhui());
+        const format = formatSemaine(g, aujourdhui());
         const autre = format === 'long' ? 'sprints' : 'long';
         const decrire = (f) => (f === 'long' ? 'un sujet de 20 minutes' : `deux sprints de ${MINUTES_BLANC_SPRINT} minutes`);
         const obtenu = g.id !== 'hebdo' && !g.officiel && prekyuObtenu(d, g);
         el.append(h('div', { class: 'carte' },
           h('h2', { style: 'margin-top:0' }, `${g.nom} · ${g.theme}`),
-          h('p', {}, `Cette semaine : ${decrire(format)}. Colonnes de ${g.lignes} lignes à ${g.chiffres} chiffre${g.chiffres > 1 ? 's' : ''}${g.mul ? `, multiplications (${g.mul.titre})` : ''}${g.div ? `, divisions (${g.div.titre})` : ''}. Il faut ${Math.round(SEUIL * 100)} % de réponses justes${format === 'sprints' ? ' dans CHAQUE sprint' : ''}.`),
+          h('p', {}, `Cette semaine : ${decrire(format)}. Colonnes de ${g.lignes} lignes à ${g.chiffres} chiffre${g.chiffres > 1 ? 's' : ''}${g.mul ? `, multiplications (${g.mul.titre})` : ''}${g.div ? `, divisions (${g.div.titre})` : ''}. ${g.sujet ? `${g.sujet.colonnes + (g.sujet.operations ?? 0)} problèmes, ${g.sujet.justes} justes pour réussir : la durée du 10e kyū, avec moins de travail.` : `Il faut ${Math.round(SEUIL * 100)} % de réponses justes${format === 'sprints' ? ' dans CHAQUE sprint' : ''}.`}`),
           obtenu ? h('p', { class: 'retour ok' }, `Grade obtenu. Le suivant s'ouvrira avec les prochaines leçons ; en attendant, repassez celui-ci quand vous voulez pour garder le rythme d'examen.`)
             // 0.59.1 : un passage RÉUSSI (examen de la semaine, examen blanc d'un kyū) n'est plus annoncé « Pas encore ».
-            : r?.reussi ? h('p', { class: 'retour ok' }, `Réussi cette semaine : ${r.points} / ${r.total} (${chiffresVerdict(r.points, r.total).pct} %, il fallait ${Math.round(SEUIL * 100)} %).${g.id === 'hebdo' ? ' Cet examen entretient le rythme d\'examen ; il ne donne pas de grade. Repassez-le quand vous voulez.' : ''}`)
-            : r ? h('p', {}, `Meilleur passage cette semaine : ${r.points} / ${r.total} (${chiffresVerdict(r.points, r.total).pct} %, il faut ${Math.round(SEUIL * 100)} %). Pas encore réussi, et c'est normal : retentez quand vous voulez.`)
+            : r?.reussi ? h('p', { class: 'retour ok' }, `Réussi cette semaine : ${r.points} / ${r.total} (${chiffresVerdict(r.points, r.total).pct} %, il fallait ${Math.round(seuilExamen(g) * 100)} %).${g.id === 'hebdo' ? ' Cet examen entretient le rythme d\'examen ; il ne donne pas de grade. Repassez-le quand vous voulez.' : ''}`)
+            : r && g.sujet && !r.socle && r.total > g.sujet.colonnes + (g.sujet.operations ?? 0) ? h('p', {}, `Cette semaine, à l'ancien format : ${r.points} / ${r.total}. Le sujet est maintenant plus court : vous pouvez le repasser quand vous voulez.`)
+            : r ? h('p', {}, `Meilleur passage cette semaine : ${r.points} / ${r.total} (${chiffresVerdict(r.points, r.total).pct} %, il faut ${Math.round(seuilExamen(g) * 100)} %). Pas encore réussi, et c'est normal : retentez quand vous voulez.`)
               : h('p', {}, g.officiel ? 'Installez-vous au calme, soroban prêt, crayon en main. Réussi, il valide ce niveau et tous les grades d\'en dessous, par équivalence (le kyū officiel se passe ensuite en « Épreuve officielle ») ; raté, il ne vous retire rien.' : 'Installez-vous au calme, soroban prêt, crayon en main. Réussi, il vous donne le grade ; raté, il ne vous retire rien.'),
           // Trois premiers grades : le socle (sans chrono) donne le grade ; le format complet est facultatif.
           aSocle(g) ? h('div', { class: 'carte avis' },
@@ -52,7 +55,7 @@ export default {
             h('button', { class: `btn${obtenu ? '' : ' principal'}`, onclick: () => lancerSocle(g) }, `Phase 1 : le socle, sans chrono${obtenu ? ' (refaire)' : ''}`)) : null,
           h('div', { class: 'ligne' },
             h('button', { class: `btn${aSocle(g) && !obtenu ? '' : ' principal'}`, onclick: () => lancer(g, format) }, `${aSocle(g) ? 'Phase 2 (facultative) : format complet' : r || obtenu ? 'Passer l\'examen' : 'Commencer l\'examen'} · ${decrire(format)}`),
-            h('button', { class: 'btn', onclick: () => lancer(g, autre) }, `L'autre format : ${decrire(autre)}`))));
+            g.sujet ? null : h('button', { class: 'btn', onclick: () => lancer(g, autre) }, `L'autre format : ${decrire(autre)}`))));
       }
       el.append(h('h2', {}, 'Les grades préparatoires'),
         h('p', { class: 'discret' }, 'Les 20e au 11e kyū sont propres à cette application : ils jalonnent le parcours avant le 10e kyū, mais n\'ont aucune valeur officielle (Zenkoren a bien des 15e à 11e kyū, mais avec ses propres sujets, non publiés). Ils ne dépassent jamais le format du 10e kyū : 5 lignes de 2 chiffres. Les vrais kyū (10e au 1er), au format des examens japonais, se passent en « Épreuve officielle », depuis la page Grades.'),
@@ -97,12 +100,14 @@ export default {
      * 0.59.1 : avant le chrono, ce qui attend : le contenu exact (colonnes, lignes, chiffres, × et ÷),
      * le temps, le nombre de justes demandé, ce que la réussite donne. Le chrono part au clic.
      */
-    function lancer(g, format = formatBlanc(aujourdhui())) {
+    function lancer(g, format = formatSemaine(g, aujourdhui())) {
       const sections = sectionsBlanc(progression(), g, format);
       const sprints = format === 'sprints';
       const minutes = minutesBlanc(format);
       const total = sections.reduce((t, x) => t + x.problemes.length, 0);
-      const pct = Math.round(SEUIL * 100);
+      const seuil = seuilExamen(g);
+      const pct = Math.round(seuil * 100);
+      const requis = chiffresVerdict(0, total, seuil).requis;
       const colonnes = (n) => `${n} colonne${n > 1 ? 's' : ''} de ${g.lignes} lignes à ${g.chiffres} chiffre${g.chiffres > 1 ? 's' : ''} : additions et soustractions, ${g.theme.replace(/^format[^)]*\),\s*/, '')}`;
       const contenu = (x) => (/multipl/i.test(x.titre ?? '') && /divis/i.test(x.titre ?? '')
         ? `${x.problemes.length} multiplications et divisions (${[g.mul?.titre, g.div?.titre].filter(Boolean).join(' ; ')})`
@@ -125,7 +130,7 @@ export default {
             sprints ? h('td', {}, `${x.minutes ?? MINUTES_BLANC_SPRINT} min · ${Math.ceil(x.problemes.length * SEUIL)} justes sur ${x.problemes.length}`) : null))),
           h('p', {}, h('strong', {}, 'Pour réussir : '), sprints
             ? `${pct} % de justes dans CHAQUE sprint (pas de compensation de l'un sur l'autre).`
-            : `${pct} % de justes, soit ${Math.ceil(total * SEUIL)} sur ${total}. Il n'est pas nécessaire de tout finir.`),
+            : `${pct} % de justes, soit ${requis} sur ${total}. ${g.sujet ? 'Le temps est large, comme au 10e kyū : prenez-le, puis relisez vos réponses.' : 'Il n\'est pas nécessaire de tout finir.'}`),
           h('p', {}, h('strong', {}, 'Ce que ça donne : '), enjeu),
           h('ul', { class: 'discret' },
             h('li', {}, 'Soroban prêt, crayon en main, au calme. Pas d\'aide pendant l\'examen.'),
@@ -149,7 +154,7 @@ export default {
         mesure: { source: 'examen', grade: g.officiel ? SYSTEMES[g.systeme]?.grades.find((x) => x.id === g.officiel) ?? null : null },
         surFin: (b) => {
           const okSprint = (x) => chiffresVerdict(x.justes, x.total).reussi;
-          const reussi = sprints ? b.parSection.every(okSprint) : chiffresVerdict(b.justes, b.total).reussi;
+          const reussi = sprints ? b.parSection.every(okSprint) : chiffresVerdict(b.justes, b.total, seuilExamen(g)).reussi;
           enregistrerSession({ module: 'examen', mode: 'kyu', reglages: { grade: g.id, format }, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
           const info = h('p', {});
           // 0.59.1 : un passage réussi dans la semaine le reste, même si un essai raté fait plus de justes ensuite.
@@ -163,14 +168,14 @@ export default {
             }
             app.majBadges?.();
           });
-          const manque = sprints ? Math.max(...b.parSection.map((x) => chiffresVerdict(x.justes, x.total).manque)) : chiffresVerdict(b.justes, b.total).manque;
+          const manque = sprints ? Math.max(...b.parSection.map((x) => chiffresVerdict(x.justes, x.total).manque)) : chiffresVerdict(b.justes, b.total, seuilExamen(g)).manque;
           info.textContent = reussi
             ? `${g.nom} réussi, bravo.${g.officiel ? ' Les grades d\'en dessous sont acquis par équivalence. Le kyū officiel, lui, se passe en « Épreuve officielle » (page Grades), au format japonais.' : g.id === 'hebdo' ? ' Cet examen entretient le rythme d\'examen ; il ne donne pas de grade.' : ''}`
             : `${manque <= 3 ? 'C\'est tout près. ' : ''}Un examen se réussit rarement du premier coup, et cet échec ne vous retire rien. Regardez vos erreurs ci-dessous, retravaillez-les tranquillement, et retentez quand vous voulez.`;
           // Colonnes répondues mais fausses (les cases vides : le temps a manqué).
           const erreurs = listeErreurs(b.resultats.filter((x) => x.reponse !== null));
           return h('div', { class: 'carte bilan' },
-            verdictExamen({ justes: b.justes, total: b.total, reussi, parties: sprints ? b.parSection.map((x, i) => ({ titre: x.titre ?? `Sprint ${i + 1}`, justes: x.justes, total: x.total })) : null,
+            verdictExamen({ justes: b.justes, total: b.total, reussi, seuil: seuilExamen(g), parties: sprints ? b.parSection.map((x, i) => ({ titre: x.titre ?? `Sprint ${i + 1}`, justes: x.justes, total: x.total })) : null,
               vides: b.resultats.filter((x) => x.reponse === null).length, dureeMs: b.dureeMs, minutes: minutesBlanc(format) }),
             info,
             erreurs ?? null,

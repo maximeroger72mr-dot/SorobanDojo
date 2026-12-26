@@ -19,7 +19,7 @@ import { nomMotif, diagnosticPincee } from './motifs.js';
 import { libellesModes, gesteTravaillable } from './colonneGeste.js';
 import { gestesLents, chiffresAppris, lignesAcquises, formatExamen, anzanAdapte, estValide, defiSemaine, famillesApprises, coursMultiplicationAtteint, drillValide } from './parcours.js';
 import { catalogueDrills, tempsClassement, CLASSEMENT } from './drills.js';
-import { examenDeLaSemaine, formatBlanc, minutesBlanc, MINUTES_BLANC_SPRINT, sixiemeKyuPasse } from './examen.js';
+import { examenDeLaSemaine, formatSemaine, minutesBlanc, MINUTES_BLANC_SPRINT, sixiemeKyuPasse } from './examen.js';
 import { semaineISO } from './hasard.js';
 import { CIRCUIT, formatCircuit, cleCircuit } from './circuit.js';
 import { produitsARetravailler } from './tables.js';
@@ -278,7 +278,7 @@ export function drillAPortee(d, date) {
 export function examenBlanc(d, date) {
   const g = examenDeLaSemaine(d);
   if (!g || sessionsDu(d, date).some((s) => s.module === 'examen')) return null;
-  const f = formatBlanc(date);
+  const f = formatSemaine(g, date);
   return { type: 'examen', titre: `Examen blanc · ${g.nom}`, but: 'Conditions d\'examen', minutes: minutesBlanc(f),
     detail: `${f === 'long' ? 'un sujet de 20 minutes' : `deux sprints de ${MINUTES_BLANC_SPRINT} minutes`}, chronométré, comme le jour J : un échec ne coûte rien.`, aller: ['examen', {}] };
 }

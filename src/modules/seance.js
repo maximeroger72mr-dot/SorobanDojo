@@ -48,7 +48,7 @@ import { prochainGradeFlash, meilleurGradeFlash, libelleGradeFlash, QUESTIONS_GR
 import { semaineISO } from '../core/hasard.js';
 import { voixDisponible } from '../ui/voix.js';
 import { sorobanNombre } from '../ui/perles.js';
-import { examenDeLaSemaine, resultatSemaine, libelleGrade, formatBlanc, minutesBlanc, MINUTES_BLANC_SPRINT, SOCLE, aSocle, prekyuObtenu, examenCompletHebdo, prochainJalon } from '../core/examen.js';
+import { examenDeLaSemaine, resultatSemaine, libelleGrade, formatSemaine, minutesBlanc, MINUTES_BLANC_SPRINT, SOCLE, aSocle, prekyuObtenu, examenCompletHebdo, prochainJalon } from '../core/examen.js';
 import { bilanHebdo } from '../core/bilan.js';
 import { plateaux, chiffresAppris as chiffresApprisDe } from '../core/parcours.js';
 import { h, formaterDuree, formaterPourcent, remplir } from '../ui/dom.js';
@@ -295,7 +295,7 @@ export function plan(d, debut, seance0 = null) {
     else seanceLongue = item;
   }
   if (examVoulu && !examEssentiel && !socleEnBonus) {
-    const format = formatBlanc(date);
+    const format = formatSemaine(exam, date);
     seanceLongue = { titre: exam.id === 'hebdo' ? 'Examen blanc' : `Examen blanc · ${exam.nom}`, minutes: minutesBlanc(format), aller: ['examen', {}], examen: true, fait: false,
       detail: format === 'long' ? 'un sujet de 20 minutes sur tout ce que vous savez, en conditions d\'examen' : `deux sprints de ${MINUTES_BLANC_SPRINT} minutes, chacun avec son verdict`,
       pourquoi: 'L\'examen de la semaine se passe d\'un bloc : il prend la place de la séance du jour.' };
@@ -323,11 +323,12 @@ export function plan(d, debut, seance0 = null) {
         : `${SOCLE.colonnes} colonnes sans chrono, ${Math.ceil(SOCLE.colonnes * SOCLE.seuil)} justes pour obtenir le grade`,
       pourquoi: 'Votre premier examen se passe en deux temps : d\'abord le socle, sans chrono, où seule la justesse compte. Le format chronométré vient ensuite, quand vous le voudrez.' });
   } else if (examEssentiel) {
-    const format = formatBlanc(date);
+    const format = formatSemaine(exam, date);
     essentiel.push({ titre: exam.id === 'hebdo' ? 'Examen blanc' : `Examen blanc · ${exam.nom}`, minutes: minutesBlanc(format), aller: ['examen', {}], examen: true, fait: !!examFait && passeAujourdhui,
       detail: examFait && passeAujourdhui ? `${examFait.points} / ${examFait.total}${examFait.reussi ? ', réussi' : ', pas encore : retentez la semaine prochaine'}`
         : format === 'long' ? 'cette semaine, un sujet de 20 minutes sur tout ce que vous savez, en conditions d\'examen' : `cette semaine, deux sprints de ${MINUTES_BLANC_SPRINT} minutes, chacun avec son verdict`,
-      pourquoi: format === 'long' ? 'Du vendredi au dimanche, l\'examen blanc prend la place de la leçon. Une semaine sur deux, 20 minutes d\'affilée : tenir la concentration longtemps.'
+      pourquoi: exam.sujet ? 'Du vendredi au dimanche, l\'examen blanc prend la place de la leçon. 20 minutes, la durée du 10e kyū, avec moins de travail : tenir la concentration, puis se relire.'
+        : format === 'long' ? 'Du vendredi au dimanche, l\'examen blanc prend la place de la leçon. Une semaine sur deux, 20 minutes d\'affilée : tenir la concentration longtemps.'
         : `Du vendredi au dimanche, l'examen blanc prend la place de la leçon. Une semaine sur deux, deux sprints de ${MINUTES_BLANC_SPRINT} minutes : aller vite, et réussir chaque partie, sans compensation.` });
   } else if (decision.type === 'lecon') {
     const dureeLecon = dureeDecision(d, decision, parExo);

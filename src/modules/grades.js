@@ -55,7 +55,7 @@ export default {
       h('div', { class: 'cartes' },
         h('button', { class: `carte-hub${exam ? ' recommande' : ''}`, onclick: () => app.aller('examen') },
           h('strong', {}, 'Passage de kyū (20e au 11e)'),
-          h('span', {}, 'L\'examen de votre niveau, ouvert en permanence : 20 colonnes chronométrées, 70 % pour réussir. Un échec ne coûte rien.'),
+          h('span', {}, 'L\'examen de votre niveau, ouvert en permanence : un sujet de 20 minutes, comme au 10e kyū, avec moins de travail avant celui-ci. Un échec ne coûte rien.'),
           h('span', { class: 'carte-info' }, exam ? (r ? `${exam.nom} : ${r.points} / ${r.total} cette semaine${r.reussi ? ' ✓' : ''}` : `${exam.nom} : quand vous voulez`) : 'Après les trois premières leçons de gestes directs')),
         h('button', { class: `carte-hub${g.pret ? ' recommande' : ''}`, onclick: () => app.aller('epreuves') },
           h('strong', {}, 'Épreuve officielle'),

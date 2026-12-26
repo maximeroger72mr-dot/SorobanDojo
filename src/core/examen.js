@@ -8,8 +8,8 @@
  * on peut ainsi passer un grade, même très modeste, dès les gestes directs. Chaque grade se
  * débloque quand ses leçons (et celles d'avant) sont validées.
  *
- * Format : 20 colonnes au moins, temps fixe (compte à rebours), seuil de 70 % comme aux examens
- * officiels. Chaque tentative compte : la réussite donne le grade, l'échec ne retire rien.
+ * Format des grades préparatoires (0.64.1) : un sujet de 20 minutes, comme le 10e kyū, mais avec moins de
+ * travail (champ `sujet`), qui monte de grade en grade sans jamais atteindre celui du 10e. Chaque tentative compte : la réussite donne le grade, l'échec ne retire rien.
  * Au-delà du 11e kyū, l'examen de la semaine garde ce format avec tous les gestes appris
  * (au format du kyū visé) ; les vrais kyū se passent en épreuve officielle (page Grades).
  *
@@ -31,21 +31,31 @@ import { gradeDanZenkoren, prochainNiveau, CLE_DAN_ZENKOREN, NIVEAUX_DAN_ZENKORE
 export const COLONNES = 20;
 export const SEUIL = 0.7;
 
-/** Grades préparatoires : leçons à valider, et format des colonnes de l'examen. */
+/**
+ * Grades préparatoires : leçons à valider, format des colonnes, et sujet de 20 minutes (0.64.1, demande de
+ * l'élève : garder la durée du vrai examen, avec un effort plus faible qu'au 10e kyū). Avant : 43 colonnes et
+ * 70 %, bien plus dur que le 10e. Repère : à 3,2 s par chiffre, le 10e Nisshō (10 colonnes et 20 × ) demande
+ * 11 minutes de calcul ; ici 8 au 14e, 10 au 11e. Le reste du temps sert à se relire.
+ */
 export const PREKYU = [
-  { id: '20', nom: '20e kyū', lecons: ['p1-1', 'p1-2', 'p1-3'], chiffres: 1, lignes: 4, theme: 'gestes directs, 1 chiffre' },
-  { id: '19', nom: '19e kyū', lecons: ['p1-4'], chiffres: 2, lignes: 4, theme: 'gestes directs, 2 chiffres' },
-  { id: '18', nom: '18e kyū', lecons: ['p2-1', 'p2-2', 'p2-3'], chiffres: 2, lignes: 5, theme: 'petits amis en addition' },
-  { id: '17', nom: '17e kyū', lecons: ['p2-4', 'p2-5', 'p2-6', 'p2-7'], chiffres: 2, lignes: 5, theme: 'tous les petits amis' },
-  { id: '16', nom: '16e kyū', lecons: ['p3-1', 'p3-2', 'p3-3'], chiffres: 1, lignes: 5, theme: 'grands amis en addition, 1 chiffre' },
-  { id: '15', nom: '15e kyū', lecons: ['p3-4'], chiffres: 2, lignes: 5, theme: 'grands amis en addition, 2 chiffres' },
-  { id: '14', nom: '14e kyū', lecons: ['p4-1', 'p4-2', 'p4-3', 'p4-4'], chiffres: 2, lignes: 5, theme: 'grands amis en soustraction' },
-  { id: '13', nom: '13e kyū', lecons: ['p4-5'], chiffres: 2, lignes: 5, theme: 'tous les grands amis' },
-  { id: '12', nom: '12e kyū', lecons: ['p5-1', 'p5-2', 'p5-3'], chiffres: 2, lignes: 5, theme: 'combinaisons' },
-  { id: '11', nom: '11e kyū', lecons: ['p5-4', 'p5-5'], chiffres: 2, lignes: 5, theme: 'cascades et révision générale, au format du 10e kyū' },
+  { id: '20', nom: '20e kyū', lecons: ['p1-1', 'p1-2', 'p1-3'], chiffres: 1, lignes: 4, sujet: { colonnes: 20, justes: 12 }, theme: 'gestes directs, 1 chiffre' },
+  { id: '19', nom: '19e kyū', lecons: ['p1-4'], chiffres: 2, lignes: 4, sujet: { colonnes: 14, justes: 8 }, theme: 'gestes directs, 2 chiffres' },
+  { id: '18', nom: '18e kyū', lecons: ['p2-1', 'p2-2', 'p2-3'], chiffres: 2, lignes: 5, sujet: { colonnes: 12, justes: 7 }, theme: 'petits amis en addition' },
+  { id: '17', nom: '17e kyū', lecons: ['p2-4', 'p2-5', 'p2-6', 'p2-7'], chiffres: 2, lignes: 5, sujet: { colonnes: 12, justes: 7 }, theme: 'tous les petits amis' },
+  { id: '16', nom: '16e kyū', lecons: ['p3-1', 'p3-2', 'p3-3'], chiffres: 1, lignes: 5, sujet: { colonnes: 20, justes: 12 }, theme: 'grands amis en addition, 1 chiffre' },
+  { id: '15', nom: '15e kyū', lecons: ['p3-4'], chiffres: 2, lignes: 5, sujet: { colonnes: 13, justes: 7 }, theme: 'grands amis en addition, 2 chiffres' },
+  { id: '14', nom: '14e kyū', lecons: ['p4-1', 'p4-2', 'p4-3', 'p4-4'], chiffres: 2, lignes: 5, sujet: { colonnes: 14, justes: 8 }, theme: 'grands amis en soustraction' },
+  { id: '13', nom: '13e kyū', lecons: ['p4-5'], chiffres: 2, lignes: 5, sujet: { colonnes: 15, justes: 9 }, theme: 'tous les grands amis' },
+  { id: '12', nom: '12e kyū', lecons: ['p5-1', 'p5-2', 'p5-3'], chiffres: 2, lignes: 5, sujet: { colonnes: 16, justes: 9 }, theme: 'combinaisons' },
+  { id: '11', nom: '11e kyū', lecons: ['p5-4', 'p5-5'], chiffres: 2, lignes: 5, sujet: { colonnes: 17, justes: 10 }, theme: 'cascades et révision générale, au format du 10e kyū' },
 ];
 // Jamais plus dur que le 10e kyū officiel (5 lignes de 2 chiffres) : les grades préparatoires y
 // mènent, ils ne le dépassent pas (avant la 0.36, les 13e à 11e avaient 3 chiffres et 6 lignes).
+/** Examen de la semaine avant le 10e kyū (sans grade en jeu) : le même effort que le 11e, avec × ÷ s'il y en a. */
+const SUJET_AVANT_10E = { colonnes: 17, justes: 10 };
+const SUJET_AVANT_10E_OPERATIONS = { colonnes: 10, operations: 10, justes: 12 };
+/** Part de justes demandée par un examen (70 %, sauf les sujets allégés d'avant le 10e kyū). */
+export const seuilExamen = (g) => (g?.sujet ? g.sujet.justes / (g.sujet.colonnes + (g.sujet.operations ?? 0)) : SEUIL);
 const APRES = { id: 'hebdo', nom: 'Examen de la semaine', chiffres: 3, lignes: 7, theme: 'tous les gestes appris' };
 
 /** Dernière leçon validée d'un type (multiplication ou division sur le soroban, nombres entiers). */
@@ -80,7 +90,7 @@ export function formatHebdo(d) {
  * Le pourcentage est arrondi VERS LE BAS : un échec ne s'affiche jamais « 70 % » (29 / 43 = 69 %).
  */
 export function chiffresVerdict(justes, total, seuil = SEUIL) {
-  const requis = Math.ceil(total * seuil);
+  const requis = Math.ceil(total * seuil - 1e-9);
   return {
     justes, total, requis,
     pct: total ? Math.floor((100 * justes) / total + 1e-9) : 0,
@@ -186,7 +196,10 @@ export function examenDeLaSemaine(d) {
   // suivant n'est pas encore ouvert) : un examen hebdomadaire sur les leçons validées, avec un
   // score et sans grade en jeu (0.40 ; avant, entre deux grades, on repassait le grade obtenu, ou
   // rien).
-  if (prekyuObtenu(d, dernier)) return formatHebdo(d);
+  if (prekyuObtenu(d, dernier)) {
+    const f = formatHebdo(d);
+    return { ...f, sujet: f.mul || f.div ? SUJET_AVANT_10E_OPERATIONS : SUJET_AVANT_10E };
+  }
   return dernier;
 }
 
@@ -284,6 +297,8 @@ export function sectionsExamen(d, g) {
 export const MINUTES_BLANC_LONG = 20;
 export const MINUTES_BLANC_SPRINT = 7;
 export const formatBlanc = (date) => (semaineISO(date).semaine % 2 === 0 ? 'long' : 'sprints');
+/** Format de cette semaine pour cet examen : toujours 20 minutes avant le 10e kyū (0.64.1), l'alternance ensuite. */
+export const formatSemaine = (g, date) => (g?.sujet ? 'long' : formatBlanc(date));
 export const minutesBlanc = (format) => (format === 'long' ? MINUTES_BLANC_LONG : 2 * MINUTES_BLANC_SPRINT);
 /** Secondes « d'examen » d'une colonne et d'une opération (mêmes bases que minutesExamen). */
 const secColonne = (g) => g.chiffres * g.lignes * 2.5 + 3;
@@ -299,6 +314,7 @@ export function sectionsBlanc(d, g, format) {
   const ops = !!(g.mul || g.div);
   const secOp = ops ? (g.mul && g.div ? (secOperation(g.mul) + secOperation(g.div)) / 2 : secOperation(g.mul ?? g.div)) : 0;
   if (format === 'long') {
+    if (g.sujet) return [{ titre: ops ? 'Colonnes' : undefined, problemes: colonnes(g.sujet.colonnes) }, ...(ops ? operations(g.sujet.operations) : [])];
     // 20 minutes : un tiers d'opérations quand le niveau en a, le reste en colonnes.
     const tOps = ops ? MINUTES_BLANC_LONG * 60 / 3 : 0;
     const n = Math.max(COLONNES, Math.round((MINUTES_BLANC_LONG * 60 - tOps) / secColonne(g)));

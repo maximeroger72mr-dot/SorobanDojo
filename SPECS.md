@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.64.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.64.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.64 : 425 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.64.1 : 428 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,19 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.64.1 : avant le 10e kyū, 20 minutes mais moins de travail
+
+Le 14e kyū demandait 43 colonnes et 31 justes, bien plus que le 10e. Choix de l'élève : garder les 20 minutes, pour
+s'habituer à la durée, avec un effort plus faible qu'au 10e.
+
+- Sujets (colonnes / justes demandées) : 20e 20/12, 19e 14/8, 18e et 17e 12/7, 16e 20/12 (1 chiffre), 15e 13/7,
+  14e 14/8, 13e 15/9, 12e 16/9, 11e 17/10. Le socle des 20e à 18e ne change pas.
+- Effort simulé à 3,2 s par chiffre : 10e Nisshō 11,1 min de calcul ; 14e 8,2 ; 11e 9,9. Réussite à 76 % de colonnes
+  justes : 95 % ou plus à chaque grade.
+- Toujours 20 minutes avant le 10e : plus de semaine à deux sprints. L'examen de la semaine sans grade en jeu suit la
+  même règle (17 colonnes, ou 10 colonnes et 10 opérations) tant qu'aucun kyū officiel n'est à portée.
+- Inchangés : épreuves officielles, examens blancs à partir du 10e, grades déjà obtenus.
 
 ## Version 0.64.0 : données sûres, suivi juste
 

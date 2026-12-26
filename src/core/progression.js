@@ -527,7 +527,8 @@ export async function proposerRecord(cle, dureeMs) {
 /** Enregistre un score si c'est le meilleur (plus haut = mieux) ; renvoie true si nouveau record. */
 export async function proposerMeilleurScore(cle, points, extra = {}) {
   const actuel = donnees.records[cle];
-  if (actuel && actuel.points >= points) return false;
+  // 0.64.1 : un examen réussi remplace un raté, même avec moins de justes (le sujet a pu raccourcir).
+  if (actuel && actuel.points >= points && !(extra.reussi && actuel.reussi === false)) return false;
   donnees.records[cle] = { points, date: aujourdhui(), ...extra };
   await sauver();
   return true;

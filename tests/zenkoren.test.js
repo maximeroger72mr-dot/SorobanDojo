@@ -53,7 +53,7 @@ test('examen blanc : un sujet de 20 minutes et deux sprints de 7, en alternance'
   const sprints = sectionsBlanc(d, g, 'sprints');
   assert.equal(sprints.length, 2);
   assert.ok(sprints.every((x) => x.minutes === 7 && x.problemes.length >= 10));
-  assert.ok(sectionsBlanc(d, g, 'long')[0].problemes.length >= 20);
+  assert.equal(sectionsBlanc(d, g, 'long')[0].problemes.length, g.sujet.colonnes); // 0.64.1 : allégé avant le 10e kyū
 });
 
 import { sousPalier, genererExercice } from '../src/core/curriculum.js';
