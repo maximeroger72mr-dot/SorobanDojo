@@ -12,7 +12,7 @@ import { badgeClassement } from '../ui/perles.js';
 import { creerSerie, listeErreurs } from '../ui/serie.js';
 import { serie81, serieTable, serieTables, produitLent, cleProduit, produitsARetravailler, serieCriblage, piresProduits, creerAcharnement, CRIBLAGE_S, ACHARNEMENT } from '../core/tables.js';
 import { noterProduit, statsTables, reglagesUtilisateur, noterVolume, modifierReglages, memoTables, enregistrerTestTables, aujourdhui } from '../core/progression.js';
-import { serieTestTables, suiviTestTables, TEST_TABLES } from '../core/testTables.js';
+import { serieTestTables, suiviTestTables, CRITERE_TEST } from '../core/testTables.js';
 import { SEUIL_PRODUIT_S } from '../core/tables.js';
 import { produitsARetenir, MEMO } from '../core/memoTables.js';
 import { creerRetenir } from '../ui/retenir.js';
@@ -272,7 +272,7 @@ export default {
     /**
      * 0.57 : test des tables. Les 36 produits de base, chacun une fois, dans le désordre ; pas de limite
      * de temps globale ; le temps compté s'arrête à la première touche ; la réponse est validée dès que
-     * le bon nombre de chiffres est tapé. Réussi : au plus 2 produits faux ou lents (au-dessus de 2,5 s).
+     * le bon nombre de chiffres est tapé. Réussi : au plus 2 faux et 5 lents (au-dessus de 2,5 s).
      */
     function ecranTestTables() {
       const liste = serieTestTables();
@@ -287,7 +287,7 @@ export default {
       const compteur = h('span', { class: 'compteur' });
       const retour = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });
       el.append(h('button', { class: 'lien', onclick: () => changer(catalogueTables) }, '← Tables'), h('h1', {}, 'Test des tables'),
-        h('p', { class: 'discret' }, `Les ${liste.length} produits de base, une fois chacun. Pas de limite de temps : chaque produit est chronométré jusqu'à votre première touche. Réussi avec au plus ${TEST_TABLES.fautesMax} produits faux ou plus lents que ${SEUIL_PRODUIT_S.toLocaleString('fr-FR')} s.`),
+        h('p', { class: 'discret' }, `Les ${liste.length} produits de base, une fois chacun. Pas de limite de temps : chaque produit est chronométré jusqu'à votre première touche. Réussi avec ${CRITERE_TEST} (plus de ${SEUIL_PRODUIT_S.toLocaleString('fr-FR')} s).`),
         h('div', { class: 'ligne' }, h('span', { style: 'flex:1' }), compteur), h('div', { class: 'test-tables' }, enonce, saisie, retour));
       const poser = () => {
         ex = liste[reponses.length] ?? null;
@@ -328,10 +328,12 @@ export default {
           : suivi.etape === 'mois' ? `Deux tests réussis de suite : prochain contrôle dans un mois, le ${date(suivi.prochain)}.`
             : r.reussi ? `Prochain test le ${date(suivi.prochain)} : encore une réussite, et il passe à un mois.` : `Prochain test le ${date(suivi.prochain)}.`;
         const nom = (c) => c.replace('x', ' × ');
+        const enMemoire = exclus();
+        const repetes = r.rates.filter((c) => enMemoire.has(c));
         el.append(h('div', { class: 'carte bilan' },
           h('div', { class: 'grand' }, `${r.rapides} / ${r.total}`),
-          h('p', {}, `justes et rapides · ${r.reussi ? 'test réussi' : `pas encore : ${r.fautes} produits faux ou lents, ${TEST_TABLES.fautesMax} au plus`}`),
-          r.rates.length ? h('p', {}, h('strong', {}, `Faux (${r.rates.length}) : `), r.rates.map(nom).join(' · '), r.rates.length > 1 ? '. Ils passent dans « À retenir », sans chrono, avec un repère.' : '. Il passe dans « À retenir », sans chrono, avec un repère.') : null,
+          h('p', {}, `justes et rapides · ${r.reussi ? 'test réussi' : `pas encore : il faut ${CRITERE_TEST}`}`),
+          r.rates.length ? h('p', {}, h('strong', {}, `Faux (${r.rates.length}) : `), r.rates.map(nom).join(' · '), repetes.length ? `. À retenir, sans chrono, avec un repère (l'erreur se répète) : ${repetes.map(nom).join(' · ')}.` : '. Une erreur isolée : rien à reprendre à part.') : null,
           r.lentsListe.length ? h('p', {}, h('strong', {}, `Lents (${r.lentsListe.length}) : `), r.lentsListe.map(nom).join(' · '), r.lentsListe.length > 1 ? '. Un temps lent isolé ne suffit pas : ils ne partent à retravailler que s\'ils l\'étaient déjà, ou le redeviennent.' : '. Un temps lent isolé ne suffit pas : il ne part à retravailler que s\'il l\'était déjà, ou le redevient.') : null,
           h('p', { class: 'discret' }, suite),
           h('div', { class: 'ligne' }, h('button', { class: 'btn principal', onclick: () => changer(catalogueTables) }, 'Toutes les tables'))));

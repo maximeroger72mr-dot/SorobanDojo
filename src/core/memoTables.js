@@ -108,6 +108,8 @@ export function produitsARetenir(stats = {}, memo = {}) {
   const res = [];
   for (const cle of PRODUITS) {
     const m = memo[cle];
+    // 0.64.3 : envoyé ici par une seule erreur au test des tables (ancienne règle), jamais commencé : il en sort.
+    if (m?.relance && !m.vu && !m.retenu && erreursRecentes(stats, cle, null) < MEMO.erreurs) continue;
     if (m && !m.retenu) { res.push({ cle, erreurs: erreursRecentes(stats, cle, null) }); continue; }
     const e = erreursRecentes(stats, cle, m?.retenu ?? null);
     if (e >= MEMO.erreurs) res.push({ cle, erreurs: e });
@@ -123,6 +125,9 @@ function erreursRecentes(stats, cle, retenu) {
   if (retenu) { const depuis = (f.essais ?? 0) - (retenu.essais ?? 0); h = depuis > 0 ? h.slice(-depuis) : []; }
   return h.slice(-MEMO.fenetre).filter((x) => !x.ok).length;
 }
+
+/** Faux au test des tables : à retenir seulement si l'erreur se répète (2 sur les 6 derniers essais, test compris). */
+export const erreurRepetee = (stats, cle) => erreursRecentes(stats, cle, null) >= MEMO.erreurs;
 
 /** Un produit à retenir est-il exclu des exercices de vitesse ? */
 export const exclusVitesse = (stats, memo) => new Set(produitsARetenir(stats, memo));

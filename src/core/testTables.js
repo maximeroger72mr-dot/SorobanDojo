@@ -4,8 +4,10 @@
  *  - Contenu : les 36 produits de base (2 × 2 à 9 × 9, sans la table par 1), chacun une fois, dans le
  *    désordre, dans un sens tiré au hasard (7 × 8 ou 8 × 7). Pas de limite de temps globale ; chaque
  *    réponse chronométrée jusqu'à la première touche. Environ 1 min 30.
- *  - Réussi : au plus 2 produits faux ou lents (au-dessus de SEUIL_PRODUIT_S, 2,5 s), comptés ensemble :
- *    le critère de la porte de la multiplication × 2 (parcours.porteMulDiv).
+ *  - Réussi : au plus 2 produits faux ET au plus 5 lents (au-dessus de SEUIL_PRODUIT_S, 2,5 s), comptés à part.
+ *    0.64.3 : avant, 2 fautes en tout ; chaque produit n'est mesuré qu'une fois, et quelques hésitations sur 36
+ *    faisaient échouer un élève dont les tables sont sues. La porte de la multiplication × 2
+ *    (parcours.porteMulDiv) garde son critère : elle juge sur les 6 derniers essais, pas sur un seul.
  *  - Rythme : départ 1 semaine après la leçon des tables (p6-a) ; réussi : encore 1 semaine ; 2 réussites
  *    de suite : contrôle à 1 mois ; contrôle réussi : suivi arrêté. Un échec, à n'importe quelle étape :
  *    retour à 1 semaine, compteur à 0.
@@ -19,7 +21,10 @@
 import { serieCriblage, SEUIL_PRODUIT_S, cleProduit } from './tables.js';
 import { ajouterJours } from './revision.js';
 
-export const TEST_TABLES = { produits: 36, fautesMax: 2, semaine: 7, mois: 30, reprise: 2, historique: 30 };
+export const TEST_TABLES = { produits: 36, fautesMax: 2, lentsMax: 5, semaine: 7, mois: 30, reprise: 2, historique: 30 };
+
+/** Le critère, en toutes lettres (test, séance, progression). */
+export const CRITERE_TEST = `${TEST_TABLES.fautesMax} produits faux et ${TEST_TABLES.lentsMax} lents au plus`;
 
 /** La série du test : les 36 produits de base, sans aucune exclusion. */
 export const serieTestTables = () => serieCriblage();
@@ -37,7 +42,7 @@ export function evaluerTestTables(reponses) {
     else if (r.t > SEUIL_PRODUIT_S) lentsListe.push(cle);
   }
   const fautes = rates.length + lentsListe.length;
-  return { total: reponses.length, justes: reponses.length - rates.length, rapides: reponses.length - fautes, lents: lentsListe.length, rates, lentsListe, fautes, reussi: reponses.length >= TEST_TABLES.produits && fautes <= TEST_TABLES.fautesMax };
+  return { total: reponses.length, justes: reponses.length - rates.length, rapides: reponses.length - fautes, lents: lentsListe.length, rates, lentsListe, fautes, reussi: reponses.length >= TEST_TABLES.produits && rates.length <= TEST_TABLES.fautesMax && lentsListe.length <= TEST_TABLES.lentsMax };
 }
 
 /** Le suivi démarre-t-il ? (leçon des tables validée) */

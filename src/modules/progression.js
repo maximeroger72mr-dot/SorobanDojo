@@ -3,6 +3,7 @@
  * (leçons, gestes, modules, jours).
  */
 
+import { CRITERE_TEST } from '../core/testTables.js';
 import { libelleGrade } from '../core/examen.js';
 import { h, formaterDuree, formaterPourcent, remplir } from '../ui/dom.js';
 import {
@@ -213,7 +214,7 @@ export default {
       const etape = { hebdo: 'chaque semaine', mois: 'contrôle à un mois', arrete: 'suivi arrêté (les tables sont en place)' }[d.testTables.etape] ?? '';
       const nom = (c) => c.replace('x', ' × ');
       el.append(h('h2', {}, 'Tables'),
-        h('p', { class: 'discret' }, `Test des 36 produits de base : réussi avec 2 produits faux ou lents au plus. Rythme : ${etape}.`),
+        h('p', { class: 'discret' }, `Test des 36 produits de base : réussi avec ${CRITERE_TEST}. Rythme : ${etape}.`),
         h('table', { class: 'tableau tests-tables' },
           h('thead', {}, h('tr', {}, h('th', {}, 'Date'), h('th', {}, 'Justes et rapides'), h('th', {}, 'Faux'), h('th', {}, 'Lents'), h('th', {}, ''))),
           h('tbody', {}, [...tests].reverse().map((t) => h('tr', {},

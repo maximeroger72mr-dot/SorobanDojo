@@ -237,7 +237,7 @@ export default {
 
     const melangeables = () => revisionsDues().map(sousPalier).filter((sp) => sp && !['placement', 'lire', 'complement', 'theorie', 'photo', 'tenir'].includes(sp.type))
       .sort(ordreRevisions(etatPalier)).slice(0, MELANGE_MAX);
-    if (params.melange && melangeables().length > 1) melange(melangeables());
+    if (params.melange && melangeables().length > 1) melange(melangeables().slice(0, params.lecons ?? MELANGE_MAX));
     else liste();
     return () => serie?.detruire();
   },

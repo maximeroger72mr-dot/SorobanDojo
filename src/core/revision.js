@@ -83,3 +83,12 @@ export function apresControle(carte, reussi, date) {
 /** Révision mélangée : 8 leçons au plus ; 5 calculs chacune à 2 leçons, 4 à 3, 3 au-delà (24 au plus). */
 export const MELANGE_MAX = 8;
 export const calculsMelange = (n) => (n <= 2 ? 5 * n : n === 3 ? 12 : Math.min(24, 3 * n));
+/**
+ * 0.64.3 : combien de leçons mélanger pour que la révision tienne dans les trois quarts de la séance ? (8 leçons
+ * dues le même jour à 57 s par calcul : 23 min de révision dans une séance de 20.) Les autres, demain.
+ */
+export function leconsMelange(dues, parExo, minutes) {
+  let n = Math.min(MELANGE_MAX, dues);
+  while (n > 4 && (calculsMelange(n) * parExo) / 60 > 0.75 * minutes) n -= 1;
+  return n;
+}

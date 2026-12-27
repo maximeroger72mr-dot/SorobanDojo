@@ -214,3 +214,26 @@ test('0.64.2 : placement : en or et validé, il quitte la séance (une erreur ne
   assert.equal(placementDuJour(d(hist(1), { valide: null }), '2026-12-26', mul)?.id, 'p6-0', 'leçon pas encore validée');
   assert.equal(placementDuJour(d(hist(4)), '2026-12-30', mul), null, 'révision due ce jour-là');
 });
+
+test('0.64.3 : tables : vraie médiane (3 rapides et 3 lents ne font pas un produit lent), et sortie des « à retenir » nés d\'une seule erreur', async () => {
+  const { produitsARetravailler, medianeProduit } = await import('../src/core/tables.js');
+  const { produitsARetenir } = await import('../src/core/memoTables.js');
+  const hist = (...t) => ({ essais: t.length, hist: t.map((x) => ({ ok: 1, t: x })) });
+  const stats = { '5x7': hist(3.2, 1.4, 2.6, 1.8, 3, 1.6), '7x9': hist(3.2, 1.4, 2.9, 2.6, 3, 1.6), '6x8': hist(2, 3, 1) };
+  assert.ok(Math.abs(medianeProduit(stats, '5x7') - 2.2) < 1e-9);
+  assert.equal(medianeProduit(stats, '6x8'), 2, 'nombre impair : le temps du milieu');
+  assert.deepEqual(produitsARetravailler(stats), ['7x9'], 'un produit vraiment lent le reste');
+  const avec = (k) => ({ essais: 6, hist: Array.from({ length: 6 }, (_, i) => ({ ok: i < k ? 0 : 1, t: 1 })) });
+  const relance = { '2x6': { relance: '2026-12-27' } };
+  assert.deepEqual(produitsARetenir({ '2x6': avec(1) }, relance), []);
+  assert.deepEqual(produitsARetenir({ '2x6': avec(2) }, relance), ['2x6']);
+  assert.deepEqual(produitsARetenir({ '2x6': avec(1) }, { '2x6': { ...relance['2x6'], debut: '2026-12-27', vu: '2026-12-27' } }), ['2x6'], 'déjà commencé : on finit');
+});
+
+test('0.64.3 : la révision mélangée tient dans la séance, même pour un élève lent', async () => {
+  const { leconsMelange, calculsMelange } = await import('../src/core/revision.js');
+  assert.equal(leconsMelange(12, 20, 20), 8, 'vitesse courante : rien ne change');
+  assert.equal(leconsMelange(2, 90, 10), 2);
+  const n = leconsMelange(8, 57, 20);
+  assert.ok(n >= 4 && (calculsMelange(n) * 57) / 60 <= 15, String(n));
+});

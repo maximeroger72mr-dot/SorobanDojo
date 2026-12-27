@@ -25,12 +25,12 @@ import { grade, drillEchauffement, gestesLents, verificationVitesse, anzanAdapte
 import { ENTRAINEMENTS_ERREUR } from '../core/diagnostic.js';
 import { GRADES_KYU as GRADES, minutesZenkoren, optionsChoisies } from '../core/epreuves.js';
 import { diagnosticTablesFait, produitsARetravailler } from '../core/tables.js';
-import { suiviTestTables } from '../core/testTables.js';
+import { suiviTestTables, CRITERE_TEST } from '../core/testTables.js';
 import { produitsARetenir, programmeDuJour, MEMO } from '../core/memoTables.js';
 import { SUCCES } from '../core/succes.js';
 import { nomMotif, diagnosticPincee, gesteMotif } from '../core/motifs.js';
 import { gesteTravaillable } from '../core/colonneGeste.js';
-import { ajouterJours, MELANGE_MAX, calculsMelange, ordreRevisions } from '../core/revision.js';
+import { ajouterJours, leconsMelange, calculsMelange, ordreRevisions } from '../core/revision.js';
 import { prochainSousPalier, prochainAnzan, testOuvertLecon } from './lecons.js';
 import { JOURS_VERIFICATION } from '../core/minaoshi.js';
 import { lectureRecente } from '../core/lectureResultat.js';
@@ -157,15 +157,15 @@ export function plan(d, debut, seance0 = null) {
   const revisionFaite = fait((s) => s.module === 'revisions');
   if (dues.length || revisionFaite) {
     const melangeables = dues.filter(melangeable).sort(ordreRevisions(etatPalier));
-    const nm = Math.min(MELANGE_MAX, melangeables.length);
-    const noms = melangeables.slice(0, MELANGE_MAX).map((x) => `« ${x.titre} »`);
+    const nm = leconsMelange(melangeables.length, parExo, objectif);
+    const noms = melangeables.slice(0, nm).map((x) => `« ${x.titre} »`);
     const calculs = melangeables.length > 1 ? calculsMelange(nm) : 10;
     essentiel.push({ titre: 'Révision', minutes: Math.max(2, Math.ceil((calculs * parExo) / 60)), fait: revisionFaite,
       detail: !dues.length ? 'faite' : melangeables.length > 1
-        ? `${calculs} calculs qui mélangent ${noms.join(', ')}${melangeables.length > MELANGE_MAX ? ' (les plus fragiles, puis les plus en retard ; les autres demain)' : ''}`
+        ? `${calculs} calculs qui mélangent ${noms.join(', ')}${melangeables.length > nm ? ' (les plus fragiles, puis les plus en retard ; les autres demain)' : ''}`
         : `${dues.length} leçon${dues.length > 1 ? 's' : ''} à revoir (10 calculs)`,
       pourquoi: 'Revoir une leçon juste avant de l\'oublier la fixe pour longtemps ; mélangées, il faut choisir le bon geste, comme en vrai.',
-      aller: melangeables.length > 1 ? ['revisions', { melange: true }] : ['revisions'] });
+      aller: melangeables.length > 1 ? ['revisions', { melange: true, lecons: nm }] : ['revisions'] });
   }
 
   // ---- 2 bis. 0.49 : Vérification (見直し), le mercredi et le samedi : lire vite et juste son soroban,
@@ -440,7 +440,7 @@ export function plan(d, debut, seance0 = null) {
     const remplace = essentiel.length > avantTables ? essentiel[avantTables] : null;
     const etape = { titre: 'Test des tables', detail: testFait ? 'fait' : `les 36 produits, une fois chacun${suiviT.reprise ? ' (un produit est redevenu faux : le test reprend)' : ''}`,
       minutes: remplace?.minutes ?? 2, garder: remplace?.garder ?? false,
-      pourquoi: 'Où en sont les tables : chaque semaine, puis un contrôle à un mois après deux réussites. Réussi avec 2 produits faux ou lents au plus.',
+      pourquoi: `Où en sont les tables : chaque semaine, puis un contrôle à un mois après deux réussites. Réussi avec ${CRITERE_TEST}.`,
       fait: testFait, aller: ['drills', { tables: 'test' }] };
     if (remplace) essentiel.splice(avantTables, 1, etape);
     else essentiel.push(etape);

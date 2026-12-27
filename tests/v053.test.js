@@ -84,5 +84,5 @@ test('0.53 : acharnement : seuil relatif au produit, 3 rapides sur 4, gain affic
   for (const t of [1.7, 2.1, 1.8, 1.6]) { a.suivant(); a.repondre(true, t); }
   const e = a.etat();
   assert.equal(e.fini, true, '3 sous 1,85 s sur les 4 dernières, malgré une hésitation');
-  assert.deepEqual(e.gains['7x8'], { avant: 2.3, apres: 1.8 });
+  assert.deepEqual(e.gains['7x8'], { avant: 2.3, apres: 1.75 });
 });

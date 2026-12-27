@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.64.2).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.64.3).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.64.2 : 432 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.64.3 : 434 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,20 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.64.3 : le barème des tables
+
+Retour de l'élève sur le barème ; trois réglages proposés, puis approuvés.
+
+- **Test des tables** (`testTables.js`) : réussi avec 2 faux au plus ET 5 lents au plus, comptés à part (avant : 2 fautes,
+  faux et lents ensemble). Un essai par produit : quelques hésitations sur 36 sont normales. Texte unique : `CRITERE_TEST`.
+- **À retenir** : un produit faux au test n'y passe que si l'erreur se répète (2 sur ses 6 derniers essais, test compris).
+  Ceux qu'une seule erreur y avait envoyés, jamais commencés, en sortent d'eux-mêmes (`memoTables.produitsARetenir`).
+- **Temps habituel d'un produit** (`tables.js`, `medianeTriee`) : la vraie médiane, moyenne des deux temps du milieu quand
+  leur nombre est pair (avant : le plus lent des deux). Le seuil de 2,5 s ne change pas, ni la porte du « × 2 ».
+- **Révision trop longue** (défaut ancien, vu en simulation) : 8 leçons dues le même jour à 57 s par calcul donnaient 23 min
+  de révision dans une séance de 20. Elle tient désormais dans les trois quarts de la séance (`leconsMelange`), 4 leçons
+  au moins ; les autres passent au lendemain. Rien ne change à une vitesse courante.
 
 ## Version 0.64.2 : les gestes combinés, plus souvent une fois vus
 

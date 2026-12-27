@@ -36,6 +36,7 @@ import { exporter, lireExport, fusionner, apercu } from './sauvegarde.js';
 import { partsColonne, ajouterPart } from './justesse.js';
 import { VERSION_APPLI, comparerVersions } from './version.js';
 import { SOUS_PALIERS, PALIERS, chiffresColonne, evaluerLecon, familleLecon, pisteDe, definirExclusMul } from './curriculum.js';
+import { erreurRepetee } from './memoTables.js';
 import { evaluerTestTables, apresTestTables } from './testTables.js';
 import { apresFeuilleMarche } from './marches.js';
 import { alea } from './hasard.js';
@@ -1223,8 +1224,9 @@ export async function enregistrerTestTables(reponses, date = aujourdhui()) {
   donnees.memoTables ??= {};
   for (const cle of resultat.rates) {
     const m = donnees.memoTables[cle];
-    // Faux au test : à retenir (déjà en cours : on n'y touche pas ; retenu autrefois : on recommence).
-    if (!m || m.retenu) donnees.memoTables[cle] = { relance: date };
+    // Faux au test ET déjà faux récemment : à retenir (déjà en cours : on n'y touche pas ; retenu autrefois : on
+    // recommence). 0.64.3 : avant, une seule erreur au test suffisait, même sur un produit su (2 × 6).
+    if ((!m || m.retenu) && erreurRepetee(donnees.tables, cle)) donnees.memoTables[cle] = { relance: date };
   }
   donnees.testTables = apresTestTables(donnees, resultat, date);
   await sauver();

@@ -21,11 +21,11 @@ test('0.57 : le test : les 36 produits de base, chacun une fois', () => {
   assert.ok(s.every((x) => x.a >= 2 && x.b >= 2));
 });
 
-test('0.57 : réussi avec 34 justes et rapides sur 36 (faux et lents comptés ensemble) ; 33 échoue', () => {
+test('0.57, 0.64.3 : réussi avec 2 faux et 5 lents au plus, comptés à part', () => {
   assert.ok(evaluerTestTables(reponses(1, 1)).reussi);
-  assert.ok(evaluerTestTables(reponses(0, 2)).reussi);
-  assert.ok(!evaluerTestTables(reponses(2, 1)).reussi);
-  assert.ok(!evaluerTestTables(reponses(0, 3)).reussi);
+  assert.ok(evaluerTestTables(reponses(2, 5)).reussi);
+  assert.ok(!evaluerTestTables(reponses(3, 0)).reussi);
+  assert.ok(!evaluerTestTables(reponses(0, 6)).reussi);
   const r = evaluerTestTables(reponses(1, 1));
   assert.equal(r.rapides, 34);
   assert.equal(r.justes, 35);
@@ -93,7 +93,9 @@ test('0.57 : enregistré : faux → « à retenir », temps dans les statistique
   const { resultat, suivi } = await p.enregistrerTestTables(rep, '2026-12-08');
   assert.ok(resultat.reussi);
   assert.equal(suivi.reussites, 1);
-  assert.ok(d.memoTables[faux] && !d.memoTables[faux].retenu, 'le produit faux est à retenir');
+  assert.ok(!d.memoTables[faux], '0.64.3 : une erreur isolée au test : pas à retenir');
+  await p.enregistrerTestTables(rep, '2026-12-15');
+  assert.ok(d.memoTables[faux] && !d.memoTables[faux].retenu, 'la même erreur deux fois : à retenir');
   assert.ok(Object.values(d.tables).every((f) => f.hist.at(-1).test === 1));
 });
 

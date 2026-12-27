@@ -20,6 +20,12 @@ const melanger = (t) => {
   return r;
 };
 
+/**
+ * 0.64.3 : la vraie médiane d'une liste TRIÉE (moyenne des deux temps du milieu si leur nombre est pair). Avant,
+ * le plus lent des deux : avec 6 temps, 3 rapides et 3 lents, le produit passait pour lent.
+ */
+const medianeTriee = (t) => (t.length ? (t[(t.length - 1) >> 1] + t[t.length >> 1]) / 2 : null);
+
 export const cleProduit = (a, b) => `${Math.min(a, b)}x${Math.max(a, b)}`;
 const exercice = (a, b) => ({ type: 'mul', a, b, resultat: a * b, table: true });
 
@@ -69,7 +75,7 @@ const etatProduit = (stats, a, b) => {
   const recents = (stats[cleProduit(a, b)]?.hist ?? []).slice(-6);
   const temps = tempsComptes(recents).sort((x, y) => x - y);
   // Seul temps juste : un temps lent du test, écarté : ni lent, ni « jamais juste ».
-  const mediane = temps.length ? temps[Math.floor(temps.length / 2)] : recents.some((x) => x.ok) ? SEUIL_PRODUIT_S : null;
+  const mediane = temps.length ? medianeTriee(temps) : recents.some((x) => x.ok) ? SEUIL_PRODUIT_S : null;
   // 0.58 (audit 0.57 A4-02) : « faux récemment » = la dernière réponse fausse, ou 2 erreurs sur les 6 dernières.
   // Avant : une seule erreur dans les 3 dernières ; avec 3 % d'erreurs d'inattention, 4 produits en moyenne
   // restaient « à revoir », et la porte du « × 2 » (2 au plus) restait fermée des semaines.
@@ -115,7 +121,7 @@ export function produitLent(stats, precedent, exclus = new Set()) {
       const h = stats[cleProduit(a, b)]?.hist ?? [];
       const recents = h.slice(-6);
       const temps = recents.filter((x) => x.ok).map((x) => x.t).sort((x, y) => x - y);
-      const mediane = temps.length ? temps[Math.floor(temps.length / 2)] : 2;
+      const mediane = medianeTriee(temps) ?? 2;
       const erreurs = recents.filter((x) => !x.ok).length;
       candidats.push({ a, b, poids: mediane * (1 + erreurs) ** 2 });
     }
@@ -155,7 +161,7 @@ export function piresProduits(stats, n = ACHARNEMENT.produits, exclus = new Set(
       if (exclus.has(cleProduit(a, b))) continue;
       const recents = (stats[cleProduit(a, b)]?.hist ?? []).slice(-6);
       const temps = recents.filter((x) => x.ok).map((x) => x.t).sort((x, y) => x - y);
-      const mediane = temps.length ? temps[Math.floor(temps.length / 2)] : 2;
+      const mediane = medianeTriee(temps) ?? 2;
       const erreurs = recents.filter((x) => !x.ok).length;
       // À poids égal, les grands produits d'abord (7 × 8 avant 2 × 3).
       liste.push({ a, b, poids: mediane * (1 + erreurs) ** 2 + (a * b) / 1000 });
@@ -225,7 +231,7 @@ export function creerAcharnement(produits, regles = ACHARNEMENT, stats = {}) {
       suites: Object.fromEntries(cles.map((c) => [c, rapides(c)])),
       seuils: { ...seuils },
       // Le gain de la séance : temps médian avant, et médiane des 4 dernières réponses justes.
-      gains: Object.fromEntries(cles.map((c) => { const t4 = temps[c].slice(-4).sort((x, y) => x - y); return [c, { avant: avant[c], apres: t4.length ? t4[Math.floor(t4.length / 2)] : null }]; })),
+      gains: Object.fromEntries(cles.map((c) => { const t4 = temps[c].slice(-4).sort((x, y) => x - y); return [c, { avant: avant[c], apres: medianeTriee(t4) }]; })),
       questions,
       fini: fini(),
       abandon: questions >= regles.plafond && !cles.every(acquis),
