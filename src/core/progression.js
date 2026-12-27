@@ -1211,6 +1211,7 @@ export const statsTables = () => donnees.tables ?? {};
  */
 export async function enregistrerTestTables(reponses, date = aujourdhui()) {
   donnees.tables ??= {};
+  const avant = { testTables: donnees.testTables, tables: structuredClone(donnees.tables) };
   for (const r of reponses) {
     const cle = r.a <= r.b ? `${r.a}x${r.b}` : `${r.b}x${r.a}`;
     const f = (donnees.tables[cle] ??= { essais: 0, erreurs: 0, hist: [] });
@@ -1228,7 +1229,7 @@ export async function enregistrerTestTables(reponses, date = aujourdhui()) {
     // recommence). 0.64.3 : avant, une seule erreur au test suffisait, même sur un produit su (2 × 6).
     if ((!m || m.retenu) && erreurRepetee(donnees.tables, cle)) donnees.memoTables[cle] = { relance: date };
   }
-  donnees.testTables = apresTestTables(donnees, resultat, date);
+  donnees.testTables = apresTestTables(donnees, resultat, date, avant);
   await sauver();
   return { resultat, suivi: donnees.testTables };
 }

@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.64.3).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.65.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.64.3 : 434 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.65.0 : 440 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,22 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.65.0 : la vitesse des tables, une fois les tables maîtrisées
+
+Demande de l'élève : continuer la vitesse après la maîtrise (2 s de moyenne, 95 à 97 % de justes, pas d'erreur redondante).
+Critères proposés à partir de ses données, puis approuvés : la moyenne seule cache les produits qui freinent.
+
+- **Nouvelle étape « Vitesse des tables »** (`core/vitesseTables.js`) : commence quand la leçon des tables est validée, le
+  diagnostic fait, et qu'il reste 2 produits à retravailler au plus. Elle remplace « Tables (réflexe) ».
+- **Objectif**, quatre critères ensemble : moyenne à 2 s au plus ; chaque produit à 2 s au plus ; 95 % de justes sur les 100
+  dernières réponses ; aucun produit faux 2 fois sur ses 10 derniers essais. Pas de seuil sous 1,5 s : lire et taper comptent.
+- **Série** (3 min) : 4 produits visés (2 au plus pour leurs erreurs, les autres pour leur lenteur), 5 fois chacun, au milieu
+  de tous les autres. Un produit faux revient une fois. Les produits à retenir n'y sont pas.
+- **Rythme** : 3 fois par semaine, jamais deux jours de suite ; objectif atteint : 1 fois par semaine. Elle a sa place
+  à elle dans la séance (`regulier`, cinqBlocs.js) : « retenir » et les révisions gardent leur tour. Rien n'est mémorisé : un objectif reperdu fait remonter le rythme.
+- **Test des tables** : le contrôle mensuel ne s'arrête plus. Le test redevient hebdomadaire si un produit est faux 2 fois de
+  plus depuis le dernier contrôle, dont 2 sur ses 6 derniers essais.
 
 ## Version 0.64.3 : le barème des tables
 

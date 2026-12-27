@@ -9,17 +9,18 @@
  *    faisaient échouer un élève dont les tables sont sues. La porte de la multiplication × 2
  *    (parcours.porteMulDiv) garde son critère : elle juge sur les 6 derniers essais, pas sur un seul.
  *  - Rythme : départ 1 semaine après la leçon des tables (p6-a) ; réussi : encore 1 semaine ; 2 réussites
- *    de suite : contrôle à 1 mois ; contrôle réussi : suivi arrêté. Un échec, à n'importe quelle étape :
- *    retour à 1 semaine, compteur à 0.
- *  - Reprise après l'arrêt : un même produit faux 2 fois dans les exercices de tables (statistiques des
- *    tables, toutes activités) : le test hebdomadaire reprend.
+ *    de suite : contrôle chaque mois. Un échec, à n'importe quelle étape : retour à 1 semaine, compteur à 0.
+ *    0.65 (demande de l'élève) : le contrôle mensuel ne s'arrête plus (avant : suivi arrêté après un seul).
+ *  - Reprise : après un contrôle réussi, un même produit faux 2 fois de plus, dont 2 sur ses 6 derniers
+ *    essais : le test hebdomadaire reprend.
  *
- * Données (donnees.testTables) : { etape: 'hebdo'|'mois'|'arrete', reussites, dernier, prochain,
+ * Données (donnees.testTables) : { etape: 'hebdo'|'mois' ('arrete' : anciennes sauvegardes, lu comme 'mois'), reussites, dernier, prochain,
  * erreursArret, historique: [{ date, justes, lents, total, rates, lentsListe, reussi }] }.
  */
 
 import { serieCriblage, SEUIL_PRODUIT_S, cleProduit } from './tables.js';
 import { ajouterJours } from './revision.js';
+import { erreurRepetee } from './memoTables.js';
 
 export const TEST_TABLES = { produits: 36, fautesMax: 2, lentsMax: 5, semaine: 7, mois: 30, reprise: 2, historique: 30 };
 
@@ -48,15 +49,15 @@ export function evaluerTestTables(reponses) {
 /** Le suivi démarre-t-il ? (leçon des tables validée) */
 const depart = (d) => d.paliers?.['p6-a']?.valide ?? null;
 
-/** Erreurs cumulées par produit (pour la reprise après l'arrêt). */
+/** Erreurs cumulées par produit (pour la reprise après un contrôle réussi). */
 const erreursParProduit = (d) => Object.fromEntries(Object.entries(d.tables ?? {}).map(([c, f]) => [c, f.erreurs ?? 0]));
 
-/** Après l'arrêt : un produit faux 2 fois depuis ? */
+/** Après un contrôle réussi : un produit faux 2 fois depuis, et encore récemment ? */
 export function repriseTablesNecessaire(d) {
   const s = d.testTables;
-  if (s?.etape !== 'arrete') return false;
-  const avant = s.erreursArret ?? {};
-  return Object.entries(d.tables ?? {}).some(([c, f]) => (f.erreurs ?? 0) - (avant[c] ?? 0) >= TEST_TABLES.reprise);
+  if (!s?.erreursArret || s.etape === 'hebdo') return false;
+  const avant = s.erreursArret;
+  return Object.entries(d.tables ?? {}).some(([c, f]) => (f.erreurs ?? 0) - (avant[c] ?? 0) >= TEST_TABLES.reprise && erreurRepetee(d.tables, c));
 }
 
 /**
@@ -68,22 +69,24 @@ export function suiviTestTables(d, date) {
   if (!debut) return null;
   const s = d.testTables ?? null;
   const dernier = s?.historique?.at(-1) ?? null;
+  if (repriseTablesNecessaire(d)) return { actif: true, du: true, prochain: date, dernier, etape: 'hebdo', reprise: true };
   if (s?.etape === 'arrete') {
-    if (!repriseTablesNecessaire(d)) return { actif: false, du: false, prochain: null, dernier, etape: 'arrete' };
-    return { actif: true, du: true, prochain: date, dernier, etape: 'hebdo', reprise: true };
+    const prochain = ajouterJours(s.dernier ?? dernier?.date ?? debut, TEST_TABLES.mois);
+    return { actif: true, du: prochain <= date, prochain, dernier, etape: 'mois' };
   }
   const prochain = s?.prochain ?? ajouterJours(debut, TEST_TABLES.semaine);
   return { actif: true, du: prochain <= date, prochain, dernier, etape: s?.etape ?? 'hebdo' };
 }
 
 /** Nouveau suivi après un test fait le `date`. */
-export function apresTestTables(d, resultat, date) {
+/** `avant` : l'état d'avant le test (les essais du test sont déjà dans `d.tables`). */
+export function apresTestTables(d, resultat, date, avant = d) {
   const s = d.testTables ?? { etape: 'hebdo', reussites: 0, historique: [] };
-  const reprise = s.etape === 'arrete';
+  const reprise = repriseTablesNecessaire(avant);
   const historique = [...(s.historique ?? []), { date, justes: resultat.justes, rapides: resultat.rapides, lents: resultat.lents, total: resultat.total, rates: resultat.rates, lentsListe: resultat.lentsListe, reussi: resultat.reussi }].slice(-TEST_TABLES.historique);
   if (!resultat.reussi) return { etape: 'hebdo', reussites: 0, dernier: date, prochain: ajouterJours(date, TEST_TABLES.semaine), historique };
   const etape = reprise ? 'hebdo' : s.etape;
-  if (etape === 'mois') return { etape: 'arrete', reussites: (s.reussites ?? 0) + 1, dernier: date, prochain: null, historique, erreursArret: erreursParProduit(d) };
+  if (etape === 'mois' || etape === 'arrete') return { etape: 'mois', reussites: (s.reussites ?? 0) + 1, dernier: date, prochain: ajouterJours(date, TEST_TABLES.mois), historique, erreursArret: erreursParProduit(d) };
   const reussites = (reprise ? 0 : s.reussites ?? 0) + 1;
   if (reussites >= 2) return { etape: 'mois', reussites, dernier: date, prochain: ajouterJours(date, TEST_TABLES.mois), historique };
   return { etape: 'hebdo', reussites, dernier: date, prochain: ajouterJours(date, TEST_TABLES.semaine), historique };

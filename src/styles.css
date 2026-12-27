@@ -608,6 +608,10 @@ button.lien.terme { padding: 0; font: inherit; text-decoration: underline dotted
 .sprint-ecran svg { width: 520px; max-width: 100%; height: auto; }
 
 /* Acharnement des tables : une pastille par produit, trois ronds à remplir. */
+/* 0.65 : les critères de la vitesse des tables */
+.objectifs-vitesse { list-style: none; padding: 0; margin: 10px 0; }
+.objectifs-vitesse li { padding: 3px 0; }
+.objectifs-vitesse li.ok > span { color: var(--ok, #2a7); }
 .suivi-acharnement { gap: 8px; flex-wrap: wrap; margin: 10px 0; }
 .pastille-table { border: 1px solid var(--ligne); border-radius: 999px; padding: 3px 10px; font-variant-numeric: tabular-nums; }
 .pastille-table.ok { border-color: var(--ok, #2a7); color: var(--ok, #2a7); }

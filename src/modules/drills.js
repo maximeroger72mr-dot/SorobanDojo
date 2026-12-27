@@ -13,7 +13,8 @@ import { creerSerie, listeErreurs } from '../ui/serie.js';
 import { serie81, serieTable, serieTables, produitLent, cleProduit, produitsARetravailler, serieCriblage, piresProduits, creerAcharnement, CRIBLAGE_S, ACHARNEMENT } from '../core/tables.js';
 import { noterProduit, statsTables, reglagesUtilisateur, noterVolume, modifierReglages, memoTables, enregistrerTestTables, aujourdhui } from '../core/progression.js';
 import { serieTestTables, suiviTestTables, CRITERE_TEST } from '../core/testTables.js';
-import { SEUIL_PRODUIT_S } from '../core/tables.js';
+import { creerVitesseTables, ciblesVitesse, etatVitesseTables, suiviVitesseTables, VITESSE_TABLES } from '../core/vitesseTables.js';
+import { SEUIL_PRODUIT_S, medianeProduit } from '../core/tables.js';
 import { produitsARetenir, MEMO } from '../core/memoTables.js';
 import { creerRetenir } from '../ui/retenir.js';
 import { sprintQuotient, raisonnement, classementQuotient, CLASSEMENT_QUOTIENT, COUPLES_SPRINT, PENALITE_MS } from '../core/quotient.js';
@@ -65,6 +66,7 @@ export default {
           suivi.dernier ? `dernier ${suivi.dernier.rapides ?? suivi.dernier.justes - suivi.dernier.lents} / ${suivi.dernier.total} justes et rapides (${suivi.dernier.reussi ? 'réussi' : 'pas encore'}) · ` : '',
           suivi.du ? 'à faire aujourd\'hui.' : `prochain le ${new Date(suivi.prochain).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}.`,
           h('div', { class: 'ligne', style: 'margin-top:8px' }, h('button', { class: suivi.du ? 'btn principal' : 'btn', onclick: () => changer(ecranTestTables) }, suivi.du ? 'Passer le test' : 'Le passer maintenant'))) : null,
+        carteVitesse(),
         porte?.length ? h('p', { class: 'carte' }, h('strong', {}, 'Porte de la multiplication par 2 chiffres : '), porte.every((c) => c.ok) ? 'les tables sont prêtes.' : porte.filter((c) => !c.ok).map((c) => c.texte).join(' ; ') + '.') : null,
         aRetenir.length ? h('div', { class: 'carte pourquoi' }, h('strong', {}, `À retenir (${aRetenir.length}) : `), aRetenir.map((c) => c.replace('x', ' × ')).join(' · '), '. ',
           `Souvent faux : la vitesse n'y peut rien, il faut d'abord les mettre en mémoire. Sans chrono, avec un repère pour chacun ; ils sont retirés des exercices de vitesse jusqu'à être retenus (justes du premier coup ${MEMO.jours} jours différents).`,
@@ -97,6 +99,117 @@ export default {
 
     /** 0.45 : produits à retenir : hors des exercices de vitesse tant qu'ils ne sont pas retenus. */
     function exclus() { return new Set(produitsARetenir(statsTables(), memoTables())); }
+
+    /** 0.65 : les quatre critères de la vitesse des tables, cochés ou non. */
+    function objectifsVitesse(e) {
+      const s = (x) => x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const nom = (c) => c.replace('x', ' × ');
+      const V = VITESSE_TABLES;
+      const liste = (l, f = nom) => `${l.slice(0, 6).map(f).join(' · ')}${l.length > 6 ? ` · et ${l.length - 6} autres` : ''}`;
+      const lignes = [
+        [e.criteres.moyenne, `Moyenne à ${V.seuil} s au plus`, e.moyenne != null ? `${s(e.moyenne)} s` : 'pas encore mesurée'],
+        [e.criteres.produits, `Chaque produit à ${V.seuil} s au plus`, e.lents.length ? `encore ${liste(e.lents, (c) => { const m = medianeProduit(statsTables(), c); return m == null ? nom(c) : `${nom(c)} (${m.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} s)`; })}` : 'tous'],
+        [e.criteres.justes, `${V.justes * 100} % de justes sur les ${V.reponses} dernières réponses`, e.part == null ? 'pas encore mesuré' : `${s(Math.floor(e.part * 1000) / 10)} %${e.reponses < V.reponses ? ` (sur ${e.reponses})` : ''}`],
+        [e.criteres.redondantes, 'Aucune erreur qui revient', e.redondantes.length ? `faux au moins ${V.erreurs} fois sur ${V.fenetre} : ${liste(e.redondantes)}` : 'aucune'],
+      ];
+      return h('ul', { class: 'objectifs-vitesse' }, lignes.map(([ok, t, v]) => h('li', { class: ok ? 'ok' : '' }, h('span', { 'aria-label': ok ? 'atteint' : 'pas encore' }, ok ? '✓' : '○'), ` ${t} : `, h('strong', {}, v))));
+    }
+    const jourLong = (x) => new Date(`${x}T12:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+    function carteVitesse() {
+      const v = suiviVitesseTables(progression(), aujourdhui());
+      if (!v.actif) return null;
+      return h('div', { class: 'carte' }, h('strong', {}, 'Vitesse des tables : '),
+        v.atteint ? 'objectif atteint, une série par semaine suffit. ' : `les tables sont sues, on les accélère ${VITESSE_TABLES.parSemaine} fois par semaine. `,
+        v.du ? 'À faire aujourd\'hui.' : `Prochaine série le ${jourLong(v.prochain)}.`,
+        objectifsVitesse(etatVitesseTables(progression())),
+        h('div', { class: 'ligne', style: 'margin-top:8px' }, h('button', { class: v.du ? 'btn principal' : 'btn', onclick: () => changer(ecranVitesse) }, `Série de vitesse : ${ciblesVitesse(statsTables(), exclus()).map((c) => c.replace('x', ' × ')).join(', ')}`)));
+    }
+
+    /** 0.65 : la série de vitesse : 4 produits visés au milieu de tous les autres (core/vitesseTables.js). */
+    function ecranVitesse() {
+      section = 'tables';
+      const V = VITESSE_TABLES;
+      const serie = creerVitesseTables(statsTables(), exclus());
+      const avant = Object.fromEntries(serie.cibles.map((c) => [c, medianeProduit(statsTables(), c)]));
+      const nom = (c) => c.replace('x', ' × ');
+      const resultats = [];
+      let ex = null;
+      let debutEx = 0;
+      let premiere = null;
+      let debut = null;
+      let fini = false;
+      let attente = false;
+      let minuteur = null;
+      const enonce = h('div', { class: 'operation estimation' });
+      const saisie = h('input', { type: 'text', inputmode: 'numeric', class: 'saisie-nombre', autocomplete: 'off', 'aria-label': 'Produit' });
+      const compteur = h('span', { class: 'compteur' });
+      const retour = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });
+      el.append(h('button', { class: 'lien', onclick: () => changer(catalogueTables) }, '← Tables'), h('h1', {}, 'Vitesse des tables'),
+        h('p', { class: 'discret' }, `Aujourd'hui, ${serie.cibles.map(nom).join(', ')} reviennent souvent, au milieu des autres produits. Objectif : ${V.seuil} s au plus chacun, jusqu'à la première touche, sans perdre la justesse.`),
+        h('div', { class: 'ligne' }, h('span', { style: 'flex:1' }), compteur), enonce, saisie, retour);
+      const poser = () => {
+        if (fini) return;
+        ex = serie.suivant();
+        if (!ex) { fin(); return; }
+        attente = false;
+        remplir(enonce, `${ex.a} × ${ex.b}`);
+        saisie.value = '';
+        saisie.disabled = false;
+        saisie.focus();
+        premiere = null;
+        debutEx = performance.now();
+        debut ??= debutEx;
+        compteur.textContent = `${resultats.length + 1} / ${resultats.length + 1 + serie.restantes()}`;
+      };
+      const valider = async () => {
+        if (attente || fini || !ex) return;
+        const reponse = Number(saisie.value);
+        const juste = reponse === ex.resultat;
+        const t = ((premiere ?? performance.now()) - debutEx) / 1000;
+        attente = true;
+        saisie.disabled = true;
+        resultats.push({ cle: cleProduit(ex.a, ex.b), juste, t });
+        serie.repondre(ex, juste);
+        retour.className = `retour ${juste ? 'ok' : 'erreur'}`;
+        remplir(retour, juste ? (t > V.seuil ? `✓ ${t.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s` : '✓') : `✗ ${ex.a} × ${ex.b} = ${ex.resultat}`);
+        await noterProduit(cleProduit(ex.a, ex.b), juste, t, reponse);
+        minuteur = setTimeout(poser, juste ? 120 : 1100);
+      };
+      saisie.addEventListener('keydown', (e) => { if (/^\d$/.test(e.key)) premiere ??= performance.now(); if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (saisie.value) valider(); } });
+      saisie.addEventListener('input', () => { if (ex && saisie.value.replace(/\D/g, '').length >= String(ex.resultat).length) valider(); });
+      async function fin() {
+        fini = true;
+        const justes = resultats.filter((r) => r.juste);
+        saisie.remove();
+        remplir(enonce);
+        remplir(retour);
+        compteur.textContent = '';
+        await enregistrerSession({ module: 'drills', mode: 'tables-vitesse', total: resultats.length, justes: justes.length, dureeMs: Math.round(performance.now() - debut) });
+        const s = (x) => x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+        const moyenne = justes.length ? justes.reduce((a, r) => a + r.t, 0) / justes.length : null;
+        const v = suiviVitesseTables(progression(), aujourdhui());
+        el.append(h('div', { class: 'carte bilan' },
+          h('div', { class: 'grand' }, `${justes.length} / ${resultats.length}`),
+          h('p', {}, moyenne != null ? `${s(moyenne)} s en moyenne aujourd'hui` : 'Aucune réponse juste aujourd\'hui.'),
+          h('ul', { class: 'gains-acharnement' }, serie.cibles.map((c) => {
+            const t = justes.filter((r) => r.cle === c).map((r) => r.t).sort((x, y) => x - y);
+            const m = t.length ? (t[(t.length - 1) >> 1] + t[t.length >> 1]) / 2 : null;
+            const faux = resultats.filter((r) => r.cle === c && !r.juste).length;
+            return h('li', {}, `${nom(c)} : ${avant[c] != null ? `${s(avant[c])} s → ` : ''}${m != null ? `${s(m)} s` : 'pas encore juste'}${faux ? `, ${faux} faux` : m != null && m <= V.seuil ? ' ✓' : ''}`);
+          })),
+          h('h3', {}, v.atteint ? 'Objectif atteint' : 'Où en est l\'objectif'),
+          objectifsVitesse(etatVitesseTables(progression())),
+          v.actif ? h('p', { class: 'discret' }, `Prochaine série le ${jourLong(v.prochain)}.`) : null,
+          h('div', { class: 'ligne' }, h('button', { class: 'btn principal', onclick: () => changer(catalogueTables) }, 'Toutes les tables'))));
+      }
+      poser();
+      return () => {
+        clearTimeout(minuteur);
+        if (!fini) interrompre('tables-vitesse', resultats.length, resultats.filter((r) => r.juste).length, performance.now() - (debut ?? performance.now()));
+        fini = true;
+      };
+    }
 
     /** 0.45 : retenir un produit (sans chrono). */
     function ecranRetenir() {
@@ -324,8 +437,7 @@ export default {
         const { resultat: r, suivi } = await enregistrerTestTables(reponses);
         await enregistrerSession({ module: 'drills', mode: 'tables-test', total: r.total, justes: r.justes, dureeMs: Math.round(reponses.reduce((s, x) => s + x.t, 0) * 1000) });
         const date = (x) => new Date(x).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-        const suite = suivi.etape === 'arrete' ? 'Contrôle à un mois réussi : les tables sont en place, le test s\'arrête. Il reprendra tout seul si un produit redevient faux.'
-          : suivi.etape === 'mois' ? `Deux tests réussis de suite : prochain contrôle dans un mois, le ${date(suivi.prochain)}.`
+        const suite = suivi.etape === 'mois' ? `Les tables sont en place : prochain contrôle dans un mois, le ${date(suivi.prochain)}.`
             : r.reussi ? `Prochain test le ${date(suivi.prochain)} : encore une réussite, et il passe à un mois.` : `Prochain test le ${date(suivi.prochain)}.`;
         const nom = (c) => c.replace('x', ' × ');
         const enMemoire = exclus();
@@ -543,7 +655,7 @@ export default {
       enonce: (c) => `${c.a} ÷ ${c.b}`, explication: (c) => raisonnement(c.a, c.b), classement: classementQuotient, bronzeMs: CLASSEMENT_QUOTIENT[0].s * COUPLES_SPRINT * 1000 });
 
     const direct = params.drill ? catalogueDrills().find((d) => d.id === params.drill) : null;
-    changer(params.quotient ? ecranQuotient : params.tables === 'test' ? ecranTestTables : params.tables === 'retenir' ? ecranRetenir : params.tables === 'criblage' || params.tables === 'acharnement' ? () => ecranRapide(params.tables) : params.tables ? () => ecranTables(params.tables) : direct ? () => ecran(direct) : catalogue);
+    changer(params.quotient ? ecranQuotient : params.tables === 'test' ? ecranTestTables : params.tables === 'vitesse' ? ecranVitesse : params.tables === 'retenir' ? ecranRetenir : params.tables === 'criblage' || params.tables === 'acharnement' ? () => ecranRapide(params.tables) : params.tables ? () => ecranTables(params.tables) : direct ? () => ecran(direct) : catalogue);
     return () => nettoyer?.();
   },
 };

@@ -26,6 +26,7 @@ import { ENTRAINEMENTS_ERREUR } from '../core/diagnostic.js';
 import { GRADES_KYU as GRADES, minutesZenkoren, optionsChoisies } from '../core/epreuves.js';
 import { diagnosticTablesFait, produitsARetravailler } from '../core/tables.js';
 import { suiviTestTables, CRITERE_TEST } from '../core/testTables.js';
+import { suiviVitesseTables, ciblesVitesse, VITESSE_TABLES } from '../core/vitesseTables.js';
 import { produitsARetenir, programmeDuJour, MEMO } from '../core/memoTables.js';
 import { SUCCES } from '../core/succes.js';
 import { nomMotif, diagnosticPincee, gesteMotif } from '../core/motifs.js';
@@ -386,7 +387,7 @@ export function plan(d, debut, seance0 = null) {
   const multAtteinte = coursMultiplicationAtteint(d, sp);
   // 0.41.1 : les tables se préparent dès les grands amis (p3), pas seulement à partir de la soustraction.
   const avantMult = (!multAtteinte && !!sp && (['p4', 'p5'].includes(sp.palier.id) || (sp.palier.id === 'p3' && estValide(d, 'p3-0')) || pisteDe(sp) === 'muldiv')) || (!!d.paliers['p6-a']?.valide && !d.paliers['p6-0']?.valide);
-  const tablesFaites = fait((s) => s.module === 'drills' && String(s.mode).startsWith('tables'));
+  const tablesFaites = fait((s) => s.module === 'drills' && String(s.mode).startsWith('tables') && s.mode !== 'tables-vitesse');
   const quotientFait = fait((s) => s.module === 'drills' && s.mode === 'quotient');
   // 0.45 : produits souvent faux : à retenir (sans chrono), chaque jour, à la place de la vitesse.
   const aRetenir = produitsARetenir(d.tables ?? {}, d.memoTables ?? {});
@@ -397,7 +398,19 @@ export function plan(d, debut, seance0 = null) {
   // en bonus, et un élève qui ne faisait que l'essentiel n'ouvrait jamais la piste × ÷).
   // 0.56.6 : les tables ne ferment plus le « × 1 » (ouvert avec la leçon des tables validée), mais le « × 2 » (p6-3a).
   const porteTables = !estValide(d, 'p6-3a') && porteMulDiv(d, sousPalier('p6-3a')).conditions.some((c) => !c.ok && /tables/.test(c.court));
+  // 0.65 (demande de l'élève) : tables maîtrisées : la vitesse continue, 3 fois par semaine, puis 1 fois une fois
+  // l'objectif atteint. Elle remplace « Tables (réflexe) ». `regulier` : elle a sa place à elle
+  // dans la séance ; sinon elle prenait celle de « retenir », qui n'arrivait plus que dans « Pour compléter ».
+  const suiviV = suiviVitesseTables(d, date);
+  const vitesseTablesFaite = fait((s) => s.module === 'drills' && s.mode === 'tables-vitesse' && !s.reglages?.interrompue);
   const avantTables = essentiel.length; // 0.57 : l'étape « Tables » du jour (remplacée le jour du test)
+  if ((multAtteinte || avantMult) && (vitesseTablesFaite || (suiviV.actif && suiviV.du))) {
+    essentiel.push({ titre: 'Vitesse des tables', regulier: true, minutes: VITESSE_TABLES.minutes,
+      detail: vitesseTablesFaite ? 'fait' : `${ciblesVitesse(d.tables, new Set(aRetenir)).map((c) => c.replace('x', ' × ')).join(', ')}, au milieu des autres`,
+      pourquoi: suiviV.atteint ? 'Objectif atteint : une série par semaine garde les tables à cette vitesse.'
+        : `Les tables sont sues ; on les accélère, ${VITESSE_TABLES.parSemaine} fois par semaine, jusqu'à ${VITESSE_TABLES.seuil} s au plus pour chaque produit, 95 % de justes et aucune erreur qui revient. En multiplication, c'est le produit le plus lent qui donne le rythme.`,
+      fait: vitesseTablesFaite, aller: ['drills', { tables: 'vitesse' }] });
+  }
   if ((multAtteinte || avantMult) && !diagnosticTablesFait(d.tables ?? {})) {
     // 0.48 : `garder` : la porte de toute la piste × ÷ ne part jamais dans « Pour compléter » (budget
     // dépassé, bloc de volume trop court, séance courte). L'audit 0.47 : un élève qui ne fait que
@@ -419,6 +432,8 @@ export function plan(d, debut, seance0 = null) {
     essentiel.push({ titre: 'Estimation du quotient (réflexe)', detail: '20 divisions, une touche par réponse', minutes: 3,
       pourquoi: 'Trouver d\'emblée le bon chiffre du quotient, c\'est ce qui fera la vitesse des divisions par 2 chiffres.',
       fait: quotientFait, aller: ['drills', { quotient: true }] });
+  } else if (suiviV.actif || vitesseTablesFaite) {
+    // Tables maîtrisées : « Vitesse des tables » suffit.
   } else if (porteTables && (multAtteinte || avantMult) && aRetravailler) {
     essentiel.push({ titre: 'Tables (réflexe)', garder: true, detail: `20 produits : vos ${aRetravailler} produits à retravailler (porte de la multiplication par 2 chiffres : 2 au plus)`, minutes: 4,
       pourquoi: 'La multiplication par 2 chiffres s\'ouvre quand il ne reste que 2 produits faux ou lents au plus : c\'est l\'une des conditions qui la tiennent fermée aujourd\'hui.',
@@ -439,8 +454,8 @@ export function plan(d, debut, seance0 = null) {
   if ((suiviT?.du || (testFait && suiviT)) && diagnosticTablesFait(d.tables ?? {})) {
     const remplace = essentiel.length > avantTables ? essentiel[avantTables] : null;
     const etape = { titre: 'Test des tables', detail: testFait ? 'fait' : `les 36 produits, une fois chacun${suiviT.reprise ? ' (un produit est redevenu faux : le test reprend)' : ''}`,
-      minutes: remplace?.minutes ?? 2, garder: remplace?.garder ?? false,
-      pourquoi: `Où en sont les tables : chaque semaine, puis un contrôle à un mois après deux réussites. Réussi avec ${CRITERE_TEST}.`,
+      minutes: remplace?.minutes ?? 2, garder: remplace?.garder ?? false, regulier: remplace?.regulier ?? false,
+      pourquoi: `Où en sont les tables : chaque semaine, puis chaque mois après deux réussites. Réussi avec ${CRITERE_TEST}.`,
       fait: testFait, aller: ['drills', { tables: 'test' }] };
     if (remplace) essentiel.splice(avantTables, 1, etape);
     else essentiel.push(etape);
@@ -680,7 +695,7 @@ export function plan(d, debut, seance0 = null) {
       } else reportes.push(it);
       continue;
     }
-    if (it.fait || i === 0 || anzanGarde || it.examen || it.garder || it.verification || it.minutes <= reste) { garde.push(it); cumul += it.minutes; continue; } // un point fait garde son temps : il ne libère pas de place
+    if (it.fait || i === 0 || anzanGarde || it.examen || it.garder || it.regulier || it.verification || it.minutes <= reste) { garde.push(it); cumul += it.minutes; continue; } // un point fait garde son temps : il ne libère pas de place
     if (it.decision && reste >= 3) {
       garde.push({ ...it, minutes: reste, detail: `${it.detailCourt ?? it.detail} (${reste} min aujourd'hui, la suite demain si besoin)` });
       cumul += reste;
@@ -709,7 +724,7 @@ export function plan(d, debut, seance0 = null) {
   // « Pour compléter » : trop court pour s'installer dans le travail ; la leçon reprend le temps.
   // (L'anzan a 5 minutes au moins ; l'échauffement, les révisions dues et la leçon ne sont pas concernés.)
   const volume = garde.filter((it) => it.blocSeance === 'volume');
-  if (!prevus && volume.length && !volume.some((it) => it.fait) && volume.reduce((t, it) => t + it.minutes, 0) < BLOC_MIN) {
+  if (!prevus && volume.length && !volume.some((it) => it.fait || it.regulier) && volume.reduce((t, it) => t + it.minutes, 0) < BLOC_MIN) {
     for (const it of volume) reportes.unshift(...garde.splice(garde.indexOf(it), 1));
   }
   // Il reste de la place (rien d'autre à proposer à ce niveau) : la leçon coupée la reprend.

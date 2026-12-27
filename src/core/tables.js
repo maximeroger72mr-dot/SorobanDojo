@@ -11,7 +11,7 @@
 import { entier } from './aleatoire.js';
 import { alea } from './hasard.js';
 
-const melanger = (t) => {
+export const melanger = (t) => {
   const r = [...t];
   for (let i = r.length - 1; i > 0; i--) {
     const j = entier(0, i);

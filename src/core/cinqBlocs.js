@@ -217,14 +217,19 @@ const famille = ([module, p = {}]) => {
   if (['dictee', 'minaoshi'].includes(module)) return 'oreilleOeil';
   return module === 'lecons' ? 'rattrapage' : 'technique';
 };
-const familleSession = (s) => famille([s.module, { ...s.reglages, tables: String(s.mode).startsWith('tables'), quotient: s.mode === 'quotient' }]);
+// La vitesse des tables a sa place à elle (`regulier`) : elle ne fait pas reculer le tour de « retenir ».
+const familleSession = (s) => (s.mode === 'tables-vitesse' ? 'regulier' : famille([s.module, { ...s.reglages, tables: String(s.mode).startsWith('tables'), quotient: s.mode === 'quotient' }]));
 
 /**
  * Bloc 5 : un à trois points courts. Un jour de pratique sur deux, la mémoire (erreurs à refaire, révisions
  * dues) ; l'autre jour, ce qui attend depuis le plus longtemps : tables, anzan, dictée ou vérification,
  * rattrapage. Le reste va dans « Pour compléter ».
+ * 0.65 : un point `regulier` (vitesse des tables, 3 jours par semaine) est gardé d'office, sans entrer dans la
+ * rotation : son temps est pris sur celui du bloc.
  */
 export function choisirRotation(d, date, points, minutes) {
+  const reguliers = points.filter((it) => it.regulier);
+  if (reguliers.length) return [...choisirRotation(d, date, points.filter((it) => !it.regulier), minutes - reguliers.reduce((t, it) => t + it.minutes, 0)), ...reguliers];
   const avant = d.sessions.filter((s) => s.date < date && s.date >= ajouterJours(date, -MEMOIRE));
   const jours = [...new Set(avant.map((s) => s.date))].sort();
   const dernier = (f) => avant.filter((s) => familleSession(s) === f).at(-1)?.date ?? '';

@@ -32,7 +32,7 @@ test('0.57, 0.64.3 : réussi avec 2 faux et 5 lents au plus, comptés à part', 
   assert.equal(r.lents, 1);
 });
 
-test('0.57 : le rythme : 1 semaine, 2 réussites → 1 mois, contrôle réussi → arrêt ; un échec → 1 semaine', () => {
+test('0.57 : le rythme : 1 semaine, 2 réussites → 1 mois, contrôle réussi → encore 1 mois (0.65) ; un échec → 1 semaine', () => {
   const d = { paliers: { 'p6-a': { valide: '2026-12-01' } }, tables: {} };
   assert.equal(suiviTestTables({ paliers: {} }, '2026-12-14'), null, 'pas avant la leçon des tables');
   assert.equal(suiviTestTables(d, '2026-12-05').prochain, '2026-12-08', 'premier test une semaine après p6-a');
@@ -51,23 +51,24 @@ test('0.57 : le rythme : 1 semaine, 2 réussites → 1 mois, contrôle réussi �
   d.testTables = apresTestTables(d, ok, '2027-01-21');
   d.testTables = apresTestTables(d, ko, '2027-01-28');
   assert.deepEqual([d.testTables.etape, d.testTables.reussites], ['hebdo', 0]);
-  // Contrôle à un mois réussi : arrêt, plus de test.
+  // Contrôle à un mois réussi : encore un mois plus tard (0.65 : le suivi ne s'arrête plus).
   d.testTables = { ...enMois, historique: d.testTables.historique };
   d.testTables = apresTestTables(d, ok, '2027-01-14');
-  assert.equal(d.testTables.etape, 'arrete');
-  const s = suiviTestTables(d, '2027-06-01');
-  assert.ok(!s.actif && !s.du);
+  assert.deepEqual([d.testTables.etape, d.testTables.prochain], ['mois', '2027-02-13']);
+  assert.deepEqual([suiviTestTables(d, '2027-02-12').du, suiviTestTables(d, '2027-02-13').du], [false, true]);
   assert.ok(d.testTables.historique.length >= 4);
 });
 
-test('0.57 : reprise : après l\'arrêt, 2 fautes sur le même produit relancent le test hebdomadaire', () => {
+test('0.57 : reprise : après un contrôle réussi, 2 fautes sur le même produit relancent le test hebdomadaire', () => {
   const d = { paliers: { 'p6-a': { valide: '2026-11-01' } }, tables: { '7x8': { essais: 10, erreurs: 1, hist: [] }, '6x7': { essais: 10, erreurs: 0, hist: [] } } };
   d.testTables = { etape: 'mois', reussites: 2, prochain: '2026-12-01', historique: [] };
   d.testTables = apresTestTables(d, evaluerTestTables(reponses()), '2026-12-01');
-  assert.equal(d.testTables.etape, 'arrete');
+  assert.deepEqual([d.testTables.etape, d.testTables.prochain], ['mois', '2026-12-31']);
   d.tables['7x8'].erreurs += 1; d.tables['6x7'].erreurs += 1;
   assert.ok(!suiviTestTables(d, '2026-12-10').du, 'une faute sur chacun : rien');
   d.tables['7x8'].erreurs += 1;
+  assert.ok(!suiviTestTables(d, '2026-12-10').du, '2 fautes anciennes, justes depuis : rien');
+  d.tables['7x8'].hist = [{ ok: 0, t: 1 }, { ok: 1, t: 1 }, { ok: 0, t: 1 }];
   const s = suiviTestTables(d, '2026-12-10');
   assert.ok(s.du && s.actif && s.reprise, '2 fautes sur 7 × 8 : le test reprend');
   d.testTables = apresTestTables(d, evaluerTestTables(reponses()), '2026-12-10');

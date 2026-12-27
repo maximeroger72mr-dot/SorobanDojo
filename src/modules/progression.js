@@ -211,7 +211,7 @@ export default {
     // 0.57 : tests des tables, l'un après l'autre (justes et rapides sur 36, faux, lents).
     const tests = d.testTables?.historique ?? [];
     if (tests.length) {
-      const etape = { hebdo: 'chaque semaine', mois: 'contrôle à un mois', arrete: 'suivi arrêté (les tables sont en place)' }[d.testTables.etape] ?? '';
+      const etape = { hebdo: 'chaque semaine', mois: 'chaque mois', arrete: 'chaque mois' }[d.testTables.etape] ?? '';
       const nom = (c) => c.replace('x', ' × ');
       el.append(h('h2', {}, 'Tables'),
         h('p', { class: 'discret' }, `Test des 36 produits de base : réussi avec ${CRITERE_TEST}. Rythme : ${etape}.`),

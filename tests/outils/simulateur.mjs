@@ -74,6 +74,7 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
   const { unites } = await import(src('core/maitrise.js'));
   const { programmeDuJour, apresControle, produitsARetenir } = await import(src('core/memoTables.js'));
   const { cleProduit, produitLent } = await import(src('core/tables.js'));
+  const { creerVitesseTables } = await import(src('core/vitesseTables.js'));
   const { serieTestTables } = await import(src('core/testTables.js'));
   const { cleSemaine, PREKYU, examenCompletHebdo } = await import(src('core/examen.js'));
   const { prochainSousPalier, testOuvertLecon } = await import(src('modules/lecons.js'));
@@ -287,6 +288,13 @@ export async function simuler({ profil = 'rapide', depart = 'debutant', jours = 
           if (p.tables === 'test') {
             const reps = serieTestTables().map((ex) => { const r = reponse(cleProduit(ex.a, ex.b)); return { a: ex.a, b: ex.b, juste: r.juste, t: r.t, reponse: r.juste ? ex.a * ex.b : ex.a * ex.b + 1 }; });
             await pr.enregistrerTestTables(reps, aujourdhui());
+          } else if (p.tables === 'vitesse') {
+            const v = creerVitesseTables(pr.statsTables(), new Set(produitsARetenir(pr.statsTables(), pr.memoTables())));
+            for (let ex = v.suivant(); ex; ex = v.suivant()) {
+              const r = reponse(cleProduit(ex.a, ex.b));
+              await pr.noterProduit(cleProduit(ex.a, ex.b), r.juste, r.t, null);
+              v.repondre(ex, r.juste);
+            }
           } else if (p.tables === 'lents') {
             let prec = null;
             for (let k = 0; k < 20; k++) {

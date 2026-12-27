@@ -140,7 +140,7 @@ const cliquerTexte = (w, sel, texte) => w.evaluate(([s, t]) => { const b = [...d
     ['examen', {}, 'Passage de kyū'], ['circuit', {}, 'Circuit'], ['erreurs', {}, 'À revoir'], ['bilan', {}, 'Bilan imprimable'],
     ['lecons', { piste: 'anzan' }, 'Leçons guidées'], ['planches', { cible: '+3:petit', auto: true, colonnes: 5, chiffres: 1 }, 'Planches'],
     ['drills', { tables: 'lents', auto: true }, 'Tables (九九)'], ['drills', { tables: [7, 8, 9] }, 'Tables (九九)'], ['drills', { quotient: true }, 'Tables (九九)'],
-    ['drills', { section: 'tables' }, 'Tables (九九)'], ['drills', { section: 'gestes' }, 'Drills de gestes'], ['drills', { tables: '81' }, 'Tables (九九)'],
+    ['drills', { section: 'tables' }, 'Tables (九九)'], ['drills', { section: 'gestes' }, 'Drills de gestes'], ['drills', { tables: '81' }, 'Tables (九九)'], ['drills', { tables: 'vitesse' }, 'Tables (九九)'],
     ['grades', {}, 'Grades'], ['epreuves', {}, 'Épreuves officielles'], ['positionnement', {}, 'Tester mon niveau'],
     ['jeux', { jeu: 'complement', cible: 5 }, 'Jeux'], ['jeux', { jeu: 'survie' }, 'Survie anzan'], ['seance', { accueil: true }, null],
     ['verification', { famille: 'direct' }, 'Vérifier ma vitesse'], ['verification', { famille: 'petit' }, 'Vérifier ma vitesse'], ['verification', { geste: '+3:petit' }, 'Vérifier ma vitesse'], ['defis', { semaine: true }, 'Défis chrono'], ['lexique', {}, 'Lexique'],
