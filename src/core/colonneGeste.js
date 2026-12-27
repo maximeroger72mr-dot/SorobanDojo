@@ -30,6 +30,15 @@ const hasard = (l) => l[Math.floor(alea() * l.length)];
 const entier = (a, b) => a + Math.floor(alea() * (b - a + 1));
 const melanger = (l) => { const r = [...l]; for (let i = r.length - 1; i > 0; i--) { const j = entier(0, i); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 
+/**
+ * 0.64.2 (demande de l'élève) : une fois « +6 à +9 combinés » vue, un exercice sur +8 grand ami (14 + 8) doit
+ * souvent contenir le cas combiné (16 + 8, où le −2 passe par le petit ami).
+ * Les gestes combinés de même signe et de même chiffre que les cibles, s'ils sont appris.
+ */
+export const combinesDe = (cibles, appris) => (cibles ?? []).filter((c) => String(c).endsWith(':grand')).map((c) => c.replace(':grand', ':mixte')).filter((c) => appris.has(c) && !cibles.includes(c));
+/** Part des colonnes d'un geste où le piège est son cas combiné, dès qu'il est appris. */
+export const PART_COMBINE = 0.75;
+
 /** Libellés des deux façons, pour un geste : « −2 petit ami », « −2 parmi les petits amis ». */
 export function libellesModes(cle) {
   // 0.47 : les cascades n'ont ni chiffre ni famille de voisins : leur nom seul.
@@ -109,6 +118,8 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
   const pieges = ['direct', 'petit', 'grand', 'mixte'].filter((r) => r !== regle).map((r) => `${opG}${dG}:${r}`).filter((c) => DIRECTS.has(c) || appris.has(c));
   const permisP = new Set(pieges);
   const inverse = opG === '+' ? '-' : '+';
+  const combine = combinesDe([cible], appris)[0] ?? null;
+  let piegeCombine = false; // tiré à chaque essai de colonne
   const permisF = new Set(autresFamille);
   const permisA = new Set(acquis && chiffres === 1 ? [...appris].filter((c) => c !== cible && !DIRECTS.has(c) && !permisP.has(c) && !String(c).startsWith('cascade')) : []);
   const famillesF = autresFamille.map(analyserMotif);
@@ -146,7 +157,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       if (role !== 'D') {
         let vise = (c) => c === cible;
         let dV = dG;
-        if (role === 'P') vise = (c) => permisP.has(c);
+        if (role === 'P') vise = (c) => (piegeCombine ? c === combine : permisP.has(c));
         if (role === 'F') { const f = hasard(famillesF); op = f.op; dV = f.d; vise = (c) => c === `${f.op}${f.d}:${f.regle}`; }
         const tiges = cs.map((c, i) => i).filter((i) => (i > 0 || dV > 0) && vise(cleDe(op, cs[i], dV)));
         if (!tiges.length) { if (role === 'F') continue; break; }
@@ -201,10 +212,15 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
     // 0.40.16 : colonnes de 8 lignes et plus : 2 à 4 fois, au hasard (avant : toujours le même nombre).
     const base = Math.min(lignes >= 7 && chiffres >= 2 ? 3 : 2, Math.ceil(ops / 2));
     // 0.58 : `nGeste` imposé (marathon : 2 et 3 en alternance, la moitié des lignes), jamais deux de suite.
-    const nG = nGeste ? Math.min(nGeste, Math.ceil(ops / 2)) : lignes >= 8 ? entier(Math.min(2, base), Math.max(base, Math.min(4, Math.ceil(ops / 2) - 1))) : base;
+    let nG = nGeste ? Math.min(nGeste, Math.ceil(ops / 2)) : lignes >= 8 ? entier(Math.min(2, base), Math.max(base, Math.min(4, Math.ceil(ops / 2) - 1))) : base;
     let nP = avecPiege && pieges.length ? 1 : 0;
+    piegeCombine = nP > 0 && !!combine && alea() < PART_COMBINE;
     // À 1 chiffre, geste et piège ont la même valeur (« −2 ») : jamais plus de la moitié des lignes.
-    if (chiffres === 1 && nG + nP > Math.floor(lignes / 2)) nP = 0;
+    // 0.64.2 : colonne courte et cas combiné appris : il prend la place d'un des deux gestes (14 + 8, puis 16 + 8).
+    if (chiffres === 1 && nG + nP > Math.floor(lignes / 2)) {
+      if (piegeCombine && nG > 1) nG -= 1;
+      else nP = 0;
+    }
     let nF = avecFamille && autresFamille.length ? Math.min(2, ops - nG - nP - 1) : 0;
     nF = Math.max(0, nF);
     const nD = ops - nG - nP - nF;
@@ -231,7 +247,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       if (!ms.length) return false;
       if (role === 'G') return ms.includes(cible) && ms.every((m) => m === cible || DIRECTS.has(m));
       if (ms.includes(cible)) return false;
-      if (role === 'P') return ms.some((m) => permisP.has(m)) && ms.every((m) => permisP.has(m) || DIRECTS.has(m));
+      if (role === 'P') return ms.some((m) => (piegeCombine ? m === combine : permisP.has(m))) && ms.every((m) => permisP.has(m) || DIRECTS.has(m));
       if (role === 'F') return ms.some((m) => permisF.has(m)) && ms.every((m) => permisF.has(m) || DIRECTS.has(m));
       if (role === 'A') return ms.some((m) => permisA.has(m)) && ms.every((m) => permisA.has(m) || (DIRECTS.has(m) && !permisP.has(m)));
       return ms.every((m) => DIRECTS.has(m) && !permisP.has(m));
@@ -240,7 +256,7 @@ export function genererColonneGeste({ cible, mode = 'seul', chiffres = 1, lignes
       // 0.40.17 : lignes possibles mises en mémoire par valeur et rôle (pour toute la planche à 1 chiffre,
       // où elles ne dépendent que de la valeur ; pour la colonne au-delà, où elles sont tirées au hasard).
       const vers = chiffres > 1 && suivant === 'G' ? 'G' : '';
-      const cle = `${role}${valeur}${vers}`;
+      const cle = `${role}${role === 'P' && piegeCombine ? 'c' : ''}${valeur}${vers}`;
       let r = cacheLignes.get(cle);
       if (!r) cacheLignes.set(cle, (r = ligneDeCalcul(valeur, role, vers)));
       return r;

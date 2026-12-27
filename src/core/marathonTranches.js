@@ -9,7 +9,7 @@
  */
 
 import { genererColonneVariee, genererTerme, creerMemoire, ErreurGeneration, redondante, ligneDizainesDeblocage } from './generateur.js';
-import { genererColonneGeste, creerMemoirePlanche, gesteTravaillable } from './colonneGeste.js';
+import { genererColonneGeste, creerMemoirePlanche, gesteTravaillable, combinesDe } from './colonneGeste.js';
 import { repliPermis } from './permis.js';
 import { famille } from './motifs.js';
 import { alea } from './hasard.js';
@@ -30,7 +30,12 @@ export const TRANCHE = 5;
  * @returns {{ chiffres: number, suivante(valeur: number, premiere: boolean): {lignes, motifs, resultat, depart}, replis: () => number }}
  */
 export function creerTranchesMarathon(o) {
-  const c = o.contraintes;
+  // 0.64.2 : plusieurs gestes (+5 et +8 grands amis) : leurs cas combinés déjà appris (16 + 8) s'y ajoutent.
+  // Un geste seul : c'est le piège de la colonne (colonneGeste.js).
+  const combines = o.contraintes.cibles?.length > 1 ? combinesDe(o.contraintes.cibles, o.acquis ?? new Set()) : [];
+  const c = combines.length
+    ? { ...o.contraintes, cibles: [...o.contraintes.cibles, ...combines], autorises: o.contraintes.autorises && new Set([...o.contraintes.autorises, ...combines]) }
+    : o.contraintes;
   // Une cascade ne se forme pas à 1 chiffre.
   const cascades = c.cibles?.length && c.cibles.every((x) => String(x).startsWith('cascade'));
   const chiffres = cascades ? Math.max(2, o.chiffres) : o.chiffres;

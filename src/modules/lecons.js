@@ -820,7 +820,22 @@ export default {
               voix.erreursSuite = 0;
               majInfoVoix();
             }
+            // 0.64.2 : « 10 clics » proposés par la séance : la série s'arrête à 10 (avant, elle continuait sans fin).
+            const limite = sp.type === 'placement' && params.nombre && sp.id === params.sousPalier ? {
+              nombre: params.nombre,
+              surFin: (b) => {
+                courant?.detruire();
+                courant = null;
+                zoneTravail.append(h('div', { class: 'carte bilan' },
+                  h('div', { class: 'grand' }, `${b.justes} / ${b.total}`),
+                  h('p', {}, 'Placement fait pour aujourd\'hui.'),
+                  h('div', { class: 'ligne' },
+                    h('button', { class: 'btn principal', onclick: () => app.aller('seance') }, 'Retour à la séance'),
+                    h('button', { class: 'btn', onclick: () => lancer() }, `Encore ${params.nombre}`))));
+              },
+            } : {};
             courant = creerExercices(sp, zoneTravail, {
+              ...limite,
               voix: () => (voixPossible && reglagesUtilisateur().voixLecons && voix.spc ? { spc: voix.spc } : null),
               surVoix: ({ depasse }) => { if (depasse > 0.5 && !voix.limite) { voix.limite = true; majInfoVoix(); } },
               generer: () => {

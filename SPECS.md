@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.64.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.64.2).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.64.1 : 428 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.64.2 : 432 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,20 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.64.2 : les gestes combinés, plus souvent une fois vus
+
+Demande de l'élève : « +8 grand ami » ne donnait que 14 + 8, presque jamais 16 + 8. L'ordre des leçons ne change pas ;
+rien ne change non plus tant que « +6 à +9 combinés » (puis « −6 à −9 combinés ») n'est pas validée. Ensuite :
+
+- Planches et lièvre sur un grand ami (±6 à ±9) : le piège est le cas combiné trois fois sur quatre. À 1 chiffre et 5
+  lignes, il prend la place d'un des deux gestes : 13 à 16 % des colonnes avant, 60 à 73 % maintenant.
+- Marathon sur plusieurs gestes : leurs cas combinés s'ajoutent (+5 et +8 : aucun avant, 2 lignes sur 20 maintenant).
+- Exercices mélangés : l'équilibrage vise 1,6 fois plus de passages pour un geste combiné (PART_COMBINES). Beaucoup de
+  combinés juste après la leçon, puis environ un tiers des amis (un quart avant).
+- Inchangés : examens, épreuves, leçons de combinés seuls.
+- Placement (réflexe) : proposé sans cesse alors qu'il était su. Il demandait 30 justes sur 30 (platine) ; il quitte
+  maintenant la séance dès l'or, leçon validée, et ne double plus sa révision du jour. Les 10 clics s'arrêtent à 10.
 
 ## Version 0.64.1 : avant le 10e kyū, 20 minutes mais moins de travail
 

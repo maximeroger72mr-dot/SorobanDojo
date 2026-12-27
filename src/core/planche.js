@@ -12,6 +12,7 @@
  *  - Bilan : ce que la planche fait travailler, sa charge, ses replis éventuels.
  */
 
+import { estCombine, melangeCombines } from './maitrise.js';
 import { genererColonne, genererColonneVariee, genererOperation, creerMemoire, ErreurGeneration, horsDelai } from './generateur.js';
 import { genererColonneGeste, creerMemoirePlanche } from './colonneGeste.js';
 import { famille } from './motifs.js';
@@ -83,12 +84,13 @@ export function genererPlanche(spec, graine) {
     // 0.40.7 : planches à 1 chiffre : une ligne de dizaines au plus par colonne (voir generateur.js).
     const base = { chiffres, lignes, autorises, cibles, zeros, longueurFixe, dizaines: chiffres === 1, ...(ops ? { ops } : {}) };
     const realisables = ciblesRealisables(base);
+    const melange = melangeCombines(cibles); // 0.64.2 : les gestes combinés reviennent plus souvent
     const vus = {};
     // Un geste pas encore vu sur la planche passe devant ; un geste déjà vu recule.
     const poidsPlanche = (dus = null) => Object.fromEntries(cibles.map((c) => {
       const w = poids[c] ?? 1;
       if (dus) return [c, dus.includes(c) ? 40 * w : 0.2 * w];
-      return [c, vus[c] ? w / (1 + vus[c]) : 4 * w];
+      return [c, vus[c] ? (melange && estCombine(c) ? 2 : 1) * w / (1 + vus[c]) : 4 * w];
     }));
     const memoire = creerMemoire(nb);
     const cols = [];

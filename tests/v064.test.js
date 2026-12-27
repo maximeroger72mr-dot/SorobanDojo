@@ -160,3 +160,57 @@ test('0.64.1 : une réussite au sujet court remplace un échec à l\'ancien form
   assert.equal(p.progression().records['kyu-semaine-essai'].points, 9);
   assert.equal(await p.proposerMeilleurScore('kyu-semaine-essai', 8, { total: 14, reussi: true }), false);
 });
+
+// ------------------------------------------------------------------ 0.64.2 : les gestes combinés
+const apprisJusqua = async (re) => (await import('../src/core/parcours.js')).motifsAppris({ paliers: Object.fromEntries(SOUS_PALIERS.filter((s) => re.test(s.id)).map((s) => [s.id, { valide: '2026-12-01' }])) });
+
+test('0.64.2 : planche « +8 grand ami » : 16 + 8 dans la moitié des colonnes au moins une fois la leçon vue, jamais avant', async () => {
+  const { genererPlancheGeste } = await import('../src/core/planche.js');
+  for (const [re, vue] of [[/^p[1-4]-/, false], [/^p([1-4]-|5-[12]$)/, true]]) {
+    const appris = await apprisJusqua(re);
+    for (const cible of ['+8:grand', '-8:grand']) {
+      const cols = [1, 2, 3, 4, 5].flatMap((g) => genererPlancheGeste({ cible, mode: 'seul', chiffres: 1, lignes: 5, colonnes: 12, appris }, g).colonnes);
+      const avec = cols.filter((c) => c.motifs.includes(cible.replace('grand', 'mixte'))).length;
+      assert.ok(vue ? avec >= cols.length / 2 : avec === 0, `${cible} ${vue} : ${avec} / ${cols.length}`);
+      assert.ok(cols.every((c) => c.motifs.includes(cible)), 'le geste travaillé reste dans chaque colonne');
+    }
+  }
+});
+
+test('0.64.2 : marathon +5 et +8 : les cas combinés s\'y ajoutent une fois appris', async () => {
+  const { creerTranchesMarathon } = await import('../src/core/marathonTranches.js');
+  const { famille } = await import('../src/core/motifs.js');
+  const cibles = ['+5:grand', '+8:grand'];
+  for (const [re, vue] of [[/^p[1-4]-/, false], [/^p([1-4]-|5-[12]$)/, true]]) {
+    const acquis = await apprisJusqua(re);
+    let n = 0;
+    for (let k = 0; k < 15; k++) {
+      const t = creerTranchesMarathon({ contraintes: { cibles, autorises: new Set([...famille('direct'), ...cibles]) }, chiffres: 1, tranche: 5, acquis });
+      let v = 0;
+      for (let i = 0; i < 4; i++) { const x = t.suivante(v, i === 0); v = x.resultat; n += x.motifs.filter((m) => m === '+8:mixte').length; }
+    }
+    assert.ok(vue ? n >= 12 : n === 0, `${vue} : ${n}`);
+  }
+  assert.deepEqual(cibles, ['+5:grand', '+8:grand'], 'les cibles de la séance ne changent pas');
+});
+
+test('0.64.2 : exercices mélangés : à essais égaux, un geste combiné passe devant ; une leçon de combinés seuls ne change pas', async () => {
+  const { poidsEquilibre } = await import('../src/core/maitrise.js');
+  const fiche = () => ({ essais: 100 });
+  const w = poidsEquilibre(['+8:grand', '+3:petit', '+8:mixte'], fiche);
+  assert.ok(w['+8:mixte'] > 1.5 * w['+8:grand']);
+  const seuls = poidsEquilibre(['+8:mixte', '+7:mixte'], fiche);
+  assert.deepEqual(Object.values(seuls), [1, 1]);
+});
+
+test('0.64.2 : placement : en or et validé, il quitte la séance (une erreur ne le ramène pas), et jamais en double avec sa révision', async () => {
+  const { placementDuJour } = await import('../src/core/parcours.js');
+  const mul = SOUS_PALIERS.find((s) => s.id === 'p6-1b');
+  const hist = (faux, t = 1) => Array.from({ length: 30 }, (_, i) => ({ ok: i < faux ? 0 : 1, t }));
+  const d = (h, extra = {}) => ({ paliers: { 'p6-a': { valide: '2026-12-01' }, 'p6-0': { valide: '2026-12-10', hist: h, carte: { boite: 2, echeance: '2026-12-30' }, ...extra } }, sessions: [], motifs: {}, records: {}, tables: {} });
+  assert.equal(placementDuJour(d(hist(1)), '2026-12-26', mul), null, 'une erreur sur 30');
+  assert.equal(placementDuJour(d(hist(4)), '2026-12-26', mul)?.id, 'p6-0', '4 erreurs sur 30');
+  assert.equal(placementDuJour(d(hist(0, 3)), '2026-12-26', mul)?.id, 'p6-0', 'juste mais lent');
+  assert.equal(placementDuJour(d(hist(1), { valide: null }), '2026-12-26', mul)?.id, 'p6-0', 'leçon pas encore validée');
+  assert.equal(placementDuJour(d(hist(4)), '2026-12-30', mul), null, 'révision due ce jour-là');
+});

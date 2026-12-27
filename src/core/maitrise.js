@@ -208,8 +208,18 @@ export function ajouterEssai(hist, ok, t) {
  */
 export const detteEffective = (f) => (f?.dette ?? 0) + 0.5 * (f?.probables ?? 0);
 
+/**
+ * 0.64.2 (demande de l'élève) : dans un exercice mélangé, un geste combiné (16 + 8) revient PART_COMBINES fois
+ * plus que les autres amis. L'équilibrage vise ce rapport (un simple bonus de poids s'effacerait dès que les
+ * essais s'accumulent). Que des gestes combinés, ou aucun : rien ne change.
+ */
+export const PART_COMBINES = 1.6;
+export const estCombine = (c) => String(c).endsWith(':mixte');
+export const melangeCombines = (cibles) => cibles.some(estCombine) && !cibles.every(estCombine);
+
 export function poidsEquilibre(cibles, fiche, seuilDette = 2) {
-  const essais = cibles.map((c) => fiche(c)?.essais ?? 0);
+  const melange = melangeCombines(cibles);
+  const essais = cibles.map((c) => (fiche(c)?.essais ?? 0) / (melange && estCombine(c) ? PART_COMBINES : 1));
   const moyenne = essais.reduce((a, b) => a + b, 0) / cibles.length;
   const poids = {};
   cibles.forEach((c, i) => {

@@ -538,9 +538,16 @@ export function placementDuJour(d, aujourdhuiDate, prochain) {
   // la division proposé, et validé, avant le diagnostic des tables : la piste des colonnes avançait seule).
   if (prochain && pisteDe(prochain) !== 'muldiv' && !d.paliers[lecon.id]?.valide && !porteMulDiv(d, lecon).ok) lecon = lecon === div && (d.paliers[mul.id]?.valide || porteMulDiv(d, mul).ok) ? mul : null;
   if (!lecon) return null;
-  // Maîtrisé en Expert : le réflexe est installé, on n'y revient plus (une erreur de placement
-  // qui se répète le ramène par « Erreur qui se répète »).
-  if (evaluer(d.paliers[lecon.id]?.hist ?? [], familleLecon(lecon)).index >= 4) return null;
+  // 0.64.2 (retour de l'élève) : leçon validée et en or (95 % de justes, 2,5 s) : le réflexe est installé, on n'y
+  // revient plus. Avant : platine, soit 30 justes sur 30 ; une seule erreur le ramenait dans la séance.
+  // Les révisions espacées continuent, et une erreur de placement qui se répète le ramène
+  // (« Erreur qui se répète »).
+  const fiche = d.paliers[lecon.id];
+  const niveau = evaluer(fiche?.hist ?? [], familleLecon(lecon)).index;
+  if (niveau >= 4 || (niveau >= 3 && fiche?.valide)) return null;
+  // La révision du jour porte déjà sur lui : pas deux fois dans la même séance.
+  if ((fiche?.carte?.echeance && fiche.carte.echeance <= aujourdhuiDate)
+    || (d.sessions ?? []).some((s) => s.date === aujourdhuiDate && s.module === 'revisions' && s.reglages?.sousPalier === lecon.id)) return null;
   // Le réflexe s'éteint : parcours terminé, ou placement de la division validé depuis plus de
   // 14 jours une fois l'étape de la division dépassée.
   if (!prochain) return null;

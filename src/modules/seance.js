@@ -493,7 +493,7 @@ export function plan(d, debut, seance0 = null) {
   const placement = placementDuJour(d, date, sp);
   if (placement && placement.id !== sp?.id) {
     essentiel.push({ titre: 'Placement (réflexe)', detail: `${placement.titre} : 10 clics le plus vite possible`, minutes: 2, pourquoi: 'Poser le premier chiffre sur la bonne tige doit devenir immédiat.',
-      fait: fait((s) => s.module === 'lecons' && s.reglages?.sousPalier === placement.id), aller: ['lecons', { sousPalier: placement.id, onglet: 'entrainement' }] });
+      fait: fait((s) => s.module === 'lecons' && s.reglages?.sousPalier === placement.id), aller: ['lecons', { sousPalier: placement.id, onglet: 'entrainement', nombre: 10 }] });
   }
 
   // ---- 5. Anzan (calculé avant le bloc 4 : son temps est réservé).
