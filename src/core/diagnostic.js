@@ -10,7 +10,7 @@
  */
 
 import { nomRang } from './gestes.js';
-import { occurrencesColonne } from './generateur.js';
+import { occurrencesColonne, sousTotaux } from './generateur.js';
 import { analyserMotif } from './motifs.js';
 
 const signe = (op) => (op === '+' ? '+' : '−');
@@ -312,6 +312,42 @@ export function localiserErreur(ex, reponse) {
   const raisons = [...new Set(candidats.map((c) => c.raison))];
   if (lignes.length !== 1 || raisons.length !== 1) return null;
   return { ligne: lignes[0], motifs: [...new Set(candidats.map((c) => c.cle))], raison: raisons[0] };
+}
+
+/**
+ * 0.65.1 : élève perdu au lièvre à la ligne `ligne` (0 : la première), qui tape ce que montre son soroban.
+ *  - 'juste'   : le sous-total de la ligne en cours : les mains suivaient ;
+ *  - 'retard'  : un sous-total d'avant (ou une ligne à moitié posée) : gestes bons, mains en retard ;
+ *  - 'oubliee' : une seule ligne sautée explique le nombre ;
+ *  - 'geste'   : un seul geste raté l'explique (mêmes règles que localiserErreur : on n'accuse pas au hasard) ;
+ *  - 'inconnu' : rien de sûr, ou pas de réponse.
+ * @returns {{ type: string, ligne: number|null, motifs: string[], attendu: number }}
+ */
+export function analyserPerte(ex, ligne, valeur) {
+  const totaux = sousTotaux(ex.lignes);
+  const i = Math.max(0, Math.min(ligne, totaux.length - 1));
+  const rep = (type, l = null, motifs = []) => ({ type, ligne: l, motifs, attendu: totaux[i] });
+  if (!Number.isFinite(valeur)) return rep('inconnu');
+  // La ligne suivante est déjà visible : on a pu la poser.
+  if (valeur === totaux[i] || valeur === totaux[i + 1]) return rep('juste', i);
+  for (let k = i - 1; k >= 0; k--) if (valeur === totaux[k]) return rep('retard', k);
+  if (valeur === 0) return rep('inconnu'); // soroban déjà remis à zéro
+  // Ligne à moitié posée : ses chiffres de gauche seulement.
+  for (let k = i; k >= 1; k--) {
+    const { op, n } = ex.lignes[k];
+    for (let p = 10; p <= n; p *= 10) if (valeur === totaux[k - 1] + (op === '+' ? 1 : -1) * (n - (n % p))) return rep('retard', k - 1);
+  }
+  const sautees = new Set();
+  for (let k = i; k >= 1; k--) for (let j = 0; j < k; j++) if (valeur === totaux[k] - valeurSignee(ex.lignes[j])) sautees.add(j);
+  if (sautees.size) return sautees.size === 1 ? rep('oubliee', [...sautees][0]) : rep('inconnu');
+  // Le geste raté : la même explication, à quelque ligne que les mains se soient arrêtées.
+  const pistes = [];
+  for (let k = i; k >= Math.max(1, i - 1); k--) {
+    const loc = localiserErreur({ ...ex, type: 'addsub', lignes: ex.lignes.slice(0, k + 1), resultat: totaux[k] }, valeur);
+    if (loc) pistes.push(loc);
+  }
+  const cles = new Set(pistes.map((x) => `${x.ligne}|${x.motifs.join()}`));
+  return cles.size === 1 ? rep('geste', pistes[0].ligne, pistes[0].motifs) : rep('inconnu');
 }
 
 /** Motifs d'une ligne donnée (quand l'élève indique lui-même où il s'est trompé). */

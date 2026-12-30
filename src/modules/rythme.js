@@ -58,6 +58,15 @@ function tempsGestes(cibles) {
 /** Durée visée d'un sprint de surcharge (secondes). */
 const DUREE_SURCHARGE_S = 20;
 
+/** 0.65.1 : ce que disent les colonnes où l'élève s'est perdu. */
+function resumePertes(perdus) {
+  const n = (t) => perdus.filter((x) => x.type === t).length;
+  const lignes = perdus.map((x) => x.ligne).sort((x, y) => x - y);
+  const l = lignes[Math.floor((lignes.length - 1) / 2)];
+  const detail = [[n('retard') + n('juste'), 'gestes bons, mains en retard'], [n('oubliee'), 'ligne sautée'], [n('geste'), 'geste raté']].filter(([k]) => k).map(([k, t]) => `${t} (${k} fois)`);
+  return `Perdu ${perdus.length} fois, ${perdus.length > 1 ? 'le plus souvent vers' : 'à'} la ligne ${l}${detail.length ? ` : ${detail.join(', ')}` : ''}.`;
+}
+
 export default {
   id: 'rythme',
   titre: 'Rythme et endurance',
@@ -233,7 +242,7 @@ export default {
           ...(r.variante === 'accelere' ? { accelLigne: 0.03 } : {}), ...(r.variante === 'fantome' && (records()[cle]?.dureeMs ?? gardee) ? { fantome: records()[cle]?.dureeMs ? records()[cle].dureeMs / 1000 : gardee } : {}) } : {}),
         surCadence: (x, niveau) => (surcharge || format ? null : memoriserLievre(cleMemoire, x, escalier ? niveau : null)),
         surFin: async (b) => {
-          await enregistrerSession({ module: 'rythme', mode: surcharge ? 'surcharge' : 'lievre', reglages: { ...r, cibles: c.cibles, ...(format ? { format: 'grade', proposition: format.proposition ?? null } : {}), ...(escalier ? { escalier: true, niveauFin: b.niveauFin } : {}) }, total: b.total, justes: b.justes, dureeMs: escalier && b.dureeMs ? Math.round(b.dureeMs) : b.total * r.lignes * cadence * 1000 });
+          await enregistrerSession({ module: 'rythme', mode: surcharge ? 'surcharge' : 'lievre', reglages: { ...r, cibles: c.cibles, ...(format ? { format: 'grade', proposition: format.proposition ?? null } : {}), ...(escalier ? { escalier: true, niveauFin: b.niveauFin } : {}), ...(b.perdus?.length ? { perdus: b.perdus } : {}) }, total: b.total, justes: b.justes, dureeMs: escalier && b.dureeMs ? Math.round(b.dureeMs) : b.total * r.lignes * cadence * 1000 });
           if (surcharge) {
             el.append(h('div', { class: 'carte bilan' }, h('div', { class: 'grand' }, b.justes ? 'Tenu !' : 'Sprint fait'),
               h('p', {}, b.justes ? `Juste à ${pctSurcharge} % de votre rythme : le plateau est en train de céder. Reprenez maintenant à votre cadence habituelle, elle paraîtra lente.` : 'Faux, et c\'est normal à cette vitesse. Ce qui compte : vos mains ont suivi un rythme plus haut. Reprenez maintenant à votre cadence habituelle.'),
@@ -250,6 +259,7 @@ export default {
             h('p', { class: 'discret' }, b.arret === 'choix' ? 'Course arrêtée à votre demande.' : b.arret === 'temps' ? 'Course terminée : le temps est écoulé.' : `Course arrêtée à la ${b.erreurs}e erreur.`),
             escalier && n ? h('p', {}, h('strong', {}, 'Niveau atteint : '), nomNiveau(n), h('span', { class: 'discret' }, ` (départ : ${(reprise?.lignes ?? r.lignes)} lignes à ${(reprise?.chiffres ?? r.chiffres)} chiffre${(reprise?.chiffres ?? r.chiffres) > 1 ? 's' : ''}, ${sec(b.cadenceDepart)} par ligne). La prochaine course repart une marche en dessous.`))
               : h('p', {}, `Départ : ${sec(b.cadenceDepart)} par ligne`, b.meilleureCadence !== null ? ` · meilleure colonne réussie : ${sec(b.meilleureCadence)} par ligne` : '', ` · la prochaine fois : ${sec(b.cadenceFin)}`),
+            b.perdus?.length ? h('p', {}, resumePertes(b.perdus)) : null,
             nouveau ? h('p', { class: 'retour ok' }, 'Nouvelle meilleure cadence !') : null,
             h('div', { class: 'ligne' },
               h('button', { class: 'btn principal', onclick: () => { (impose?.lievre ?? reglages.lievre).cadence = escalier ? 'auto' : b.cadenceFin; lancerLievre(cibles); } }, escalier ? 'Une autre course' : 'Repartir à cette cadence'),

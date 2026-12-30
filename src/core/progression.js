@@ -1097,6 +1097,10 @@ export async function enregistrerRevision(id, reussi, { lent = false } = {}) {
 export const ABSORPTION_GESTES_MAX = 18;
 export function absorbee(d, id) {
   const sp = SOUS_PALIERS.find((s) => s.id === id);
+  // 0.65.1 (retour de l'élève) : « Tenir une image » (auto-évaluée, toujours réussie) ne se révise plus, cartes déjà
+  // en cours comprises ; « Photo : 1 tige » est contenue dans « Photo : 2 tiges ». Les chaînes d'anzan font mieux.
+  if (sp?.sansRevision) return true;
+  if (sp?.type === 'photo') return SOUS_PALIERS.some((x) => x.type === 'photo' && x.chiffres > sp.chiffres && !!d.paliers[x.id]?.valide);
   if (sp && !sp.mental && (sp.type === 'mul' || sp.type === 'div')) return absorbeeMulDiv(d, sp);
   if (sp?.type !== 'addsub' || !sp.cibles?.length) return false;
   const solide = (e) => !!e?.valide && (!!e.carte?.acquise || (e.carte?.boite ?? 0) >= 3);

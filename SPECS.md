@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.65.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.65.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.65.0 : 440 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.65.1 : 444 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,21 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.65.1 : quatre retours de l'élève
+
+- **578 − 78** (`generateur.ouvertureAEviter`) : en « Grands amis en soustraction, 2 chiffres », une colonne sur cinq
+  commençait par une soustraction tombant sur une centaine ronde, sans aucun grand ami. Le tirage aimait 500, qui les permet
+  tous à la ligne suivante. Avec un départ à 3 chiffres, la première opération contient toujours un ami ; dans toutes les
+  colonnes d'amis à 2 chiffres et plus, une centaine ronde sans ami est écartée, et avec un ami elle ne revient pas avant
+  5 colonnes.
+- **Lièvre, « Je me suis perdu »** (touche P) : la colonne s'arrête tout de suite et compte comme une erreur (le lièvre
+  ralentit). L'élève peut taper ce que montre son soroban (`diagnostic.analyserPerte`) : en retard, ligne sautée, geste
+  raté si c'est prouvé. Aucun geste soupçonné sinon. Les pertes sont gardées dans la session (`reglages.perdus`).
+- **« Tenir une image »** sort des révisions (auto-évaluée, toujours réussie), et « Photo : 1 tige » dès que « 2 tiges » est
+  validée ; les cartes déjà en cours aussi (`progression.absorbee`).
+- **Leçons par grade** : p2-0, p3-0, p4-5a et p5-3a manquaient dans `PREKYU` et s'affichaient sous « Vers le 10e kyū ·
+  colonnes, ×, ÷ ». Rangées aux 18e, 16e, 13e et 12e kyū ; un test compare la liste au parcours.
 
 ## Version 0.65.0 : la vitesse des tables, une fois les tables maîtrisées
 

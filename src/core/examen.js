@@ -37,16 +37,18 @@ export const SEUIL = 0.7;
  * 70 %, bien plus dur que le 10e. Repère : à 3,2 s par chiffre, le 10e Nisshō (10 colonnes et 20 × ) demande
  * 11 minutes de calcul ; ici 8 au 14e, 10 au 11e. Le reste du temps sert à se relire.
  */
+// 0.65.1 : toutes les leçons de colonnes jusqu'à p5-5 y sont (un test le vérifie) : une leçon absente d'ici se
+// rangeait sous « Vers le 10e kyū · colonnes, ×, ÷ », au milieu des multiplications.
 export const PREKYU = [
   { id: '20', nom: '20e kyū', lecons: ['p1-1', 'p1-2', 'p1-3'], chiffres: 1, lignes: 4, sujet: { colonnes: 20, justes: 12 }, theme: 'gestes directs, 1 chiffre' },
   { id: '19', nom: '19e kyū', lecons: ['p1-4'], chiffres: 2, lignes: 4, sujet: { colonnes: 14, justes: 8 }, theme: 'gestes directs, 2 chiffres' },
-  { id: '18', nom: '18e kyū', lecons: ['p2-1', 'p2-2', 'p2-3'], chiffres: 2, lignes: 5, sujet: { colonnes: 12, justes: 7 }, theme: 'petits amis en addition' },
+  { id: '18', nom: '18e kyū', lecons: ['p2-0', 'p2-1', 'p2-2', 'p2-3'], chiffres: 2, lignes: 5, sujet: { colonnes: 12, justes: 7 }, theme: 'petits amis en addition' },
   { id: '17', nom: '17e kyū', lecons: ['p2-4', 'p2-5', 'p2-6', 'p2-7'], chiffres: 2, lignes: 5, sujet: { colonnes: 12, justes: 7 }, theme: 'tous les petits amis' },
-  { id: '16', nom: '16e kyū', lecons: ['p3-1', 'p3-2', 'p3-3'], chiffres: 1, lignes: 5, sujet: { colonnes: 20, justes: 12 }, theme: 'grands amis en addition, 1 chiffre' },
+  { id: '16', nom: '16e kyū', lecons: ['p3-0', 'p3-1', 'p3-2', 'p3-3'], chiffres: 1, lignes: 5, sujet: { colonnes: 20, justes: 12 }, theme: 'grands amis en addition, 1 chiffre' },
   { id: '15', nom: '15e kyū', lecons: ['p3-4'], chiffres: 2, lignes: 5, sujet: { colonnes: 13, justes: 7 }, theme: 'grands amis en addition, 2 chiffres' },
   { id: '14', nom: '14e kyū', lecons: ['p4-1', 'p4-2', 'p4-3', 'p4-4'], chiffres: 2, lignes: 5, sujet: { colonnes: 14, justes: 8 }, theme: 'grands amis en soustraction' },
-  { id: '13', nom: '13e kyū', lecons: ['p4-5'], chiffres: 2, lignes: 5, sujet: { colonnes: 15, justes: 9 }, theme: 'tous les grands amis' },
-  { id: '12', nom: '12e kyū', lecons: ['p5-1', 'p5-2', 'p5-3'], chiffres: 2, lignes: 5, sujet: { colonnes: 16, justes: 9 }, theme: 'combinaisons' },
+  { id: '13', nom: '13e kyū', lecons: ['p4-5a', 'p4-5'], chiffres: 2, lignes: 5, sujet: { colonnes: 15, justes: 9 }, theme: 'tous les grands amis' },
+  { id: '12', nom: '12e kyū', lecons: ['p5-1', 'p5-2', 'p5-3a', 'p5-3'], chiffres: 2, lignes: 5, sujet: { colonnes: 16, justes: 9 }, theme: 'combinaisons' },
   { id: '11', nom: '11e kyū', lecons: ['p5-4', 'p5-5'], chiffres: 2, lignes: 5, sujet: { colonnes: 17, justes: 10 }, theme: 'cascades et révision générale, au format du 10e kyū' },
 ];
 // Jamais plus dur que le 10e kyū officiel (5 lignes de 2 chiffres) : les grades préparatoires y

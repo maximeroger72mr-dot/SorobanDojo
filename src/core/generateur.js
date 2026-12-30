@@ -716,7 +716,8 @@ function colonneSimple({ chiffres, lignes, autorises = null, cibles, poids = {},
     // 0.40.17 : 1re ligne d'une colonne à départ posé (libre, long, examen) : libre quatre fois sur dix.
     // Le geste visé y était possible presque toujours : il occupait la ligne 1 dans 75 à 95 % des
     // colonnes de référence (p3-1, p3-4, p4-1, p4-4). minVises (genererColonne) garde le compte de gestes.
-    const libre1 = liste.length === 1 && !premierCourt && lignes >= 4 && alea() < 0.4;
+    // 0.65.1 : sauf départ à 3 chiffres (p4-4), fait pour poser un emprunt dès la première opération.
+    const libre1 = liste.length === 1 && !departChiffres && !premierCourt && lignes >= 4 && alea() < 0.4;
     const libre = libre1 || (cibles.length >= 3 && liste.length > 2 && equilibre && alea() < 0.25);
     let t = null;
     const faites = liste.slice(1).filter((l) => l.op === inverse).length;
@@ -876,7 +877,21 @@ export function redondante(liste, t) {
  * @param {number} taille  nombre d'exercices récents à éviter
  */
 export function creerMemoire(taille = 6) {
-  return { taille, resultats: [], signatures: [], unites: [] };
+  return { taille, resultats: [], signatures: [], unites: [], rondes: [] };
+}
+
+/**
+ * 0.65.1 (retour de l'élève : 578 − 78 deux fois de suite) : la première opération tombe-t-elle sur une centaine
+ * ronde ? Le tirage aime 500, qui permet tous les grands amis à la ligne suivante ; mais 578 − 78 n'en contient aucun.
+ */
+const ouvertureRonde = (col) => col.lignes.length > 1 && col.lignes[1].n >= 10 && (col.lignes[0].n + (col.lignes[1].op === '+' ? 1 : -1) * col.lignes[1].n) % 100 === 0;
+/** Première opération à éviter : sans aucun ami là où le départ est fait pour en poser un, ou centaine ronde. */
+function ouvertureAEviter(col, params, memoire) {
+  if (params.chiffres < 2 || !params.cibles?.some((c) => !c.endsWith(':direct')) || !col.motifsLignes) return false;
+  const sansAmi = !(col.motifsLignes[1] ?? []).some((m) => !m.endsWith(':direct'));
+  if (params.departChiffres && sansAmi) return true;
+  // Sans ami : jamais. Avec un ami (437 + 63) : utile, mais une colonne sur six au plus.
+  return ouvertureRonde(col) && (sansAmi || (memoire.rondes ?? []).includes(true));
 }
 const signature = (col) => col.lignes.map((l) => `${l.op}${l.n}`).join(',');
 
@@ -898,7 +913,7 @@ export function genererColonneVariee(params, memoire) {
   const sature = (memoire.sature ?? 0) >= 2;
   for (let essai = 0; essai < (sature ? 3 : 12); essai++) {
     col = genererColonne(params);
-    if (!recent(col)) break;
+    if (!recent(col) && !ouvertureAEviter(col, params, memoire)) break;
   }
   memoire.sature = recent(col) ? (memoire.sature ?? 0) + 1 : 0;
   if (recent(col)) {
@@ -918,6 +933,7 @@ export function genererColonneVariee(params, memoire) {
     }
   }
   memoire.resultats.push(col.resultat);
+  memoire.rondes = [...(memoire.rondes ?? []), ouvertureRonde(col)].slice(-5);
   memoire.unites.push(unite(col.resultat));
   if (memoire.unites.length > 8) memoire.unites.shift();
   memoire.signatures.push(signature(col));

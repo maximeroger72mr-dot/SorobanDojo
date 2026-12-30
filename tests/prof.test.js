@@ -14,7 +14,7 @@ test('kyū de la semaine : le plus haut grade accessible, uniquement les gestes 
   assert.equal(examenDeLaSemaine(d), null);
   valider(d, ['p1-1', 'p1-2', 'p1-3']);
   assert.equal(examenDeLaSemaine(d).id, '20');
-  valider(d, ['p1-4', 'p2-1', 'p2-2', 'p2-3']);
+  valider(d, ['p1-4', 'p2-0', 'p2-1', 'p2-2', 'p2-3']);
   const g = examenDeLaSemaine(d);
   assert.equal(g.id, '18');
   const sujet = sujetExamen(d, g);

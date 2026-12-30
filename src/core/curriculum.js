@@ -552,7 +552,7 @@ export const PALIERS = [
       { id: 'pa-2', titre: 'Photo du soroban : 2 tiges', type: 'photo', apres: 'p1-4', chiffres: 2, duree: 2, repetitions: 20,
         pourquoi: 'Deux tiges : on photographie la tige des dizaines puis celle des unités, de gauche à droite, comme on lit un nombre.',
         demos: [] },
-      { id: 'pa-3', titre: 'Tenir une image', type: 'tenir', apres: 'p1-4', chiffres: 2, duree: 1.5, tenir: 3, repetitions: 15, testMin: 12,
+      { id: 'pa-3', titre: 'Tenir une image', type: 'tenir', apres: 'p1-4', chiffres: 2, duree: 1.5, tenir: 3, repetitions: 15, testMin: 12, sansRevision: true,
         pourquoi: 'Un nombre s\'affiche en chiffres. Fermez les yeux et posez-le sur votre soroban imaginaire, avec les doigts dans l\'air. Gardez l\'image nette quelques secondes. Ensuite le vrai soroban s\'affiche : votre image était-elle la même ? Vous répondez honnêtement, O ou N.',
         demos: [] },
       { id: 'p1-a', titre: 'Anzan : gestes directs', type: 'anzan', apres: 'p1-4', image: true, cibles: DIRECT, chiffres: 1, lignes: 5, duree: 3, repetitions: 30, testMin: 12,

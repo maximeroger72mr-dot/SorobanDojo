@@ -16,6 +16,10 @@
  * Option métronome : un clic à chaque ligne, pour garder un écart régulier entre les nombres.
  * Les gestes sont notés sur la carte de maîtrise, au temps de la cadence imposée.
  *
+ * 0.65.1 (demande de l'élève) : « Je me suis perdu » (touche P) arrête la colonne tout de suite, au lieu d'attendre
+ * la fin pour répondre faux. L'élève peut taper ce que montre son soroban : un sous-total juste = seulement en
+ * retard ; sinon le geste raté, s'il est prouvé (diagnostic.analyserPerte). Elle compte comme une erreur.
+ *
  * 0.60 : `escalier` (lièvre libre et de la séance, voir core/lievreEscalier.js) : approche à −10 %
  * par colonne juste jusqu'à la 1re erreur, puis vitesse et longueur en alternance (2 justes, une
  * marche ; une erreur annule la dernière), puis les nombres. Avec `duree` (séance), la course dure
@@ -30,7 +34,8 @@ import { genererColonneGeste, creerMemoirePlanche } from '../core/colonneGeste.j
 import { motifsAppris } from '../core/parcours.js';
 import { creerEscalier } from '../core/lievreEscalier.js';
 import { noterReponse, noterGestes, poidsAdaptatifs, noterVolume, progression } from '../core/progression.js';
-import { localiserErreur } from '../core/diagnostic.js';
+import { localiserErreur, analyserPerte } from '../core/diagnostic.js';
+import { nomMotif } from '../core/motifs.js';
 import { lireReponse } from '../core/nombres.js';
 import { Metronome } from './metronome.js';
 import { h, raccourcis, formaterNombre, remplir } from './dom.js';
@@ -66,7 +71,7 @@ const sec = (x) => `${x.toLocaleString('fr-FR', { minimumFractionDigits: 1, maxi
  * @param {boolean} [o.escalier]     0.60 : approche puis escalier vitesse / longueur / nombres
  * @param {number} [o.duree]         escalier : durée de la course (secondes)
  * @param {number} [o.chiffresPlafond] escalier : les nombres grandissent jusque-là (o.chiffres : jamais)
- * @param {(bilan) => any} o.surFin  { justes, total, erreurs, arret, cadenceDepart, meilleureCadence, cadenceFin, niveauFin, parFormat, dureeMs }
+ * @param {(bilan) => any} o.surFin  { justes, total, erreurs, arret, cadenceDepart, meilleureCadence, cadenceFin, niveauFin, parFormat, perdus, dureeMs }
  */
 export function creerLievre(conteneur, o) {
   const memoire = creerMemoire(6);
@@ -88,6 +93,8 @@ export function creerLievre(conteneur, o) {
   const colonnesMax = o.colonnes ?? Infinity;
   let col = null;
   let phase = 'pret';
+  let ligneEnCours = -1;
+  const perdus = []; // colonnes abandonnées : { ligne, sur, type, cadence }
   let minuterie = null;
 
   const infoCadence = h('strong', {});
@@ -96,13 +103,14 @@ export function creerLievre(conteneur, o) {
   const saisie = h('input', { type: 'text', inputmode: 'numeric', class: 'saisie-nombre', autocomplete: 'off', placeholder: 'Résultat', 'aria-label': 'Résultat', disabled: true });
   const btn = h('button', { class: 'btn principal', onclick: () => action() });
   const btnArret = h('button', { class: 'btn', style: 'display:none', title: 'Finir la course maintenant : la cadence atteinte est gardée pour la prochaine fois.', onclick: () => finir('choix') }, 'Arrêter');
+  const btnPerdu = h('button', { class: 'btn', style: 'display:none', title: 'Arrêter cette colonne maintenant, sans deviner le résultat.', onclick: () => perdu() }, 'Je me suis perdu ', h('kbd', {}, 'P'));
   const retour = h('div', { class: 'retour', role: 'status', 'aria-live': 'polite' });
   const racine = h('div', { class: 'lievre-jeu' },
     h('div', { class: 'ruban-entete' }, infoCadence, compteur),
     h('p', { class: 'ruban-consigne' }, 'Posez la ligne surlignée en lisant déjà la suivante. Le surligneur n\'attend pas : la ligne passée disparaît.'),
     // 0.56.3 : comme le marathon, la colonne au centre, en grand, le résultat tapé sous la tige des unités.
     h('div', { class: 'colonne-enonce' }, h('div', { class: 'pile-calcul' }, zone, h('span', { class: 'pile-vide' }),
-      h('div', { class: 'ligne ligne-saisie' }, saisie), h('div', { class: 'ligne actions-saisie' }, btn, btnArret)),
+      h('div', { class: 'ligne ligne-saisie' }, saisie), h('div', { class: 'ligne actions-saisie' }, btn, btnPerdu, btnArret)),
     retour));
   conteneur.append(racine);
   const majBouton = (t) => { remplir(btn, t, ' ', h('kbd', {}, 'Entrée')); btn.style.display = t ? '' : 'none'; };
@@ -139,6 +147,9 @@ export function creerLievre(conteneur, o) {
   /** Fait défiler le surligneur : ligne i en cours, i+1 visible, le reste caché. */
   function lancerColonne() {
     phase = 'defile';
+    ligneEnCours = -1;
+    btnPerdu.style.display = '';
+    saisie.placeholder = 'Résultat';
     debutCourse ??= performance.now();
     // 0.61.2 (circuit) : la cadence peut être redonnée avant chaque colonne.
     if (o.cadenceSuivante) cadence = borne(o.cadenceSuivante());
@@ -153,6 +164,7 @@ export function creerLievre(conteneur, o) {
     let i = -1;
     const etape = () => {
       i += 1;
+      ligneEnCours = Math.min(i, lignes.length - 1);
       lignes.forEach((tr, j) => { tr.className = j < i ? 'passee' : j === i ? 'courante' : j === i + 1 ? 'suivante' : 'avenir'; });
       if (i < lignes.length) metronome?.clic(i === 0);
       if (i >= lignes.length) {
@@ -175,19 +187,56 @@ export function creerLievre(conteneur, o) {
     } else minuterie = setTimeout(() => { etape(); minuterie = setInterval(etape, cadence * 1000); }, 1200);
   }
 
+  /** Colonne abandonnée : tout s'arrête, et l'élève dit (s'il le veut) ce que montre son soroban. */
+  function perdu() {
+    if (phase !== 'defile' && phase !== 'reponse') return;
+    clearTimeout(minuterie);
+    clearInterval(minuterie);
+    // Perdu pendant la réponse : toutes les lignes sont passées.
+    ligneEnCours = phase === 'reponse' ? col.lignes.length - 1 : Math.max(0, ligneEnCours);
+    phase = 'perdu';
+    btnPerdu.style.display = 'none';
+    zone.querySelectorAll('tr').forEach((tr, j) => { tr.className = j === ligneEnCours ? 'courante' : j < ligneEnCours ? 'passee' : 'avenir'; });
+    saisie.value = '';
+    saisie.disabled = false;
+    saisie.placeholder = 'Soroban';
+    saisie.focus();
+    retour.className = 'retour';
+    remplir(retour, `Arrêt à la ligne ${ligneEnCours + 1}. Que montre votre soroban ? Tapez-le pour savoir où ça a lâché, ou Entrée pour passer.`);
+    majBouton('Continuer');
+  }
+
+  /** Ce que la perte apprend, en une phrase. */
+  function textePerte(a) {
+    const nb = ligneEnCours + 1;
+    const ici = ` À la ligne ${nb}, il fallait ${formaterNombre(a.attendu)}.`;
+    if (a.type === 'juste') return ' Votre soroban était juste : vous n\'étiez pas perdu, continuez à lui faire confiance.';
+    if (a.type === 'retard') return ` Vos gestes étaient bons : le soroban était resté à la ligne ${a.ligne + 1}. C'est la vitesse, pas le calcul.${ici}`;
+    if (a.type === 'oubliee') return ` La ligne ${a.ligne + 1} n'a pas été posée ; le reste était bon.${ici}`;
+    if (a.type === 'geste') return ` Le geste qui a lâché : ${a.motifs.map(nomMotif).join(', ')}, à la ligne ${a.ligne + 1}.${ici}`;
+    return ici;
+  }
+
   async function action() {
     if (phase === 'pret' || phase === 'suite') { lancerColonne(); return; }
-    if (phase !== 'reponse') return;
+    if (phase !== 'reponse' && phase !== 'perdu') return;
     const rep = lireReponse(saisie.value);
-    if (rep === null) return;
-    const juste = rep === col.resultat;
-    noterVolume(col.lignes.reduce((s, l) => s + String(l.n).length, 0));
+    const abandon = phase === 'perdu';
+    if (rep === null && !abandon) return;
+    const perte = abandon ? analyserPerte(col, ligneEnCours, rep ?? NaN) : null;
+    phase = 'correction'; // une seconde touche Entrée ne compte pas la colonne deux fois
+    btnPerdu.style.display = 'none';
+    const juste = !abandon && rep === col.resultat;
+    if (abandon) perdus.push({ ligne: ligneEnCours + 1, sur: col.lignes.length, type: rep === null ? 'passe' : perte.type, cadence });
+    noterVolume(col.lignes.slice(0, abandon ? ligneEnCours + 1 : undefined).reduce((s, l) => s + String(l.n).length, 0));
     await noterReponse(juste);
     // Carte de maîtrise : une colonne juste crédite ses gestes, au temps de la cadence imposée
     // (on l'a tenue, donc au moins aussi vite) ; une erreur n'accuse qu'un geste prouvé.
     const nv = niveau();
     const t = cadence / nv.chiffres;
     if (o.sansNotation || !col.motifs) { /* surcharge, ou longueurs mêlées sans suivi des gestes */ } else if (juste) await noterGestes(col.motifs, [], t, { format: formatProbleme(col) });
+    // Perdu : seul un geste prouvé est noté ; en retard ou sans preuve, aucun geste n'est soupçonné.
+    else if (abandon) { if (perte.type === 'geste') await noterGestes([], perte.motifs, t, { format: formatProbleme(col) }); }
     else await noterGestes([], localiserErreur(col, rep)?.motifs ?? [], t, { format: formatProbleme(col), colonne: col.motifs });
     k += 1;
     o.surColonne?.(juste);
@@ -231,7 +280,7 @@ export function creerLievre(conteneur, o) {
         texte = ` Le lièvre ralentit : ${sec(cadence)} par ligne.`;
       }
       retour.className = 'retour erreur';
-      remplir(retour, h('span', { class: 'grand-signe' }, '✗'), ` Le résultat était ${formaterNombre(col.resultat)}.${texte}`,
+      remplir(retour, h('span', { class: 'grand-signe' }, abandon ? '·' : '✗'), `${abandon ? textePerte(perte) : ` Le résultat était ${formaterNombre(col.resultat)}.`}${texte}`,
         erreurs < erreursMax && Number.isFinite(erreursMax) ? ` Encore ${erreursMax - erreurs} erreur${erreursMax - erreurs > 1 ? 's' : ''} permise${erreursMax - erreurs > 1 ? 's' : ''} : on continue.` : '');
     }
     o.surCadence?.(cadence, niveau());
@@ -251,14 +300,15 @@ export function creerLievre(conteneur, o) {
     delete racine.dataset.enCours;
     majBouton('');
     btnArret.style.display = 'none';
+    btnPerdu.style.display = 'none';
     saisie.disabled = true;
     o.surFin?.({ justes, total: k, erreurs, arret, cadenceDepart: borne(o.cadence), meilleureCadence: meilleure, cadenceFin: cadence,
-      niveauFin: niveau(), parFormat, dureeMs: debutCourse ? performance.now() - debutCourse : 0 });
+      niveauFin: niveau(), parFormat, perdus, dureeMs: debutCourse ? performance.now() - debutCourse : 0 });
   }
 
   majEntete();
   majBouton('Partir');
-  const sansRaccourcis = raccourcis({ Enter: () => action() });
+  const sansRaccourcis = raccourcis({ Enter: () => action(), p: () => (['defile', 'reponse'].includes(phase) ? perdu() : false), P: () => (['defile', 'reponse'].includes(phase) ? perdu() : false) });
   return {
     detruire() {
       clearTimeout(minuterie);
