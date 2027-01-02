@@ -20,13 +20,14 @@ export const OPACITE_AIDE_MAX = 0.45;
 
 import { diagnostiquer, localiserErreur, motifsDeLigne, typeErreurOperation } from '../core/diagnostic.js';
 import { nomMotif, gesteMotif, exempleMotif } from '../core/motifs.js';
-import { tempsParUnite, tempsCible, unites, SURCOUT_S, MIN_ESSAIS } from '../core/maitrise.js';
+import { tropLong } from '../core/journal.js';
+import { mediane, tempsParUnite, tempsCible, unites, SURCOUT_S, MIN_ESSAIS } from '../core/maitrise.js';
 import { formatProbleme } from '../core/mesures.js';
 import { lireReponse, egal } from '../core/nombres.js';
 import { aideDivision } from '../core/multiplication.js';
 import { Soroban } from '../core/soroban.js';
 import { SorobanVue } from './sorobanVue.js';
-import { motifsEnDifficulte, noterGestes, noterReponse, reglagesUtilisateur, modifierReglages, noterErreurColonne, noterErreurOperation, signalerLenteur, noterVolume, noterRythme, MESSAGE_RYTHME, noterErreurLecture, noterCause, CAUSES } from '../core/progression.js';
+import { motifsEnDifficulte, noterGestes, noterReponse, reglagesUtilisateur, modifierReglages, noterErreurColonne, noterErreurOperation, signalerLenteur, noterVolume, noterColonnes, noterRythme, MESSAGE_RYTHME, noterErreurLecture, noterCause, CAUSES } from '../core/progression.js';
 import { erreurLecture, NOMS_LECTURE } from '../core/lectureResultat.js';
 import { scoreRythme } from '../core/regularite.js';
 import { notifier } from './toast.js';
@@ -188,6 +189,10 @@ export function creerSerie(conteneur, o) {
   let erreursVues = 0; // 0.64 : la question « D'où venait l'erreur ? » n'apparaît qu'une fois sur trois
   let lectureSignalee = false; // 0.49 : erreur de lecture déjà notée pour cette colonne
   let zoneLectureCourante = null;
+  let absentColonne = false; // 0.66 : fenêtre quittée pendant ce calcul
+  const absent = () => { absentColonne = true; };
+  window.addEventListener('blur', absent);
+  document.addEventListener('visibilitychange', absent);
   let dureeCalcul = null;   // temps jusqu'à la première touche
   let aideUtilisee = false;
   let aide = null;          // { etapes, index } pour « Je suis bloqué »
@@ -270,6 +275,7 @@ export function creerSerie(conteneur, o) {
     compteur.textContent = opts.compteur ? opts.compteur(i) : (Number.isFinite(opts.nombre) ? `${i + 1} / ${opts.nombre}` : '');
     objectifCourant = objectif();
     dureeCalcul = null;
+    absentColonne = false;
     if (ex.type === 'tenir') remplir(chronoExo);
     aideUtilisee = false;
     aide = null;
@@ -515,7 +521,8 @@ export function creerSerie(conteneur, o) {
     // Produit de la table : la convention des deux tiges exige deux chiffres (« 06 »).
     const juste = ex.attendu ? saisie.value.replace(/\s/g, '') === ex.attendu : egal(reponse, ex.resultat, ex.decimales ?? 0);
     // Temps de calcul : jusqu'à la première touche (la frappe n'est pas comptée).
-    const dureeMs = dureeCalcul ?? performance.now() - debutExercice;
+    const msTotal = performance.now() - debutExercice; // jusqu'à Entrée, frappe comprise (journal)
+    const dureeMs = dureeCalcul ?? msTotal;
     phase = 'traitement';
     saisie.disabled = true;
     majChronoExo(dureeMs);
@@ -530,8 +537,12 @@ export function creerSerie(conteneur, o) {
     }
     marquerPastille(juste, juste ? 'juste' : `faux (${valeur(ex, ex.resultat)})`);
 
-    const t = tempsParUnite(ex, dureeMs);
-    if (!opts.defi && !opts.sansMemoireErreurs && ex.type === 'addsub' && !ex.flash && !ex.voix) {
+    await noterColonnes('serie', [{ ex, reponse, ms: msTotal, ms1: dureeCalcul, abs: absentColonne, aide: aideUtilisee, p: opts.defi ? 'test' : null }]);
+    // 0.66 : ordinateur quitté en plein calcul : la colonne compte, pas son temps.
+    const habituel = ex.type === 'addsub' && durees.length >= 3 ? mediane(durees) : null;
+    const absurde = habituel !== null && tropLong(dureeMs, habituel);
+    const t = absurde ? null : tempsParUnite(ex, dureeMs);
+    if (!absurde && !opts.defi && !opts.sansMemoireErreurs && ex.type === 'addsub' && !ex.flash && !ex.voix) {
       const med = durees.length >= 5 ? [...durees].sort((a, b) => a - b)[Math.floor(durees.length / 2)] : null;
       if (med && dureeMs >= 2.5 * med && dureeMs - med >= 5000) {
         if (ex.revu) await signalerLenteur(ex); // encore lent la 2e fois : le geste fragile reviendra plus souvent
@@ -540,7 +551,7 @@ export function creerSerie(conteneur, o) {
       durees.push(dureeMs);
     }
     // Régularité, par blocs de 10 colonnes justes : signalée seulement si elle se confirme.
-    if (juste && ex.type === 'addsub' && !ex.flash && !ex.voix && !aideUtilisee) {
+    if (juste && t !== null && ex.type === 'addsub' && !ex.flash && !ex.voix && !aideUtilisee) {
       blocRythme.push(t);
       if (blocRythme.length >= 10) {
         if (await noterRythme(scoreRythme(blocRythme.splice(0)))) notifier('Le rythme', MESSAGE_RYTHME, 15000);
@@ -770,6 +781,8 @@ export function creerSerie(conteneur, o) {
       clearTimeout(timer);
       clearInterval(minuterie);
       sansRaccourcis();
+      window.removeEventListener('blur', absent);
+      document.removeEventListener('visibilitychange', absent);
       racine.remove();
     },
   };

@@ -15,8 +15,9 @@
 import { ErreurGeneration } from '../core/generateur.js';
 import { creerTranchesMarathon, TRANCHE } from '../core/marathonTranches.js';
 import { localiserErreur } from '../core/diagnostic.js';
-import { tempsParUnite } from '../core/maitrise.js';
-import { noterGestes, noterReponse, poidsAdaptatifs, noterVolume, noterRythme, MESSAGE_RYTHME, progression } from '../core/progression.js';
+import { tropLong } from '../core/journal.js';
+import { mediane, tempsParUnite } from '../core/maitrise.js';
+import { noterColonnes, noterGestes, noterReponse, poidsAdaptatifs, noterVolume, noterRythme, MESSAGE_RYTHME, progression } from '../core/progression.js';
 import { scoreRythme } from '../core/regularite.js';
 import { notifier } from './toast.js';
 import { lireReponse } from '../core/nombres.js';
@@ -153,8 +154,11 @@ export function creerMarathon(conteneur, o) {
     dureeTotale += ms;
     const ex = { type: 'addsub', lignes: tranche.depart === 0 && lignesTenues === 0 ? tranche.lignes : [{ op: '+', n: tranche.depart }, ...tranche.lignes], resultat: tranche.resultat };
     const juste = rep === tranche.resultat;
-    const t = tempsParUnite({ type: 'addsub', lignes: tranche.lignes }, ms);
+    const msTotal = performance.now() - debutTranche;
+    // 0.66 : ordinateur quitté en pleine tranche : son temps ne renseigne aucun geste.
+    const t = resultats.length >= 3 && tropLong(ms, mediane(resultats.map((x) => x.dureeMs))) ? null : tempsParUnite({ type: 'addsub', lignes: tranche.lignes }, ms);
     resultats.push({ ex, reponse: rep, juste, dureeMs: ms, t });
+    await noterColonnes('marathon', [{ ex, reponse: rep, ms: msTotal, ms1: dureeTranche, d: ex.lignes.length > tranche.lignes.length }]);
     noterVolume(tranche.lignes.reduce((s, l) => s + String(l.n).length, 0));
     await noterReponse(juste);
     if (juste) {

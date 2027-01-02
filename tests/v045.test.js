@@ -85,7 +85,7 @@ test('0.45 : séance en cours : un point fait en plus ne chasse pas le bloc de v
   const d = p.progression();
   const fin = SOUS_PALIERS.find((s) => s.id === 'p3-3').ordre;
   for (const s of SOUS_PALIERS) if (!s.mental && s.ordre <= fin) d.paliers[s.id] = { valide: '2026-11-01', hist: [] };
-  d.reglages.objectifMinutes = 30;
+  Object.assign(d.reglages, { objectifMinutes: 30, enquete: false }); // 0.66 : la séance classique (sans planche du jour)
   const t = Date.now();
   const p0 = plan(d, t, null);
   const volume0 = p0.essentiel.filter((it) => it.blocSeance === 'volume').map((it) => it.titre);

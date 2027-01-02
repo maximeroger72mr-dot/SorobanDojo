@@ -12,8 +12,9 @@ import { libellesModes, gesteTravaillable } from '../core/colonneGeste.js';
 import { genererPlanche, genererPlancheGeste, genererPlancheSpeciale, GENRES_PLANCHE, paliersPyramide } from '../core/planche.js';
 import { graineAleatoire, codeDepuisGraine } from '../core/hasard.js';
 import { TOUS_LES_MOTIFS, famille, nomMotif, analyserMotif, PINCEES } from '../core/motifs.js';
-import { enregistrerSession, proposerRecord, poidsAdaptatifs, motifsEnDifficulte, noterGestes, progression, memoriserPlanche, plancheMemorisee } from '../core/progression.js';
+import { enregistrerSession, proposerRecord, poidsAdaptatifs, motifsEnDifficulte, noterGestes, progression, memoriserPlanche, plancheMemorisee, aujourdhui } from '../core/progression.js';
 import { gestesPermis } from '../core/permis.js';
+import { PROPOSITION_JOUR, genererPlancheJour, enquetePossible } from '../core/enquete.js';
 import { motifsAppris as motifsApprisDe, gestesLents, ancrageDuJour, estValide } from '../core/parcours.js';
 import { sousPalier } from '../core/curriculum.js';
 import { formatsPlanche, secondesParChiffre } from '../core/propositions.js';
@@ -218,7 +219,7 @@ function projectionExamen(r, b) {
   const g = sys.grades.find((x) => (x.mitori.chiffres ?? x.mitori.max) === r.chiffres && x.mitori.lignes === r.lignes);
   if (!g) return null;
   const n = g.mitori.nb;
-  const moi = (n * b.dureeMs) / b.total / 60000;
+  const moi = (n * b.dureeNette) / b.total / 60000;
   const a = allureGrade(g);
   const besoin = (n * (r.lignes * r.chiffres * a.parChiffre + SURCOUT_PROBLEME_S)) / 60;
   const nf = (x) => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
@@ -375,6 +376,8 @@ export default {
           const permis = c.autorises ? new Set([...c.autorises, ...motifsAppris()]) : null;
           c = { ...c, autorises: permis, cibles: plus.length ? plus : famille('direct').filter((x) => x.startsWith('+')), libelle: `Additions seules · ${c.libelle}`, ops: ['+'] };
         }
+        // 0.66 : la planche du jour (core/enquete.js) : l'élève n'y voit qu'une planche sur tous ses gestes.
+        if (!planche && r.proposition === PROPOSITION_JOUR && enquetePossible(progression())) planche = avecDelai(reste(), () => genererPlancheJour(progression(), aujourdhui(), graine));
         // Un geste : colonnes construites par rôles (le geste 2 fois, un piège, des directs…).
         if (!planche && r.genre !== 'additions' && gesteTravaillable(r.cible)) {
           planche = avecDelai(Math.min(reste(), PREMIERE_PART * DELAI_PLANCHE_MS), () => genererPlancheGeste({ cible: r.cible, mode, chiffres: r.chiffres, lignes: r.lignes, colonnes: r.colonnes, appris: motifsAppris() }, graine));
@@ -456,7 +459,7 @@ export default {
         if (ecarts.length) zone.append(h('p', { class: 'retour' }, `Planche ajustée : ${ecarts.join(' ; ')}. Avec ces gestes, la planche demandée n'était pas réalisable telle quelle.`));
       }
       if (r.duree > 0 && !r.proposition) zone.append(resumeDuree(r, c.cibles));
-      const suffixe = planche.parRoles ? `-${mode}` : '';
+      const suffixe = planche.parRoles ? `-${mode}` : r.proposition === PROPOSITION_JOUR ? '-jour' : '';
       const genre = `${r.genre && r.genre !== 'gestes' ? r.genre : r.cible}${r.pyramide && r.pyramide !== 'non' ? `-pyr-${r.pyramide}` : ''}`;
       const cleRecord = `planche-${r.chiffres}-${r.lignes}-${r.colonnes}-${genre}${suffixe}`;
       const jusqua = r.pyramide && r.pyramide !== 'non' ? 'jusqu\'à ' : '';
@@ -464,6 +467,7 @@ export default {
       feuille = creerFeuille(zone, {
         mesure: (!r.genre || ['gestes', 'examen', 'dan'].includes(r.genre)) && (!r.pyramide || r.pyramide === 'non') ? { source: 'entrainement' } : null,
         doigte: !!r.doigte,
+        journal: { src: 'planche', rejeu: !!rejeu, p: r.proposition },
         reprises: 3, // colonnes fausses dont l'erreur est identifiée : reprise proposée, 3 au plus
         historique: { cle: `planche-${r.chiffres}-${r.lignes}-${genre}${suffixe}`, libelle: titre },
         titre: `${titre} · planche ${planche.code}`,
@@ -481,7 +485,7 @@ export default {
         })(),
         surFin: (b) => {
           (async () => {
-            const dureeMoyenne = b.dureeMs / b.total;
+            const dureeMoyenne = b.dureeNette / b.total;
             for (const x of b.resultats) {
               // Réussite : tous les gestes de la colonne sont crédités. Erreur : seul un geste
               // prouvé par le résultat est mis en cause (jamais d'accusation au hasard).
@@ -491,7 +495,7 @@ export default {
               const t = c.cibles.length === 1 ? tempsParUnite(x.ex, dureeMoyenne, SURCOUT_FEUILLE_S) : null;
               if (x.ex.motifs) await noterGestes(x.juste ? x.ex.motifs : [], loc?.motifs ?? [], t, { format: formatProbleme(x.ex), colonne: x.ex.motifs, unites: unites(x.ex) });
             }
-            await enregistrerSession({ module: 'planches', mode: planche.speciale ? `genre:${r.genre}` : r.cible, reglages: r, total: b.total, justes: b.justes, dureeMs: b.dureeMs });
+            await enregistrerSession({ module: 'planches', mode: planche.speciale ? `genre:${r.genre}` : r.cible, reglages: r, total: b.total, justes: b.justes, dureeMs: b.dureeNette });
           })();
           // Record : seulement sur une planche découverte (rejouée, on connaît déjà les colonnes).
           const record = b.justes === b.total && !rejeu ? proposerRecord(cleRecord, b.dureeMs) : Promise.resolve(false);

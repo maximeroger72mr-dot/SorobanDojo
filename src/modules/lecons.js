@@ -930,7 +930,7 @@ export default {
                   const total = b.resultats.reduce((x, r) => x + unites(r.ex), 0) || 1;
                   for (const r of b.resultats) {
                     const endu = r.ex.phase === 'endurance';
-                    const duree = (b.dureeMs * unites(r.ex)) / total;
+                    const duree = (b.dureeNette * unites(r.ex)) / total;
                     const t = tempsParUnite(r.ex, duree, SURCOUT_FEUILLE_S);
                     // Hors format du mini-test : la colonne compte pour la justesse et le volume, pas pour la médaille.
                     await compter(r.juste, duree, endu || r.ex.horsFormat ? undefined : t, r.ex);

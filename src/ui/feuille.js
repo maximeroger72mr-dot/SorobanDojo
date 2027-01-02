@@ -8,7 +8,8 @@
  */
 
 import { diagnostiquer, erreurIdentifiee, typeErreurOperation } from '../core/diagnostic.js';
-import { noterErreurColonne, noterErreurOperation, noterFeuille, noterVolume, noterMesures, aujourdhui } from '../core/progression.js';
+import { noterErreurColonne, noterErreurOperation, noterFeuille, noterVolume, noterMesures, noterColonnes, aujourdhui } from '../core/progression.js';
+import { absences } from '../core/journal.js';
 import { mesuresFeuille } from '../core/mesures.js';
 import { NIVEAUX, unites, familleTemps, formaterTemps, formaterCadence, SURCOUT_FEUILLE_S } from '../core/maitrise.js';
 import { lireReponse, egal, milliersCorrects } from '../core/nombres.js';
@@ -67,6 +68,7 @@ export function styleColonnes(car) {
  *   l'une après l'autre, sans revenir en arrière (épreuves d'anzan)
  * @param {{ source: 'entrainement'|'examen', grade?: object }} [o.mesure]  la feuille est une mesure
  *   de vitesse (0.39, voir core/mesures.js) ; grade : pour une feuille qui mêle colonnes, × et ÷
+ * @param {{ src: string, rejeu?: boolean, p?: string }} [o.journal]  d'où vient la feuille, pour le journal des colonnes (0.66)
  * @param {number} [o.reprises]  nombre de colonnes fausses, au plus, dont on propose la reprise
  *   immédiate ; seulement quand l'erreur est identifiée sans ambiguïté (jamais en examen)
  */
@@ -83,6 +85,8 @@ export function creerFeuille(conteneur, o) {
   let verification = null; // { debut, reponses: [] }
   const btnVerifier = o.verification !== false && !parEpreuve ? h('button', { class: 'btn', title: 'Mi-naoshi : repasser sur ses colonnes, chronométré, avant de corriger.', onclick: () => {
     if (verification || fini) return;
+    viser(-1);
+    tempsFige = true;
     verification = { debut: performance.now(), reponses: cases.map((c) => c.input.value) };
     btnVerifier.disabled = true;
     btnVerifier.textContent = 'Vérification en cours (見直し)…';
@@ -181,6 +185,27 @@ export function creerFeuille(conteneur, o) {
   }));
   // 0.56 : denpyō : la ligne du problème en cours est repérée sur le bordereau.
   cases.forEach((c) => { if (c.ex.denpyo) c.input.addEventListener('focus', () => o.sections[c.section].liasseEl?.viser?.(c.ex.denpyo.ligne)); });
+  // 0.66 : le temps de CHAQUE colonne : celui passé sur sa case, d'une Entrée à la suivante (revenir sur une
+  // colonne s'y ajoute). Fenêtre quittée pendant une colonne : noté, son temps ne comptera pas.
+  const temps = cases.map(() => ({ ms: 0, touche: null, v: 0, abs: false }));
+  let enCours = -1;
+  let depuis = performance.now();
+  let tempsFige = false; // vérification en cours, ou feuille corrigée
+  const viser = (i) => {
+    if (tempsFige || i === enCours) return;
+    const t = performance.now();
+    if (enCours >= 0) temps[enCours].ms += t - depuis;
+    depuis = t;
+    enCours = i;
+    if (i >= 0) temps[i].v += 1;
+  };
+  cases.forEach((c, i) => [c.input, c.inputReste].filter(Boolean).forEach((x) => {
+    x.addEventListener('focus', () => viser(i));
+    x.addEventListener('input', () => { if (enCours === i && !tempsFige) temps[i].touche ??= temps[i].ms + performance.now() - depuis; });
+  }));
+  const absent = () => { if (enCours >= 0 && !tempsFige) temps[enCours].abs = true; };
+  window.addEventListener('blur', absent);
+  document.addEventListener('visibilitychange', absent);
   cases[0]?.input.focus({ preventScroll: true });
   // La feuille se cale d'elle-même en haut de l'écran : on ne voit que la barre (titre, temps) et
   // les problèmes, quels que soient la taille de la fenêtre et ce qui précède (réglages, consignes).
@@ -291,6 +316,7 @@ export function creerFeuille(conteneur, o) {
   let demande = null;
   function demanderFin(depuis, action = corriger, section = null) {
     if (fini || demande) return;
+    viser(-1); // la dernière colonne est finie : la question ne compte pas dans son temps
     const vides = cases.filter((c) => (section === null || c.section === section) && c.input.value.trim() === '').length;
     const fermer = () => { demande?.remove(); demande = null; };
     const oui = h('button', { class: 'btn principal', onclick: () => { fermer(); action(); } }, section === null ? 'Oui, corriger ' : 'Oui, épreuve suivante ', h('kbd', {}, 'Entrée'));
@@ -311,6 +337,8 @@ export function creerFeuille(conteneur, o) {
   function corriger() {
     if (fini) return;
     demande?.remove();
+    viser(-1);
+    tempsFige = true;
     fini = true;
     delete racine.dataset.enCours;
     clearInterval(minuterie);
@@ -351,6 +379,14 @@ export function creerFeuille(conteneur, o) {
       const justes = r.filter((x) => x.juste).length;
       return { titre: sec.titre, justes, total: r.length, points: justes * (sec.points ?? 1), pointsMax: r.length * (sec.points ?? 1) };
     });
+    // 0.66 : un temps absurde (ordinateur quitté) compte pour le temps habituel de la feuille. Sans limite de
+    // temps seulement : à l'examen, le chrono est le chrono.
+    const trous = limiteMs || new Set(cases.map((c) => familleTemps(c.ex))).size > 1 ? { enTrop: 0, ecartes: [] }
+      : absences(cases.map((c, i) => ({ ms: temps[i].ms, u: unites(c.ex) })));
+    noterColonnes(o.journal?.src ?? (limiteMs ? 'examen' : 'feuille'), cases.map((c, i) => ({
+      ex: c.ex, reponse: verification ? lireReponse(verification.reponses[i], 0) : resultats[i].reponse, ms: temps[i].ms, ms1: temps[i].touche, i,
+      v: temps[i].v > 1 ? temps[i].v : null, abs: temps[i].abs, rejeu: o.journal?.rejeu, p: o.journal?.p, e: c.ex.suivi,
+    })).filter((x) => x.reponse !== null || x.ms > 1000));
     const b = {
       justes: resultats.filter((r) => r.juste).length,
       total: resultats.length,
@@ -358,12 +394,14 @@ export function creerFeuille(conteneur, o) {
       pointsMax: parSection.reduce((s, x) => s + x.pointsMax, 0),
       parSection,
       dureeMs,
+      dureeNette: Math.max(1, dureeMs - trous.enTrop),
+      ecartes: trous.ecartes.length,
       resultats,
     };
     if (o.mesure) {
       let allure = null;
       try { allure = o.mesure.grade ? allureGrade(o.mesure.grade) : null; } catch { allure = null; }
-      noterMesures(mesuresFeuille(b, { source: o.mesure.source, date: aujourdhui(), grade: o.mesure.grade ?? null, allure }));
+      noterMesures(mesuresFeuille({ ...b, dureeMs: b.dureeNette }, { source: o.mesure.source, date: aujourdhui(), grade: o.mesure.grade ?? null, allure }));
     }
     if (verification) {
       // Fautes de la 1re passe, corrigées pendant la vérification.
@@ -412,7 +450,7 @@ export function creerFeuille(conteneur, o) {
     const familles = new Set(repondus.map((c) => familleTemps(c.ex)));
     const famille = familles.size === 1 ? [...familles][0] : 'addsub';
     const total = repondus.reduce((s, c) => s + unites(c.ex), 0);
-    const t = Math.max(0.1, (b.dureeMs / 1000 - repondus.length * SURCOUT_FEUILLE_S) / Math.max(1, total));
+    const t = Math.max(0.1, (b.dureeNette / 1000 - repondus.length * SURCOUT_FEUILLE_S) / Math.max(1, total));
     const justesRepondus = b.resultats.filter((r) => r.reponse !== null && r.juste).length;
     const taux = justesRepondus / repondus.length;
     const niveau = [...NIVEAUX].reverse().find((n) => n.temps && t <= n.temps[famille] && taux >= n.reussite) ?? NIVEAUX[1];
@@ -420,6 +458,7 @@ export function creerFeuille(conteneur, o) {
     const ligne = h('div', { class: `vitesse-feuille vf-${niveau.id}` },
       h('strong', {}, formaterCadence(t, famille)), h('span', { class: 'discret' }, ` (${formaterTemps(t)} par ${famille === 'muldiv' ? 'produit' : 'chiffre'})`),
       ` · ${niveau.id === 'progres' ? 'en progrès' : niveau.nom}${metal ? ` (${metal})` : ''}`);
+    if (b.ecartes) ligne.append(h('span', { class: 'discret' }, ` · ${b.ecartes > 1 ? `${b.ecartes} temps beaucoup trop longs, non comptés` : '1 temps beaucoup trop long, non compté'}`));
     if (!complet) ligne.append(h('span', { class: 'discret' }, ` · sur ${repondus.length > 1 ? `les ${repondus.length} réponses saisies` : 'la seule réponse saisie'} (feuille incomplète : non comptée dans vos moyennes)`));
     // Une feuille incomplète n'entre pas dans l'historique des vitesses.
     if (o.historique && complet) {
@@ -451,6 +490,8 @@ export function creerFeuille(conteneur, o) {
       fini = true;
       clearInterval(minuterie);
       sansRaccourcis();
+      window.removeEventListener('blur', absent);
+      document.removeEventListener('visibilitychange', absent);
       window.removeEventListener('beforeprint', preparerImpression);
       window.removeEventListener('afterprint', finImpression);
       finImpression();

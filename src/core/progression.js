@@ -25,6 +25,7 @@
 
 import { palierMigre, PALIERS_DICTEE, PALIERS_DICTEE_SOROBAN, PALIERS_DICTEE_051, PALIERS_DICTEE_SOROBAN_051, PALIERS_DICTEE_SOROBAN_052 } from './dicteeAnzan.js';
 import { nouvelleCarte, reviser, estDue, ajouterJours, INTERVALLES, controleDu, apresControle } from './revision.js';
+import { JOURNAL_MAX, journalisable, texteLignes } from './journal.js';
 import { ajouterColonne, resumerColonne } from './coutGestes.js';
 import { evaluer, ajouterEssai, ajouterSemaine, poidsEquilibre, NIVEAUX, appliquerEchelle, detteEffective } from './maitrise.js';
 import { ajouterMesures } from './mesures.js';
@@ -168,7 +169,7 @@ export function rattraperLecons(d) {
 const FORMES = {
   sessions: 'liste', records: 'dico', motifs: 'dico', paliers: 'dico', reglages: 'dico', avis: 'liste', stats: 'dico', succes: 'dico',
   tables: 'dico', memoTables: 'dico', drills: 'dico', erreursColonnes: 'liste', volume: 'dico', vitesseFamilles: 'dico', feuilles: 'liste',
-  rythmes: 'liste', planches: 'liste', lecture: 'liste', testTables: 'dico', verifications: 'liste', colonnesTemps: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste', causes: 'liste',
+  rythmes: 'liste', planches: 'liste', lecture: 'liste', testTables: 'dico', verifications: 'liste', colonnesTemps: 'liste', colonnesJournal: 'liste', lievre: 'dico', gestesAnzan: 'dico', mesures: 'liste', erreursOperations: 'dico', correctifs: 'liste', causes: 'liste',
 };
 /** Dictionnaires de fiches : une fiche à null y est toujours une donnée abîmée. */
 const FICHES = ['tables', 'memoTables', 'drills', 'gestesAnzan', 'vitesseFamilles'];
@@ -614,6 +615,25 @@ export function gestesAnzanFaibles(d, n = 3) {
   if (!mesures.length) return [];
   const moyenne = mesures.reduce((s, x) => s + x.taux * x.essais, 0) / mesures.reduce((s, x) => s + x.essais, 0);
   return mesures.filter((x) => x.taux >= Math.max(0.15, 1.5 * moyenne) && !x.cle.endsWith(':direct')).sort((a, b) => b.taux - a.taux).slice(0, n).map((x) => ({ ...x, moyenne }));
+}
+
+/**
+ * 0.66 : le journal des colonnes (core/journal.js) : chaque colonne faite, son temps et la réponse tapée.
+ * @param {string} src  'planche', 'feuille', 'examen', 'serie', 'marathon' ou 'lievre'
+ * @param {Array<{ ex: object, reponse: number|null, ms: number }>} colonnes  (et les options d'une entrée)
+ */
+export async function noterColonnes(src, colonnes) {
+  const l = (donnees.colonnesJournal ??= []);
+  let n = 0;
+  for (const { ex, reponse, ms, ...o } of colonnes) {
+    if (!journalisable(ex)) continue;
+    const options = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== false).map(([k, v]) => [k, v === true ? 1 : typeof v === 'number' && k !== 'c' ? Math.round(v) : v]));
+    l.push({ horodatage: Date.now(), date: aujourdhui(), src, l: texteLignes(ex.lignes), r: reponse ?? null, ms: Math.round(ms ?? 0), ...options });
+    n += 1;
+  }
+  if (!n) return;
+  if (l.length > JOURNAL_MAX) l.splice(0, l.length - JOURNAL_MAX);
+  await sauver();
 }
 
 /**

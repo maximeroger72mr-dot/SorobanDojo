@@ -19,6 +19,7 @@ import { gesteExercice } from './blocs.js';
 import { gesteTravaillable } from './colonneGeste.js';
 import { motifsAppris } from './parcours.js';
 import { NIVEAUX, SURCOUT_FEUILLE_S, mediane } from './maitrise.js';
+import { COLONNES_JOUR, PROPOSITION_JOUR } from './enquete.js';
 import { nomMotif } from './motifs.js';
 import { gestesFragiles } from './justesse.js';
 import { sousPalier } from './curriculum.js';
@@ -120,12 +121,12 @@ export function gestesCibles(d, date, nombre = 2) {
 const rythmeFait = (s, mode, cibles) => s.module === 'rythme' && s.mode === mode && s.reglages?.cibles?.length === cibles.length && cibles.every((c) => s.reglages.cibles.includes(c));
 
 /** Bloc 1 : les deux gestes, sur une seule tige, sans chercher la vitesse. */
-export function pointReveil(deuxGestes, depuis) {
+export function pointReveil(deuxGestes, depuis, pourquoi = 'Les deux gestes du jour, lentement et justes, avant de les travailler.') {
   // Un seul geste à travailler : on l'oppose au même chiffre en geste direct (il faut regarder la tige).
   const cibles = deuxGestes.length > 1 ? deuxGestes : [deuxGestes[0], `${deuxGestes[0].split(':')[0]}:direct`];
   const noms = cibles.map(nomMotif).join(' et ');
   return { id: 'reveil', titre: 'Réveil des doigts', blocSeance: 'reveil', minutes: 2, detail: `${noms} : 20 lignes à 1 chiffre, sans se presser`,
-    pourquoi: 'Les deux gestes du jour, lentement et justes, avant de les travailler.',
+    pourquoi,
     fait: depuis.some((s) => rythmeFait(s, 'marathon', cibles)),
     aller: ['rythme', { jeu: 'marathon', cibles, lignes: 20, chiffres: 1, tranche: 5, variante: 'normal', auto: true }] };
 }
@@ -161,6 +162,15 @@ export function pointsGestes(d, date, cibles, minutes, depuis) {
       fait: depuis.some((x) => x.module === 'planches' && x.reglages?.proposition === proposition),
       aller: ['planches', { cible: cle, mode: e.mode, ...p, proposition, objectif, auto: true }] };
   });
+}
+
+/** 0.66 : à la place des deux gestes, la planche du jour (core/enquete.js). Présentée comme une planche ordinaire. */
+export function pointJour(d, depuis) {
+  const p = { chiffres: 2, lignes: LIGNES_GESTE, colonnes: COLONNES_JOUR };
+  return { id: 'planche-jour', blocSeance: 'gestes', titre: 'Planche du jour', minutes: minutesPlanche(d, p), detail: `${p.colonnes} colonnes de ${p.lignes} lignes à ${p.chiffres} chiffres, sur tous vos gestes`,
+    pourquoi: 'Posez chaque colonne, tapez le résultat, Entrée, et passez tout de suite à la suivante.',
+    fait: depuis.some((s) => s.module === 'planches' && s.reglages?.proposition === PROPOSITION_JOUR),
+    aller: ['planches', { cible: 'appris', ...p, proposition: PROPOSITION_JOUR, objectif: 'un rythme régulier, sans faute.', auto: true }] };
 }
 
 // ------------------------------------------------------------------ le nombre de chiffres

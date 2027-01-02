@@ -1,9 +1,9 @@
 # SPECS — Soroban : cahier des charges et historique raisonné
 
-**À lire d'abord (état au 0.65.1).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
+**À lire d'abord (état au 0.66.0).** Ce document est né de l'audit 0.21.3 (sections 1 à 7 et annexes :
 commit `13b1585`, 105 tests à l'époque). Ces sections sont gardées comme HISTORIQUE : plusieurs de leurs
 constats sont résolus ou dépassés. L'état actuel est dans les entrées de version (fin du document) et dans
-le tableau ci-dessous. Au 0.65.1 : 444 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
+le tableau ci-dessous. Au 0.66.0 : 450 tests (+ 23 de masse), ESLint en CI (identifiants non définis, code mort), une simulation
 d'élèves fidèle à l'écran (9 parcours) et deux robots des écrans. Un second audit indépendant (0.47.0) a
 été traité en 0.48 : voir la section de version.
 
@@ -2141,6 +2141,22 @@ chiffre : la précision qui réussit le 4e kyū, exigée d'un élève qui prépa
 - Les messages ne parlent plus de porte : « On consolide X avant Y : 70 % de justes, il en faut 75. Y
   s'ouvre dès 75 %, ou après 12 colonnes de plus sur cette leçon. » « Ses gestes vont bien » n'est plus
   affirmé sans vérification.
+
+## Version 0.66.0 : la planche du jour, et le journal des colonnes
+
+- **Constat** : le temps d'un geste était celui de toute sa colonne ; le classement des gestes lents
+  changeait d'une semaine à l'autre. Simulée, cette mesure trouvait un geste lent connu d'avance une fois sur cinq.
+- **Planche du jour** (`core/enquete.js`, bloc « gestes » de la séance) : 16 colonnes de 5 lignes à 2 chiffres, dont 12 où un
+  seul ami revient, 2 fois au moins, au milieu de gestes directs (4 gestes suivis par jour, 2 pour la vitesse, 2 pour la
+  justesse), et 4 ordinaires. Les gestes suivis sont tirés d'une pondération et de son incertitude. L'écran n'en dit rien :
+  c'est une planche ordinaire. Aucun verdict affiché : les données sont relues avant de décider de la suite. Elle remplace
+  les deux gestes travaillés (0.63) dès 8 amis appris et 2 chiffres ; `reglages.enquete: false` revient à l'ancien choix.
+- **Temps par colonne** sur toutes les feuilles : d'une Entrée à la suivante.
+- **Temps absurdes** (`core/journal.js`) : plus de 3 fois le temps habituel et 15 s de plus. Feuilles sans limite de temps : la
+  colonne compte pour le temps habituel de la feuille ; séries et marathon : aucun geste n'est chronométré. Jamais à l'examen.
+- **Journal** (`colonnesJournal`, 4 000 dernières colonnes) : lignes, réponse tapée, temps jusqu'à la première touche et jusqu'à
+  Entrée, rang, retours, fenêtre quittée, aide ; planches, feuilles, examens, séries, marathon et lièvre. Rien n'y est
+  interprété, les temps absurdes y restent et sont écartés à la lecture.
 
 ## Version 0.65.1 : quatre retours de l'élève
 

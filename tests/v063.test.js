@@ -95,7 +95,8 @@ test('répartition : une grosse révision prend la place des colonnes, pas du te
 
 test('plan : cinq blocs dans l\'ordre, stables pendant la séance ; classique sur demande', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(`${DATE}T10:00:00`).getTime() });
-  localStorage.setItem('soroban-progression', JSON.stringify({ ...eleve(TEMPS), version: 2 }));
+  // 0.66 : sans la planche du jour (peu de gestes appris, ou séance commencée avant la mise à jour).
+  localStorage.setItem('soroban-progression', JSON.stringify({ ...eleve(TEMPS), reglages: { objectifMinutes: 30, enquete: false }, version: 2 }));
   const pr = await import('../src/core/progression.js');
   await pr.chargerProgression();
   const { plan, planSur, ORDRE_CINQ_BLOCS } = await import('../src/modules/seance.js');

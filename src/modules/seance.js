@@ -37,7 +37,8 @@ import { JOURS_VERIFICATION } from '../core/minaoshi.js';
 import { lectureRecente } from '../core/lectureResultat.js';
 import { decisionDuJour, motDuProf, gestesLecon, derniereLecon, leconsSousArgent } from '../core/prof.js';
 import { exercicesBloc, jourVitesse, gesteDuJour, gesteExercice } from '../core/blocs.js';
-import { OBJECTIF_CINQ_BLOCS, budgets, gestesCibles, pointReveil, pointsGestes, pointFormat, repartir } from '../core/cinqBlocs.js';
+import { enquetePossible, gestesReveil } from '../core/enquete.js';
+import { OBJECTIF_CINQ_BLOCS, budgets, gestesCibles, pointReveil, pointsGestes, pointJour, pointFormat, repartir } from '../core/cinqBlocs.js';
 import { hakariActif, partieDuJour, calculsHakari, NOMS_PARTIES } from '../core/hakari.js';
 import { gradeOperation } from '../core/formatKyu.js';
 import { chargeGrade } from '../core/allure.js';
@@ -275,8 +276,10 @@ export function plan(d, debut, seance0 = null) {
   const minutesAnzan = Math.max(BLOC_MIN, Math.min(8, Math.round(objectif * 0.15)));
   // 0.63 : la séance en 5 blocs (core/cinqBlocs.js), dès qu'il y a des gestes appris encore lents. Séance en
   // cours : le format et les deux gestes du début sont gardés.
+  // 0.66 : la planche du jour remplace les deux gestes ; une séance commencée avant garde les siens.
+  const jour = enquetePossible(d) && !seance?.prevus?.some((x) => /^geste[:-]/.test(x));
   const cibles5 = seance?.prevus ? seance.gestesCibles ?? []
-    : reglagesUtilisateur().formatSeance !== 'classique' && objectif >= OBJECTIF_CINQ_BLOCS && !remplacee ? gestesCibles(d, date) : [];
+    : reglagesUtilisateur().formatSeance !== 'classique' && objectif >= OBJECTIF_CINQ_BLOCS && !remplacee ? (jour ? gestesReveil(d, date) : gestesCibles(d, date)) : [];
   const cinqBlocs = cibles5.length > 0;
   const exclus = [];
   let isolesBloc3 = 0;
@@ -652,7 +655,7 @@ export function plan(d, debut, seance0 = null) {
   if (itemAnzan) essentiel.push(itemAnzan);
   // 0.63 : les points propres aux 5 blocs.
   const estLecon = (it) => !!(it.examen || it.decision || (decision.type === 'automatiser' && exclus.includes(it.id)));
-  const points5 = cinqBlocs ? { reveil: pointReveil(cibles5, depuis), gestes: pointsGestes(d, date, cibles5, budgets(objectif).gestes, depuis), format: pointFormat(d, date, budgets(objectif).format, depuis) } : null;
+  const points5 = cinqBlocs ? { reveil: jour ? pointReveil(cibles5, depuis, 'Deux gestes, lentement et justes, pour mettre les doigts en route.') : pointReveil(cibles5, depuis), gestes: jour ? [pointJour(d, depuis)] : pointsGestes(d, date, cibles5, budgets(objectif).gestes, depuis), format: pointFormat(d, date, budgets(objectif).format, depuis) } : null;
 
   // ---- Calibrage : l'essentiel tient dans l'objectif (durées estimées sur la vitesse réelle de
   //      l'apprenant). Ce qui dépasse passe dans « Pour compléter ».
@@ -1279,7 +1282,7 @@ export default {
       const blocs = ordreBlocs(p.gestesCibles).map((id) => ({ id, nom: NOMS_BLOCS[id], points: p.essentiel.filter((it) => it.blocSeance === id) })).filter((b) => b.points.length)
         .map((b) => ({ ...b, minutes: b.points.reduce((t, it) => t + it.minutes, 0), fait: b.points.every((it) => it.fait) }));
       const enCours = blocs.find((b) => !b.fait);
-      const nomBloc = (b) => (b.id === 'lecon' ? (b.points.some((it) => it.examen) ? 'Examen blanc' : p.decision.type === 'automatiser' ? 'Automatiser' : 'Leçon') : b.nom);
+      const nomBloc = (b) => (b.id === 'lecon' ? (b.points.some((it) => it.examen) ? 'Examen blanc' : p.decision.type === 'automatiser' ? 'Automatiser' : 'Leçon') : b.points.some((it) => it.id === 'planche-jour') ? 'Planche du jour' : b.nom);
       const barre = h('div', { class: 'barre-blocs', role: 'img', 'aria-label': `Répartition de la séance : ${blocs.map((b) => `${nomBloc(b)} ${b.minutes} min`).join(', ')}` },
         blocs.map((b) => h('span', { class: `segment bloc-${b.id}${b.fait ? ' fait' : ''}${b === enCours ? ' en-cours' : ''}`, style: `flex:${Math.max(1.5, b.minutes)} 1 0`, title: `${nomBloc(b)} : ${b.minutes} min` },
           h('span', { class: 'segment-nom' }, `${b.fait ? '✓ ' : ''}${nomBloc(b)}`), h('span', { class: 'segment-min' }, `${b.minutes} min`))));
@@ -1295,7 +1298,7 @@ export default {
         h('p', { class: 'discret' }, `La séance se termine d'elle-même quand les ${p.essentiel.length} points de l'essentiel sont faits (${Math.floor(minutes)} min aujourd'hui, objectif ${objectif} min) : la liste est fixée au début de la séance, aucun exercice ne s'y ajoute en route. « Pour compléter » est facultatif.`)),
         // 0.63 : revenir à la séance classique, ou l'inverse ; le choix vaut dès la prochaine séance.
         objectif >= OBJECTIF_CINQ_BLOCS && (p.gestesCibles || reglagesUtilisateur().formatSeance === 'classique')
-          ? h('p', { class: 'discret choix-seance' }, p.gestesCibles ? 'Séance en 5 blocs : vos deux gestes les plus lents, gardés jusqu\'à ce qu\'ils soient acquis. ' : 'Séance classique. ',
+          ? h('p', { class: 'discret choix-seance' }, p.gestesCibles && enquetePossible(d) ? 'Séance en 5 blocs, avec une planche du jour sur tous vos gestes. ' : p.gestesCibles ? 'Séance en 5 blocs : vos deux gestes les plus lents, gardés jusqu\'à ce qu\'ils soient acquis. ' : 'Séance classique. ',
             h('button', { class: 'lien', onclick: async () => { await modifierReglages({ formatSeance: reglagesUtilisateur().formatSeance === 'classique' ? 'cinq' : 'classique' }); afficher(bilan); } },
               reglagesUtilisateur().formatSeance === 'classique' ? 'Passer à la séance en 5 blocs' : 'Revenir à la séance classique'),
             seance ? ' (à partir de la prochaine séance)' : null) : null,

@@ -97,6 +97,7 @@ test('0.65 : dans la séance : « Vitesse des tables » à la place de « Tables
   const fin = SOUS_PALIERS.find((s) => s.id === 'p6-a').ordre;
   for (const s of SOUS_PALIERS.filter((x) => !x.mental && x.ordre <= fin)) d.paliers[s.id] = { valide: '2026-11-01', hist: [] };
   Object.assign(d, { tables: eleve().tables, memoTables: { '7x8': { debut: '2026-11-01', vu: '2026-11-01', jours: [] } }, testTables: { etape: 'mois', reussites: 2, prochain: '2099-01-01', historique: [] } });
+  d.reglages.enquete = false; // séance classique : un jour d'examen blanc, la séance en 5 blocs n'a que lui
   const titres = () => { const r = plan(d, Date.now()); return [...r.essentiel, ...(r.bonus)].map((x) => x.titre); };
   const t = titres();
   assert.ok(t.includes('Vitesse des tables') && t.includes('Tables · retenir') && !t.includes('Tables (réflexe)'), t.join(' | '));

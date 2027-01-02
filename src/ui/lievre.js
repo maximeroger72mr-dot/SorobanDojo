@@ -33,7 +33,7 @@ import { genererColonneVariee, creerMemoire, ErreurGeneration } from '../core/ge
 import { genererColonneGeste, creerMemoirePlanche } from '../core/colonneGeste.js';
 import { motifsAppris } from '../core/parcours.js';
 import { creerEscalier } from '../core/lievreEscalier.js';
-import { noterReponse, noterGestes, poidsAdaptatifs, noterVolume, progression } from '../core/progression.js';
+import { noterReponse, noterGestes, poidsAdaptatifs, noterVolume, noterColonnes, progression } from '../core/progression.js';
 import { localiserErreur, analyserPerte } from '../core/diagnostic.js';
 import { nomMotif } from '../core/motifs.js';
 import { lireReponse } from '../core/nombres.js';
@@ -229,6 +229,7 @@ export function creerLievre(conteneur, o) {
     const juste = !abandon && rep === col.resultat;
     if (abandon) perdus.push({ ligne: ligneEnCours + 1, sur: col.lignes.length, type: rep === null ? 'passe' : perte.type, cadence });
     noterVolume(col.lignes.slice(0, abandon ? ligneEnCours + 1 : undefined).reduce((s, l) => s + String(l.n).length, 0));
+    await noterColonnes('lievre', [{ ex: { ...col, type: 'addsub' }, reponse: rep, ms: 0, c: cadence, perdu: abandon ? ligneEnCours + 1 : null }]);
     await noterReponse(juste);
     // Carte de maîtrise : une colonne juste crédite ses gestes, au temps de la cadence imposée
     // (on l'a tenue, donc au moins aussi vite) ; une erreur n'accuse qu'un geste prouvé.
